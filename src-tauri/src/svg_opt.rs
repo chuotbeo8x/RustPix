@@ -115,13 +115,6 @@ pub fn optimize_svg(bytes: &[u8], quality: u8, preserve_copyright: bool) -> Resu
                         .map_err(|err| format!("SVG write cdata error: {err}"))?;
                 }
             }
-            Ok(Event::GeneralRef(e)) => {
-                if skip_depth == 0 {
-                    writer
-                        .write_event(Event::GeneralRef(e))
-                        .map_err(|err| format!("SVG write ref error: {err}"))?;
-                }
-            }
             Err(err) => {
                 return Err(format!("SVG parse error at {}: {err}", reader.error_position()));
             }
