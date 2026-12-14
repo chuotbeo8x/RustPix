@@ -1,0 +1,13 @@
+# Rust / Tauri build artifacts
+/src-tauri/target/
+/dist/
+
+# Portable runtime configuration & default output folder
+config.json
+rustpix_output/
+rustpix_clipboard/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

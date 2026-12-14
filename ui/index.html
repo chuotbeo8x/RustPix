@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RustPix</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="offline.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200 min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <img src="logo.png" alt="RustPix" class="w-9 h-9 rounded-xl shadow-lg shadow-orange-500/15 shrink-0" />
+      <div>
+        <h1 class="text-base font-semibold tracking-tight text-white">RustPix</h1>
+        <p class="text-xs text-slate-400">Nén &amp; tối ưu ảnh đa luồng &bull; 100% Portable</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <!-- Live Watch Folder Status Pill -->
+      <div id="header-watch-pill" class="hidden sm:flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/60 text-slate-300" title="Trạng thái Watch Folder chạy ngầm">
+        <span id="header-watch-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+        <span id="header-watch-text" class="truncate max-w-[160px]">Watch: Tắt</span>
+      </div>
+
+      <!-- Live HTTP API Status Pill -->
+      <div id="header-api-pill" class="hidden md:flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/60 text-slate-300" title="Trạng thái Local HTTP API">
+        <span id="header-api-dot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+        <span id="header-api-text" class="truncate max-w-[150px] tabular-nums">API: Tắt</span>
+      </div>
+
+      <!-- Presets Drawer Trigger -->
+      <button id="btn-open-presets" type="button" class="flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-200 transition-colors cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span>Presets</span>
+        <span id="active-preset-badge" class="hidden px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-100 text-[10px]"></span>
+      </button>
+
+      <!-- Portable Config Indicator -->
+      <div class="hidden lg:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/70 border border-slate-700/60 rounded-lg px-3 py-1.5 max-w-xs truncate" title="Đường dẫn file cấu hình Portable">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        <span class="text-slate-400 shrink-0">Config:</span>
+        <code id="config-path" class="text-slate-200 truncate">config.json</code>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col gap-3.5 p-5 max-w-6xl w-full mx-auto overflow-hidden">
+    <!-- Controls Bar -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3.5">
+      <!-- Primary Row -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <!-- Output Format -->
+        <div class="md:col-span-3 flex flex-col gap-1.5">
+          <label for="output-format" class="text-xs font-medium text-slate-300">Định dạng đầu ra</label>
+          <select id="output-format" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500">
+            <option value="original">Giữ định dạng gốc</option>
+            <option value="auto">Tự động (Photo→JPG / Graphic→PNG)</option>
+            <option value="jpeg">JPEG (MozJPEG)</option>
+            <option value="png">PNG (ImageQuant + Oxipng)</option>
+            <option value="webp">WebP (libwebp)</option>
+            <option value="avif">AVIF (ravif &mdash; siêu nén)</option>
+          </select>
+        </div>
+
+        <!-- Quality Slider -->
+        <div class="md:col-span-4 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="quality-slider" class="font-medium text-slate-300">
+              Chất lượng nén
+              <span id="quality-dssim-hint" class="hidden ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">DSSIM tự dò</span>
+            </label>
+            <span id="quality-value" class="font-semibold text-emerald-400 tabular-nums">80%</span>
+          </div>
+          <div class="flex items-center gap-3 h-[38px]">
+            <span class="text-[11px] text-slate-500">1</span>
+            <input id="quality-slider" type="range" min="1" max="100" value="80" class="range-slider w-full cursor-pointer" />
+            <span class="text-[11px] text-slate-500">100</span>
+          </div>
+        </div>
+
+        <!-- Max Width -->
+        <div class="md:col-span-3 flex flex-col gap-1.5">
+          <label for="max-width" class="text-xs font-medium text-slate-300">Chiều rộng tối đa (px)</label>
+          <input id="max-width" type="number" min="1" step="1" placeholder="Không giới hạn" class="bg-slate-950 border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 tabular-nums" />
+        </div>
+
+        <!-- Overwrite Original -->
+        <div class="md:col-span-2 flex flex-col gap-1.5">
+          <span class="text-xs font-medium text-slate-300">Lưu kết quả</span>
+          <label class="flex items-center gap-2.5 h-[38px] px-3 rounded-xl bg-slate-950 border border-slate-700/80 cursor-pointer select-none hover:border-slate-600 transition-colors" title="Tắt: lưu vào thư mục con rustpix_output/ cạnh ảnh gốc. Bật: ghi đè trực tiếp file gốc.">
+            <input id="overwrite-original" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span class="text-xs text-slate-200">Ghi đè gốc</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Milestone 2 Visual & Transform Row -->
+      <div class="border-t border-slate-800/80 pt-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <!-- sRGB Normalization -->
+        <div class="md:col-span-3">
+          <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer select-none hover:border-slate-700 transition-colors" title="Chuyển đổi ICC Profile (Display P3, Adobe RGB...) sang sRGB bằng LittleCMS2">
+            <input id="normalize-srgb" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span class="text-xs text-slate-200">Chuẩn hóa sRGB (lcms2)</span>
+          </label>
+        </div>
+
+        <!-- DSSIM Threshold -->
+        <div class="md:col-span-4 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <label class="flex items-center gap-2 cursor-pointer select-none shrink-0" title="Tự động tìm mức nén thấp nhất giữ sai lệch thị giác <= ngưỡng DSSIM">
+            <input id="dssim-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+            <span class="text-xs text-slate-200">Dò DSSIM</span>
+          </label>
+          <input id="dssim-target" type="number" min="0.0005" max="0.05" step="0.001" value="0.006" class="w-full bg-slate-900 border border-slate-700/70 rounded-lg px-2 py-1 text-xs text-slate-100 tabular-nums focus:outline-none focus:border-indigo-500" title="Ngưỡng DSSIM mục tiêu (nhỏ hơn = nét hơn, mặc định 0.006)" />
+        </div>
+
+        <!-- Srcset Responsive Export -->
+        <div class="md:col-span-3 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800">
+          <label class="flex items-center gap-2 cursor-pointer select-none shrink-0" title="Xuất thêm bộ ảnh đa kích thước theo chiều rộng (srcset)">
+            <input id="srcset-enabled" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span class="text-xs text-slate-200">srcset</span>
+          </label>
+          <input id="srcset-widths" type="text" value="480, 768, 1200" placeholder="480, 768, 1200" class="w-full bg-slate-900 border border-slate-700/70 rounded-lg px-2 py-1 text-xs text-slate-100 tabular-nums focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <!-- Watermark Toggle -->
+        <div class="md:col-span-2">
+          <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer select-none hover:border-slate-700 transition-colors">
+            <input id="watermark-enabled" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span class="text-xs text-slate-200">Watermark</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Watermark Inline Options (visible when enabled) -->
+      <div id="watermark-panel" class="hidden border-t border-slate-800/80 pt-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <div class="md:col-span-2 flex flex-col gap-1">
+          <label for="wm-mode" class="text-[11px] text-slate-400">Loại</label>
+          <select id="wm-mode" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+            <option value="text">Chữ (Text)</option>
+            <option value="image">Ảnh Logo</option>
+          </select>
+        </div>
+
+        <div id="wm-text-wrap" class="md:col-span-4 flex flex-col gap-1">
+          <label for="wm-text" class="text-[11px] text-slate-400">Nội dung Watermark</label>
+          <input id="wm-text" type="text" value="© RustPix" placeholder="© RustPix" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div id="wm-image-wrap" class="hidden md:col-span-4 flex flex-col gap-1">
+          <span class="text-[11px] text-slate-400">File logo PNG/WebP</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-pick-wm" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-100 shrink-0 cursor-pointer">Chọn logo</button>
+            <span id="wm-image-label" class="text-xs text-slate-400 truncate">Chưa chọn ảnh</span>
+          </div>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-1">
+          <label for="wm-position" class="text-[11px] text-slate-400">Vị trí</label>
+          <select id="wm-position" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+            <option value="bottom-right">Dưới-Phải</option>
+            <option value="bottom-left">Dưới-Trái</option>
+            <option value="top-right">Trên-Phải</option>
+            <option value="top-left">Trên-Trái</option>
+            <option value="center">Chính giữa</option>
+            <option value="tile">Lặp lưới (Tile)</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-1">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <label for="wm-opacity">Độ mờ</label>
+            <span id="wm-opacity-val" class="text-emerald-400 tabular-nums">45%</span>
+          </div>
+          <input id="wm-opacity" type="range" min="1" max="100" value="45" class="range-slider w-full cursor-pointer" />
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-1">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <label for="wm-scale">Tỷ lệ</label>
+            <span id="wm-scale-val" class="text-emerald-400 tabular-nums">18%</span>
+          </div>
+          <input id="wm-scale" type="range" min="5" max="50" value="18" class="range-slider w-full cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- Milestone 3 Watch Folder Row -->
+      <div class="border-t border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-wrap min-w-0 flex-1">
+          <label class="flex items-center gap-2 cursor-pointer select-none shrink-0" title="Tự động theo dõi thư mục và nén ngay khi có ảnh mới (tự chạy khi mở app)">
+            <input id="watch-enabled" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            <span class="text-xs font-medium text-slate-200">Watch Folder chạy ngầm</span>
+          </label>
+
+          <button id="btn-pick-watch" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-100 shrink-0 cursor-pointer">
+            Chọn thư mục giám sát
+          </button>
+
+          <code id="watch-folder-path" class="text-xs text-slate-400 truncate max-w-xs sm:max-w-sm">Chưa chọn thư mục</code>
+
+          <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none shrink-0">
+            <input id="watch-recursive" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+            <span>Thư mục con</span>
+          </label>
+        </div>
+
+        <div id="watch-status-badge" class="text-xs text-slate-400 tabular-nums shrink-0">
+          Chờ kích hoạt
+        </div>
+      </div>
+
+      <!-- Milestone 4 Local HTTP API Row -->
+      <div class="border-t border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-wrap min-w-0 flex-1">
+          <label class="flex items-center gap-2 cursor-pointer select-none shrink-0" title="Mở Local HTTP API để app/script khác gọi nén ảnh qua POST /optimize">
+            <input id="api-enabled" type="checkbox" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer" />
+            <span class="text-xs font-medium text-slate-200">Local HTTP API</span>
+          </label>
+
+          <div class="flex items-center gap-1.5 text-xs text-slate-400">
+            <span>Port:</span>
+            <input id="api-port" type="number" min="1024" max="65535" value="3845" class="w-20 bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-100 tabular-nums focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <code id="api-url-display" class="text-xs text-indigo-300 bg-slate-950/70 border border-slate-800 rounded-lg px-2.5 py-1 select-all">http://127.0.0.1:3845/optimize</code>
+
+          <button id="btn-copy-api-url" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 cursor-pointer">
+            Copy URL
+          </button>
+        </div>
+
+        <div id="api-status-badge" class="text-xs text-slate-400 tabular-nums shrink-0">
+          Đang tắt
+        </div>
+      </div>
+
+      <!-- Copyright & System Tray Behavior Row -->
+      <div class="border-t border-slate-800/80 pt-3 flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 cursor-pointer select-none" title="Giữ lại thông tin tác giả / bản quyền EXIF/tEXt/SVG metadata khi nén">
+          <input id="preserve-copyright" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <span class="text-xs text-slate-200">Giữ Copyright / Tác giả</span>
+        </label>
+
+        <label class="flex items-center gap-2 cursor-pointer select-none" title="Khi nhấn nút đóng cửa sổ (X), thu gọn xuống khay hệ thống để Watch Folder và API tiếp tục chạy ngầm">
+          <input id="minimize-to-tray" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <span class="text-xs text-slate-200">Thu gọn xuống khay hệ thống khi đóng</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Drag & Drop Zone -->
+    <section id="drop-zone" class="drop-zone relative border-2 border-dashed border-slate-700/90 bg-slate-900/40 hover:bg-slate-900/70 hover:border-emerald-500/60 rounded-2xl p-4 sm:p-5 transition-all flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-4 text-center sm:text-left">
+        <div class="w-11 h-11 rounded-2xl bg-slate-800/90 border border-slate-700/70 flex items-center justify-center shrink-0 text-emerald-400">
+          <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-sm font-medium text-slate-100">Kéo thả ảnh / thư mục hoặc nhấn <kbd class="px-1.5 py-0.5 text-[11px] rounded bg-slate-800 border border-slate-700 text-emerald-300">Ctrl+V</kbd> để nén từ Clipboard</p>
+          <p class="text-xs text-slate-400 mt-0.5">Hỗ trợ JPG, PNG, WebP, GIF động, SVG, BMP, TIFF &bull; Tự xoay EXIF, chuẩn hóa sRGB &amp; copy ngược Clipboard</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap justify-center">
+        <button id="btn-paste-clipboard" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          Dán Clipboard (Ctrl+V)
+        </button>
+        <button id="btn-pick-files" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-medium text-xs transition-colors shadow-lg shadow-emerald-500/15 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          Chọn ảnh
+        </button>
+        <button id="btn-pick-folder" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          Chọn thư mục
+        </button>
+      </div>
+    </section>
+
+    <!-- Progress Bar -->
+    <section id="progress-panel" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl px-4 py-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between text-xs gap-3">
+        <span id="progress-label" class="text-slate-300 font-medium">Đang xử lý...</span>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span id="progress-count" class="text-emerald-400 font-semibold tabular-nums">0 / 0</span>
+          <button id="btn-cancel-batch" type="button" class="hidden px-2.5 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-[11px] font-medium cursor-pointer">
+            Hủy
+          </button>
+        </div>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-150" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Results Table -->
+    <section class="flex-1 min-h-[220px] bg-slate-900/80 border border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 text-xs">
+          <h2 class="text-sm font-semibold text-white">Kết quả tối ưu</h2>
+          <span id="summary-badge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium tabular-nums"></span>
+          <span class="text-[11px] text-slate-500 hidden sm:inline">Nhấn vào dòng hoặc &ldquo;So sánh&rdquo; để xem Before/After + Zoom</span>
+        </div>
+        <button id="btn-clear" type="button" class="text-xs text-slate-400 hover:text-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
+          Xóa danh sách
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 z-10">
+            <tr>
+              <th class="py-2.5 px-4 font-semibold">Tên file</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Dung lượng gốc</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Dung lượng mới</th>
+              <th class="py-2.5 px-4 font-semibold text-right">% Tiết kiệm</th>
+              <th class="py-2.5 px-4 font-semibold text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="results-body" class="divide-y divide-slate-800/70 text-sm">
+            <tr id="empty-row">
+              <td colspan="5" class="py-12 px-4 text-center text-xs text-slate-500">
+                Chưa có ảnh nào được xử lý. Hãy kéo thả ảnh/thư mục, dán ảnh Clipboard (Ctrl+V) hoặc bật Watch Folder.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Footer Summary -->
+      <footer id="summary-footer" class="hidden border-t border-slate-800 bg-slate-950/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 tabular-nums">
+        <div id="footer-stats" class="flex items-center gap-4"></div>
+        <div id="footer-saved" class="font-semibold text-emerald-400"></div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Presets Slide-Over Drawer -->
+  <div id="preset-backdrop" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+  <aside id="preset-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-semibold text-white">Quản lý Presets</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Áp dụng nhanh cấu hình cho mọi tác vụ &amp; Watch Folder</p>
+      </div>
+      <button id="btn-close-presets" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer">
+        Đóng
+      </button>
+    </div>
+
+    <div id="preset-list" class="flex-1 overflow-y-auto custom-scrollbar p-4 flex flex-col gap-3"></div>
+
+    <!-- Save Current Config as Custom Preset -->
+    <div class="p-4 border-t border-slate-800 bg-slate-950/70 flex flex-col gap-2.5">
+      <p class="text-xs font-medium text-slate-200">Lưu cấu hình hiện tại thành Preset mới</p>
+      <input id="new-preset-name" type="text" placeholder="Tên preset (vd: Ảnh sản phẩm)" class="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+      <div class="flex items-center gap-2">
+        <input id="new-preset-desc" type="text" placeholder="Mô tả ngắn (tùy chọn)" class="flex-1 bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+        <button id="btn-save-preset" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-medium text-xs shrink-0 cursor-pointer">
+          Lưu Preset
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Before / After + Zoom Comparison Modal -->
+  <div id="compare-modal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col">
+    <div class="px-5 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90">
+      <div class="flex items-center gap-3 min-w-0">
+        <h3 id="cmp-title" class="text-sm font-semibold text-white truncate max-w-md">So sánh ảnh</h3>
+        <span id="cmp-meta" class="text-xs text-slate-400 tabular-nums"></span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1 text-xs">
+          <button id="cmp-zoom-out" type="button" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer" title="Thu nhỏ (-)">−</button>
+          <span id="cmp-zoom-label" class="px-2 font-medium text-emerald-400 tabular-nums min-w-[48px] text-center">100%</span>
+          <button id="cmp-zoom-in" type="button" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer" title="Phóng to (+)">+</button>
+          <span class="w-px h-4 bg-slate-800 mx-0.5"></span>
+          <button type="button" data-zoom="fit" class="cmp-preset px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">Fit</button>
+          <button type="button" data-zoom="1" class="cmp-preset px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">100%</button>
+          <button type="button" data-zoom="2" class="cmp-preset px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">200%</button>
+          <button type="button" data-zoom="4" class="cmp-preset px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">400%</button>
+        </div>
+
+        <button id="cmp-close" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium cursor-pointer">
+          Đóng (Esc)
+        </button>
+      </div>
+    </div>
+
+    <div id="cmp-stage" class="relative flex-1 overflow-hidden select-none checkerboard-bg flex items-center justify-center cursor-grab active:cursor-grabbing">
+      <div id="cmp-loading" class="text-xs text-slate-300 bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5">
+        Đang tải ảnh so sánh...
+      </div>
+
+      <div id="cmp-canvas" class="hidden relative origin-center will-change-transform" style="--split: 50%;">
+        <img id="cmp-after-img" alt="After" draggable="false" class="block max-w-none pointer-events-none select-none" />
+        <img id="cmp-before-img" alt="Before" draggable="false" class="cmp-before-layer block max-w-none pointer-events-none select-none" />
+      </div>
+
+      <div class="pointer-events-none absolute top-4 left-4 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-700/80 text-[11px] font-semibold text-slate-200">
+        BEFORE (Gốc)
+      </div>
+      <div class="pointer-events-none absolute top-4 right-4 px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300">
+        AFTER (Tối ưu)
+      </div>
+
+      <div id="cmp-divider" class="hidden absolute top-0 bottom-0 z-20 w-0.5 bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.8)] cursor-ew-resize" style="left: 50%;">
+        <div id="cmp-handle" class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-emerald-500 border-2 border-slate-950 shadow-xl flex items-center justify-center text-slate-950 cursor-ew-resize">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-950/80 border border-slate-800 text-[11px] text-slate-400">
+        Cuộn chuột để Zoom &bull; Kéo ảnh để di chuyển &bull; Kéo thanh giữa để so sánh Before/After
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

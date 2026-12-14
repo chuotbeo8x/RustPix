@@ -1,0 +1,367 @@
+use crate::api::{ApiManager, ApiStatus};
+use crate::clipboard;
+use crate::config::{
+    load_or_init_config, save_config_to_disk, AppConfig, HttpApiConfig, WatchFolderConfig,
+};
+use crate::processor::{
+    build_comparison_preview, collect_image_files, process_single_image, ComparisonPreview,
+    FileProcessResult,
+};
+use crate::watcher::{WatchManager, WatchStatus};
+use rayon::prelude::*;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
+use tauri::Emitter;
+use tauri_plugin_dialog::DialogExt;
+
+/// Shared cancellation flag for active batch optimization runs.
+pub struct CancelManager(pub Arc<AtomicBool>);
+
+impl CancelManager {
+    pub fn new() -> Self {
+        Self(Arc::new(AtomicBool::new(false)))
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ConfigResponse {
+    pub config: AppConfig,
+    pub config_path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OptimizationStartedEvent {
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OptimizationProgressEvent {
+    pub completed: usize,
+    pub total: usize,
+    pub result: FileProcessResult,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BatchSummary {
+    pub total_files: usize,
+    pub succeeded: usize,
+    pub kept_original: usize,
+    pub failed: usize,
+    pub cancelled: bool,
+    pub total_original_size: u64,
+    pub total_new_size: u64,
+    pub total_saved_bytes: i64,
+    pub total_saved_percent: f64,
+    pub elapsed_ms: u128,
+}
+
+#[tauri::command]
+pub fn get_config() -> Result<ConfigResponse, String> {
+    let (config, path) = load_or_init_config()?;
+    Ok(ConfigResponse {
+        config,
+        config_path: path.to_string_lossy().to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn save_config(
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
+    config: AppConfig,
+) -> Result<String, String> {
+    let clean = config.sanitized();
+    watch_state.update_live_config(clean.clone());
+    api_state.update_live_config(clean.clone());
+    let path = save_config_to_disk(&clean)?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub async fn pick_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Chọn ảnh để tối ưu")
+            .add_filter(
+                "Images",
+                &["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "gif", "svg"],
+            )
+            .blocking_pick_files();
+
+        let paths = picked
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|fp| fp.into_path().ok())
+            .map(|p| p.to_string_lossy().to_string())
+            .collect();
+
+        Ok(paths)
+    })
+    .await
+    .map_err(|e| format!("Dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn pick_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Chọn thư mục chứa ảnh")
+            .blocking_pick_folder();
+
+        let path = picked
+            .and_then(|fp| fp.into_path().ok())
+            .map(|p| p.to_string_lossy().to_string());
+
+        Ok(path)
+    })
+    .await
+    .map_err(|e| format!("Folder dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn pick_watermark_image(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title("Chọn ảnh logo Watermark")
+            .add_filter("Images", &["png", "webp", "jpg", "jpeg"])
+            .blocking_pick_file();
+
+        let path = picked
+            .and_then(|fp| fp.into_path().ok())
+            .map(|p| p.to_string_lossy().to_string());
+
+        Ok(path)
+    })
+    .await
+    .map_err(|e| format!("Watermark dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn get_comparison_preview(
+    input_path: String,
+    output_path: String,
+) -> Result<ComparisonPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        build_comparison_preview(&PathBuf::from(input_path), &PathBuf::from(output_path))
+    })
+    .await
+    .map_err(|e| format!("Comparison preview task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn optimize_clipboard(options: AppConfig) -> Result<FileProcessResult, String> {
+    let clean = options.sanitized();
+    tauri::async_runtime::spawn_blocking(move || clipboard::optimize_from_clipboard(&clean))
+        .await
+        .map_err(|e| format!("Clipboard task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn copy_image_to_clipboard(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        clipboard::copy_file_image_to_clipboard(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("Copy clipboard task failed: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_watch_status(state: tauri::State<'_, WatchManager>) -> WatchStatus {
+    state.status()
+}
+
+#[tauri::command]
+pub fn configure_watch_folder(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, WatchManager>,
+    watch: WatchFolderConfig,
+    mut options: AppConfig,
+) -> Result<WatchStatus, String> {
+    options.watch_folder = watch.sanitized();
+    let clean = options.sanitized();
+    let _ = save_config_to_disk(&clean);
+    state.start_or_update(app, clean.watch_folder.clone(), clean)
+}
+
+#[tauri::command]
+pub fn get_api_status(state: tauri::State<'_, ApiManager>) -> ApiStatus {
+    state.status()
+}
+
+#[tauri::command]
+pub fn configure_http_api(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, ApiManager>,
+    api: HttpApiConfig,
+    mut options: AppConfig,
+) -> Result<ApiStatus, String> {
+    options.http_api = api.sanitized();
+    let clean = options.sanitized();
+    let _ = save_config_to_disk(&clean);
+    state.start_or_update(Some(app), clean.http_api.clone(), clean)
+}
+
+#[tauri::command]
+pub fn cancel_optimization(state: tauri::State<'_, CancelManager>) {
+    state.0.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub fn reveal_in_explorer(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    if !p.exists() {
+        return Err(format!("Đường dẫn không tồn tại: {path}"));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .args(["/select,", &path])
+            .spawn()
+            .map_err(|e| format!("Không thể mở Explorer: {e}"))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &path])
+            .spawn()
+            .map_err(|e| format!("Không thể mở Finder: {e}"))?;
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let dir = p.parent().unwrap_or_else(|| std::path::Path::new("."));
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| format!("Không thể mở thư mục: {e}"))?;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn optimize_images(
+    app: tauri::AppHandle,
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
+    cancel_state: tauri::State<'_, CancelManager>,
+    paths: Vec<String>,
+    options: AppConfig,
+) -> Result<BatchSummary, String> {
+    let clean_options = options.sanitized();
+    watch_state.update_live_config(clean_options.clone());
+    api_state.update_live_config(clean_options.clone());
+    cancel_state.0.store(false, Ordering::SeqCst);
+    let cancel_flag = Arc::clone(&cancel_state.0);
+    let _ = save_config_to_disk(&clean_options);
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let started = Instant::now();
+        let files = collect_image_files(&paths);
+        let total = files.len();
+
+        let _ = app.emit("optimization-started", OptimizationStartedEvent { total });
+
+        if total == 0 {
+            let empty_summary = BatchSummary {
+                total_files: 0,
+                succeeded: 0,
+                kept_original: 0,
+                failed: 0,
+                cancelled: false,
+                total_original_size: 0,
+                total_new_size: 0,
+                total_saved_bytes: 0,
+                total_saved_percent: 0.0,
+                elapsed_ms: 0,
+            };
+            let _ = app.emit("optimization-finished", empty_summary.clone());
+            return Ok(empty_summary);
+        }
+
+        let completed_counter = Arc::new(AtomicUsize::new(0));
+
+        let results: Vec<Option<FileProcessResult>> = files
+            .par_iter()
+            .map(|file_path| {
+                if cancel_flag.load(Ordering::Relaxed) {
+                    return None;
+                }
+                let res = process_single_image(file_path, &clean_options);
+                let completed = completed_counter.fetch_add(1, Ordering::SeqCst) + 1;
+
+                let _ = app.emit(
+                    "optimization-progress",
+                    OptimizationProgressEvent {
+                        completed,
+                        total,
+                        result: res.clone(),
+                    },
+                );
+
+                Some(res)
+            })
+            .collect();
+
+        let was_cancelled = cancel_flag.load(Ordering::Relaxed);
+        let mut succeeded = 0usize;
+        let mut kept_original = 0usize;
+        let mut failed = 0usize;
+        let mut total_original_size = 0u64;
+        let mut total_new_size = 0u64;
+
+        for r in results.into_iter().flatten() {
+            match r.status.as_str() {
+                "ok" => {
+                    succeeded += 1;
+                    total_original_size += r.original_size;
+                    total_new_size += r.new_size;
+                }
+                "kept_original" => {
+                    kept_original += 1;
+                    total_original_size += r.original_size;
+                    total_new_size += r.new_size;
+                }
+                _ => {
+                    failed += 1;
+                }
+            }
+        }
+
+        let total_saved_bytes = total_original_size as i64 - total_new_size as i64;
+        let total_saved_percent = if total_original_size > 0 {
+            (total_saved_bytes as f64 / total_original_size as f64) * 100.0
+        } else {
+            0.0
+        };
+
+        let summary = BatchSummary {
+            total_files: total,
+            succeeded,
+            kept_original,
+            failed,
+            cancelled: was_cancelled,
+            total_original_size,
+            total_new_size,
+            total_saved_bytes,
+            total_saved_percent,
+            elapsed_ms: started.elapsed().as_millis(),
+        };
+
+        let _ = app.emit("optimization-finished", summary.clone());
+        Ok(summary)
+    })
+    .await
+    .map_err(|e| format!("Optimization task failed: {e}"))?
+}

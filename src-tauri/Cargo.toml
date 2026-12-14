@@ -1,0 +1,69 @@
+[package]
+name = "rustpix"
+version = "0.1.0"
+edition = "2021"
+description = "100% Portable Desktop Image Optimizer"
+default-run = "rustpix"
+
+[lib]
+name = "rustpix_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rayon = "1.10"
+walkdir = "2.5"
+
+# Core image decoding & pixel manipulation
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "tiff", "gif"] }
+# Use raw PixelType::U8x3 / U8x4 buffers directly so we never clash on transitive `image` versions
+fast_image_resize = "5"
+
+# Codecs & EXIF
+# Pure C fallback compiles cleanly on Windows MSVC without NASM; enable `nasm-simd` when NASM is in PATH
+mozjpeg = { version = "0.10", default-features = false }
+imagequant = "4"
+png = "0.17"
+oxipng = "9"
+webp = { version = "0.3", default-features = false }
+kamadak-exif = "0.6"
+
+# Milestone 2: Color management, perceptual DSSIM, text watermarking & preview encoding
+lcms2 = "6"
+dssim-core = "3"
+imgref = "1"
+rgb = "0.8"
+ab_glyph = "0.2"
+base64 = "0.22"
+
+# Milestone 3: Clipboard image read/write & background folder watcher
+arboard = "3"
+notify = "6"
+
+# Milestone 4: Animated GIF, SVG cleanup, CLI & Local HTTP API
+gif = "0.13"
+quick-xml = "0.37"
+clap = { version = "4", features = ["derive"] }
+tiny_http = "0.12"
+
+# Milestone 5: Pure-Rust AVIF encoder (threading without requiring NASM)
+ravif = { version = "0.11", default-features = false, features = ["threading"] }
+
+[features]
+# Optional: run `cargo tauri build --features nasm-simd` when NASM is installed for x86/x64 SIMD speedups
+nasm-simd = ["mozjpeg/with_simd", "mozjpeg/nasm_simd", "ravif/asm"]
+
+[profile.release]
+# Optimize binary size aggressively for Portable distribution
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+# IMPORTANT: mozjpeg uses std::panic::catch_unwind internally to handle libjpeg C errors safely
+panic = "unwind"
