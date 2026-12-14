@@ -31,7 +31,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build release binary (offline embedded UI)
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
       - name: Package 100% Portable ZIP
         shell: pwsh

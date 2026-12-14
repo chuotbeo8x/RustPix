@@ -493,34 +493,36 @@ fn encode_png_quant_oxipng(
             .map_err(|e| format!("ImageQuant remapped error: {e}"))?;
 
         let mut buf = Vec::new();
-        let mut encoder = png::Encoder::new(&mut buf, w as u32, h as u32);
-        encoder.set_color(png::ColorType::Indexed);
-        encoder.set_depth(png::BitDepth::Eight);
+        {
+            let mut encoder = png::Encoder::new(&mut buf, w as u32, h as u32);
+            encoder.set_color(png::ColorType::Indexed);
+            encoder.set_depth(png::BitDepth::Eight);
 
-        let palette_rgb: Vec<u8> = palette.iter().flat_map(|c| [c.r, c.g, c.b]).collect();
-        encoder.set_palette(&palette_rgb);
+            let palette_rgb: Vec<u8> = palette.iter().flat_map(|c| [c.r, c.g, c.b]).collect();
+            encoder.set_palette(palette_rgb);
 
-        let trns: Vec<u8> = palette.iter().map(|c| c.a).collect();
-        let trns_len = trns.iter().rposition(|&a| a < 255).map_or(0, |i| i + 1);
-        if trns_len > 0 {
-            encoder.set_trns(&trns[..trns_len]);
-        }
-
-        if let Some(meta) = copyright_meta {
-            if let Some(ref artist) = meta.artist {
-                let _ = encoder.add_text_chunk("Author".to_string(), artist.clone());
+            let trns: Vec<u8> = palette.iter().map(|c| c.a).collect();
+            let trns_len = trns.iter().rposition(|&a| a < 255).map_or(0, |i| i + 1);
+            if trns_len > 0 {
+                encoder.set_trns(&trns[..trns_len]);
             }
-            if let Some(ref copy) = meta.copyright {
-                let _ = encoder.add_text_chunk("Copyright".to_string(), copy.clone());
-            }
-        }
 
-        let mut writer = encoder
-            .write_header()
-            .map_err(|e| format!("PNG header write error: {e}"))?;
-        writer
-            .write_image_data(&indices)
-            .map_err(|e| format!("PNG image data write error: {e}"))?;
+            if let Some(meta) = copyright_meta {
+                if let Some(ref artist) = meta.artist {
+                    let _ = encoder.add_text_chunk("Author".to_string(), artist.clone());
+                }
+                if let Some(ref copy) = meta.copyright {
+                    let _ = encoder.add_text_chunk("Copyright".to_string(), copy.clone());
+                }
+            }
+
+            let mut writer = encoder
+                .write_header()
+                .map_err(|e| format!("PNG header write error: {e}"))?;
+            writer
+                .write_image_data(&indices)
+                .map_err(|e| format!("PNG image data write error: {e}"))?;
+        }
         buf
     } else {
         encode_lossless_png_raw_with_meta(img, copyright_meta)?
@@ -552,7 +554,7 @@ fn encode_avif(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
             .with_quality(q)
             .with_alpha_quality(q)
             .with_speed(6)
-            .encode_rgba(ravif::Img::new(&pixels, w, h))
+            .encode_rgba(ravif::Img::new(pixels.as_slice(), w, h))
             .map_err(|e| format!("AVIF RGBA encode error: {e}"))?;
         Ok(res.avif_file)
     } else {
@@ -564,7 +566,7 @@ fn encode_avif(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
         let res = ravif::Encoder::new()
             .with_quality(q)
             .with_speed(6)
-            .encode_rgb(ravif::Img::new(&pixels, w, h))
+            .encode_rgb(ravif::Img::new(pixels.as_slice(), w, h))
             .map_err(|e| format!("AVIF RGB encode error: {e}"))?;
         Ok(res.avif_file)
     }

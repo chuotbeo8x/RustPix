@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$SkipBuild
 )
 
@@ -27,8 +27,8 @@ try {
         if ($hasTauriCli) {
             cargo tauri build --no-bundle
         } else {
-            Write-Host "Khong tim thay 'cargo-tauri', dung 'cargo build --release --features tauri/custom-protocol'..." -ForegroundColor Yellow
-            cargo build --release --manifest-path "src-tauri/Cargo.toml" --features tauri/custom-protocol
+            Write-Host "Khong tim thay 'cargo-tauri', dung 'cargo build --release'..." -ForegroundColor Yellow
+            cargo build --release --manifest-path "src-tauri/Cargo.toml"
         }
 
         if ($LASTEXITCODE -ne 0) {

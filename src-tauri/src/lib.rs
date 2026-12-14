@@ -105,8 +105,13 @@ pub fn run() {
                     _ => {}
                 });
 
-            if let Some(icon) = app.default_window_icon().cloned() {
-                tray_builder = tray_builder.icon(icon);
+            if let Some(icon) = app.default_window_icon() {
+                let owned_icon = tauri::image::Image::new_owned(
+                    icon.rgba().to_vec(),
+                    icon.width(),
+                    icon.height(),
+                );
+                tray_builder = tray_builder.icon(owned_icon);
             }
             let tray = tray_builder.build(app)?;
             app.manage(tray);

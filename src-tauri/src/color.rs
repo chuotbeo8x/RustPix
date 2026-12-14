@@ -1,5 +1,5 @@
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage, RgbaImage};
+use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 use std::io::Cursor;
 
