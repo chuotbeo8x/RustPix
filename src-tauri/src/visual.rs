@@ -1,8 +1,9 @@
 use dssim_core::{Dssim, DssimImage, ToRGBAPLU};
-use image::DynamicImage;
+use image::{DynamicImage, GenericImageView, Limits, RgbaImage};
 use imgref::Img;
-use rgb::RGBA8;
+use rgb::FromSlice;
 use std::collections::HashSet;
+use std::io::Cursor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageContentType {
@@ -39,6 +40,7 @@ pub struct DssimSearchResult {
 
 /// Automatically classifies an image as either `Photo` (natural gradients, high color count)
 /// or `Graphic` (UI, logos, text, flat areas, transparency, limited palette).
+/// Uses `GenericImageView::get_pixel` directly without allocating a temporary RGBA8 buffer.
 pub fn classify_image_content(img: &DynamicImage) -> ContentAnalysis {
     let w = img.width();
     let h = img.height();
@@ -54,8 +56,6 @@ pub fn classify_image_content(img: &DynamicImage) -> ContentAnalysis {
 
     let step_x = (w / 256).max(1);
     let step_y = (h / 256).max(1);
-
-    let rgba = img.to_rgba8();
     let has_alpha_channel = img.color().has_alpha();
 
     let mut colors_15bit = HashSet::with_capacity(4096);
@@ -71,7 +71,7 @@ pub fn classify_image_content(img: &DynamicImage) -> ContentAnalysis {
         let mut prev_px: Option<[u8; 3]> = None;
 
         for (col_idx, x) in (0..w).step_by(step_x as usize).enumerate() {
-            let px = rgba.get_pixel(x, y);
+            let px = img.get_pixel(x, y).0;
             total_samples += 1;
 
             if has_alpha_channel && px[3] < 250 {
@@ -137,6 +137,27 @@ pub fn classify_image_content(img: &DynamicImage) -> ContentAnalysis {
     }
 }
 
+/// Composites an image containing transparency onto an opaque `bg_rgb` backdrop so DSSIM comparisons
+/// against alpha-stripping codecs (like JPEG) reflect the real flattened image rather than transparent black.
+pub fn composite_alpha_on_bg(img: &DynamicImage, bg_rgb: [u8; 3]) -> DynamicImage {
+    if !img.color().has_alpha() {
+        return img.clone();
+    }
+    let w = img.width();
+    let h = img.height();
+    let rgba = img.to_rgba8();
+    let mut out = RgbaImage::new(w, h);
+    for (src, dst) in rgba.pixels().zip(out.pixels_mut()) {
+        let a = src[3] as u16;
+        let inv = 255 - a;
+        dst[0] = ((src[0] as u16 * a + bg_rgb[0] as u16 * inv) / 255) as u8;
+        dst[1] = ((src[1] as u16 * a + bg_rgb[1] as u16 * inv) / 255) as u8;
+        dst[2] = ((src[2] as u16 * a + bg_rgb[2] as u16 * inv) / 255) as u8;
+        dst[3] = 255;
+    }
+    DynamicImage::ImageRgba8(out)
+}
+
 fn to_dssim_image(attr: &Dssim, img: &DynamicImage) -> Option<DssimImage<f32>> {
     let w = img.width() as usize;
     let h = img.height() as usize;
@@ -144,14 +165,29 @@ fn to_dssim_image(attr: &Dssim, img: &DynamicImage) -> Option<DssimImage<f32>> {
         return None;
     }
 
-    let rgba = img.to_rgba8();
-    let pixels: Vec<RGBA8> = rgba
-        .pixels()
-        .map(|p| RGBA8::new(p[0], p[1], p[2], p[3]))
-        .collect();
-    let plu = pixels.to_rgbaplu();
+    let plu = if let Some(rgba) = img.as_rgba8() {
+        rgba.as_raw().as_rgba().to_rgbaplu()
+    } else {
+        let owned_rgba = img.to_rgba8();
+        owned_rgba.as_raw().as_rgba().to_rgbaplu()
+    };
     let img_ref = Img::new(plu, w, h);
     attr.create_image(&img_ref)
+}
+
+fn decode_candidate_bounded(bytes: &[u8]) -> Result<DynamicImage, String> {
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(32_768);
+    limits.max_image_height = Some(32_768);
+    limits.max_alloc = Some(512 * 1024 * 1024);
+
+    let mut reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("Failed to inspect DSSIM candidate format: {e}"))?;
+    reader.limits(limits);
+    reader
+        .decode()
+        .map_err(|e| format!("Failed to decode DSSIM candidate: {e}"))
 }
 
 /// Uses binary search over quality `[min_q..=max_q]` to find the lowest encoder quality
@@ -170,14 +206,16 @@ where
     let mut lo = min_q.clamp(10, 95);
     let mut hi = max_q.clamp(lo, 100);
 
-    let Some(ref_dssim) = to_dssim_image(&attr, reference) else {
+    let mut ref_dssim_alpha = to_dssim_image(&attr, reference);
+    if ref_dssim_alpha.is_none() {
         let bytes = encode_fn(hi)?;
         return Ok(DssimSearchResult {
             bytes,
             chosen_quality: hi,
             measured_dssim: 0.0,
         });
-    };
+    }
+    let mut ref_dssim_composited: Option<DssimImage<f32>> = None;
 
     let mut best_meeting_target: Option<DssimSearchResult> = None;
     let mut best_fallback: Option<DssimSearchResult> = None;
@@ -188,14 +226,25 @@ where
         }
         let mid = lo + (hi - lo) / 2;
         let cand_bytes = encode_fn(mid)?;
-        let cand_img = image::load_from_memory(&cand_bytes)
-            .map_err(|e| format!("Failed to decode DSSIM candidate at quality {mid}: {e}"))?;
+        let cand_img = decode_candidate_bounded(&cand_bytes)
+            .map_err(|e| format!("DSSIM quality {mid}: {e}"))?;
 
-        let score = if let Some(cand_dssim) = to_dssim_image(&attr, &cand_img) {
-            let (val, _) = attr.compare(&ref_dssim, &cand_dssim);
-            f64::from(val)
+        let active_ref = if reference.color().has_alpha() && !cand_img.color().has_alpha() {
+            if ref_dssim_composited.is_none() {
+                let comp = composite_alpha_on_bg(reference, [255, 255, 255]);
+                ref_dssim_composited = to_dssim_image(&attr, &comp);
+            }
+            ref_dssim_composited.as_ref().or(ref_dssim_alpha.as_ref())
         } else {
-            0.0
+            ref_dssim_alpha.as_ref()
+        };
+
+        let score = match (active_ref, to_dssim_image(&attr, &cand_img)) {
+            (Some(r), Some(cand_dssim)) => {
+                let (val, _) = attr.compare(r, &cand_dssim);
+                f64::from(val)
+            }
+            _ => 0.0,
         };
 
         let candidate = DssimSearchResult {
@@ -206,7 +255,7 @@ where
 
         let is_better_fallback = best_fallback
             .as_ref()
-            .map_or(true, |b| score < b.measured_dssim);
+            .is_none_or(|b| score < b.measured_dssim);
         if is_better_fallback {
             best_fallback = Some(candidate.clone());
         }
@@ -225,6 +274,9 @@ where
         }
     }
 
+    drop(ref_dssim_alpha.take());
+    drop(ref_dssim_composited.take());
+
     best_meeting_target
         .or(best_fallback)
         .ok_or_else(|| "DSSIM search did not produce a valid encoded candidate".to_string())
@@ -240,7 +292,11 @@ mod tests {
         let mut graphic = RgbaImage::new(64, 64);
         for y in 0..64 {
             for x in 0..64 {
-                let px = if x < 32 { [255, 0, 0, 255] } else { [0, 0, 0, 0] };
+                let px = if x < 32 {
+                    [255, 0, 0, 255]
+                } else {
+                    [0, 0, 0, 0]
+                };
                 graphic.put_pixel(x, y, image::Rgba(px));
             }
         }
@@ -259,5 +315,24 @@ mod tests {
         }
         let p_analysis = classify_image_content(&DynamicImage::ImageRgb8(photo));
         assert_eq!(p_analysis.content_type, ImageContentType::Photo);
+    }
+
+    #[test]
+    fn composite_alpha_on_bg_matches_flattened_jpeg_reference() {
+        let mut img = RgbaImage::new(32, 32);
+        for y in 0..32 {
+            for x in 0..32 {
+                let px = if x < 16 {
+                    [200, 100, 50, 255]
+                } else {
+                    [0, 0, 0, 0]
+                };
+                img.put_pixel(x, y, image::Rgba(px));
+            }
+        }
+        let dyn_alpha = DynamicImage::ImageRgba8(img);
+        let flattened = composite_alpha_on_bg(&dyn_alpha, [255, 255, 255]).to_rgba8();
+        assert_eq!(flattened.get_pixel(24, 16).0, [255, 255, 255, 255]);
+        assert_eq!(flattened.get_pixel(4, 16).0, [200, 100, 50, 255]);
     }
 }

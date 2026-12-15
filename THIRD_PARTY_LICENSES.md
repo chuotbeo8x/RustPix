@@ -18,6 +18,7 @@ Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.
 | `tauri` | `2` | `Apache-2.0 OR MIT` | Desktop application shell & tray |
 | `tauri-build` | `2` | `Apache-2.0 OR MIT` | Tauri build script support |
 | `tauri-plugin-dialog` | `2` | `Apache-2.0 OR MIT` | Native file & folder picker dialogs |
+| `tauri-plugin-single-instance` | `2` | `Apache-2.0 OR MIT` | Single-instance CLI argument forwarding (desktop targets) |
 | `serde` | `1` | `MIT OR Apache-2.0` | Serialization framework |
 | `serde_json` | `1` | `MIT OR Apache-2.0` | JSON config & preset parsing |
 | `rayon` | `1.10` | `MIT OR Apache-2.0` | Data-parallel batch processing |
@@ -41,9 +42,15 @@ Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.
 | `clap` | `4` | `MIT OR Apache-2.0` | CLI argument parser |
 | `tiny_http` | `0.12` | `MIT OR Apache-2.0` | Embedded local loopback HTTP server |
 | `ravif` | `0.11` | `BSD-3-Clause` | Pure-Rust AVIF encoder (`rav1e`) |
+| `avif-parse` | `2` | `BSD-2-Clause` | ISOBMFF AVIF container & sequence header parser |
+| `rav1d` | `1` | `BSD-2-Clause` | Pure-Rust AV1 video/image decoder |
+| `yuv` | `0.8` | `BSD-3-Clause OR Apache-2.0` | SIMD-accelerated YUV/YCoCg-to-RGB color conversion for AVIF decode |
+| `bytemuck` | `1` | `Zlib OR Apache-2.0 OR MIT` | Safe aligned pixel slice casting |
+| `getrandom` | `0.2` | `MIT OR Apache-2.0` | OS CSPRNG entropy for Local HTTP API Bearer tokens |
 | `heif-oxide` | `0.2` | `MIT OR Apache-2.0` | Pure-Rust HEIC/HEIF image decoder |
 
 ## Attribution Notices
 
 - **Independent JPEG Group (MozJPEG)**: This software is based in part on the work of the Independent JPEG Group.
+- **Pure-Rust AVIF Decoding (`rav1d` + `avif-parse` + `yuv`)**: AVIF decoding runs 100% locally in memory using pure-Rust `rav1d` and `avif-parse` without spawning external codecs or requiring `nasm` (optional `--features nasm-simd` adds x86/x64 SIMD speedups when NASM is available).
 - **Text Watermark Fonts**: `src-tauri/src/watermark.rs` dynamically reads available OS system fonts (`Segoe UI`, `Arial`, `Calibri`, `Tahoma`, `DejaVu Sans`, `Liberation Sans`) at runtime and uses a built-in bitmap glyph fallback when no system font is present — no third-party font binary is bundled into the executable.

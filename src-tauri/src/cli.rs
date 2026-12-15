@@ -1,8 +1,14 @@
 use crate::api;
-use crate::config::{self, OutputFormat};
-use crate::processor::{collect_image_files, process_single_image, FileProcessResult};
+use crate::config::{
+    self, effective_dedicated_output_dir, AppConfig, OutputFormat, OutputMode, ResizeMode,
+};
+use crate::processor::{
+    collect_scanned_images, process_single_image_with_allocator, FileProcessResult,
+    OutputPathAllocator,
+};
 use clap::{Parser, Subcommand};
 use rayon::prelude::*;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[derive(Parser)]
@@ -19,75 +25,7 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Commands {
     /// Tối ưu ảnh hoặc thư mục ảnh (đệ quy, đa luồng)
-    Optimize {
-        /// Danh sách đường dẫn file hoặc thư mục
-        #[arg(required = true)]
-        paths: Vec<String>,
-
-        /// Định dạng đầu ra: original, auto, jpeg, png, webp, avif
-        #[arg(short, long)]
-        format: Option<String>,
-
-        /// Chất lượng nén (1..100)
-        #[arg(short, long)]
-        quality: Option<u8>,
-
-        /// Chiều rộng tối đa (px)
-        #[arg(short = 'w', long)]
-        max_width: Option<u32>,
-
-        /// Chiều cao tối đa (px)
-        #[arg(long)]
-        max_height: Option<u32>,
-
-        /// Cắt tỷ lệ trung tâm (vd: 1:1, 16:9, 4:5)
-        #[arg(long)]
-        crop: Option<String>,
-
-        /// Tự cắt viền trong suốt / đồng màu
-        #[arg(long)]
-        auto_trim: bool,
-
-        /// Dung lượng mục tiêu tối đa (KB)
-        #[arg(long)]
-        target_kb: Option<u32>,
-
-        /// Màu nền ghép khi chuyển PNG -> JPEG (vd: #FFFFFF)
-        #[arg(long)]
-        bg_color: Option<String>,
-
-        /// Mẫu đổi tên đầu ra (vd: {name}-opt, {name}_{w}x{h})
-        #[arg(long)]
-        rename: Option<String>,
-
-        /// Ghi đè trực tiếp lên file gốc thay vì lưu vào rustpix_output/
-        #[arg(long)]
-        overwrite: bool,
-
-        /// Bật dò ngưỡng sai lệch thị giác DSSIM (vd: 0.006)
-        #[arg(long)]
-        dssim: Option<f64>,
-
-        /// Áp dụng preset theo ID hoặc tên (vd: web-blog, email, archive)
-        #[arg(short, long)]
-        preset: Option<String>,
-
-        /// Xuất thêm bộ ảnh srcset theo danh sách chiều rộng (vd: 480,768,1200)
-        #[arg(long)]
-        srcset: Option<String>,
-
-        /// Tắt chuẩn hóa ICC -> sRGB
-        #[arg(long)]
-        no_srgb: bool,
-
-        /// Giữ lại Copyright/Author metadata trong JPEG/PNG/SVG
-        #[arg(long)]
-        preserve_copyright: bool,
-
-        /// Xuất kết quả dạng JSON
-        #[arg(long)]
-        json: bool,
-    },
+    Optimize(Box<OptimizeArgs>),
 
     /// Khởi chạy Local HTTP API không cần mở giao diện
     Serve {
@@ -98,6 +36,10 @@ pub enum Commands {
         /// Cổng lắng nghe (mặc định 3845)
         #[arg(short, long, default_value_t = 3845)]
         port: u16,
+
+        /// Cho phép lắng nghe địa chỉ ngoài loopback (vd 0.0.0.0) trong mạng LAN
+        #[arg(long)]
+        allow_lan: bool,
     },
 
     /// Liệt kê các Preset đã lưu trong config.json portable
@@ -106,16 +48,118 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+
+    /// In ra JSON cấu hình mặc định sạch để đóng gói bản phân phối Portable
+    #[command(name = "default-config")]
+    DefaultConfig,
+}
+
+#[derive(clap::Args)]
+pub struct OptimizeArgs {
+    /// Danh sách đường dẫn file hoặc thư mục
+    #[arg(required = true)]
+    paths: Vec<String>,
+
+    /// Định dạng đầu ra: original, auto, jpeg, png, webp, avif
+    #[arg(short, long)]
+    format: Option<String>,
+
+    /// Chất lượng nén (1..100)
+    #[arg(short, long)]
+    quality: Option<u8>,
+
+    /// Chiều rộng tối đa (px)
+    #[arg(short = 'w', long)]
+    max_width: Option<u32>,
+
+    /// Chiều cao tối đa (px)
+    #[arg(long)]
+    max_height: Option<u32>,
+
+    /// Chế độ resize khi có giới hạn chiều: fit, longest_edge
+    #[arg(long)]
+    resize_mode: Option<String>,
+
+    /// Cắt tỷ lệ trung tâm (vd: 1:1, 16:9, 4:5)
+    #[arg(long)]
+    crop: Option<String>,
+
+    /// Tự cắt viền trong suốt / đồng màu
+    #[arg(long)]
+    auto_trim: bool,
+
+    /// Dung lượng mục tiêu tối đa (KB)
+    #[arg(long)]
+    target_kb: Option<u32>,
+
+    /// Màu nền ghép khi chuyển PNG -> JPEG (vd: #FFFFFF)
+    #[arg(long)]
+    bg_color: Option<String>,
+
+    /// Mẫu đổi tên đầu ra (vd: {name}-opt, {name}_{w}x{h})
+    #[arg(long)]
+    rename: Option<String>,
+
+    /// Chế độ lưu đầu ra: dedicated, sibling, overwrite
+    #[arg(long)]
+    output_mode: Option<String>,
+
+    /// Thư mục đầu ra tùy chỉnh khi dùng chế độ dedicated
+    #[arg(short, long)]
+    output_dir: Option<String>,
+
+    /// Mức tối ưu Oxipng (0..6)
+    #[arg(long)]
+    png_preset: Option<u8>,
+
+    /// Ghi đè trực tiếp lên file gốc thay vì lưu ra thư mục riêng
+    #[arg(long)]
+    overwrite: bool,
+
+    /// Bật dò ngưỡng sai lệch thị giác DSSIM (vd: 0.006)
+    #[arg(long)]
+    dssim: Option<f64>,
+
+    /// Áp dụng preset theo ID hoặc tên (vd: web-blog, email, archive)
+    #[arg(short, long)]
+    preset: Option<String>,
+
+    /// Xuất thêm bộ ảnh srcset theo danh sách chiều rộng (vd: 480,768,1200)
+    #[arg(long)]
+    srcset: Option<String>,
+
+    /// Tắt chuẩn hóa ICC -> sRGB
+    #[arg(long)]
+    no_srgb: bool,
+
+    /// Giữ lại Copyright/Author metadata trong JPEG/PNG/SVG
+    #[arg(long)]
+    preserve_copyright: bool,
+
+    /// Xuất kết quả dạng JSON
+    #[arg(long)]
+    json: bool,
 }
 
 /// Entry point when `rustpix` is invoked with CLI arguments.
 pub fn run_cli() -> i32 {
     let cli = Cli::parse();
+
+    if matches!(cli.command, Commands::DefaultConfig) {
+        let pkg = AppConfig::default_for_package();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&pkg).unwrap_or_else(|_| "{}".to_string())
+        );
+        return 0;
+    }
+
     let mut cfg = config::load_or_init_config()
         .map(|(c, _)| c)
         .unwrap_or_default();
 
     match cli.command {
+        Commands::DefaultConfig => 0,
         Commands::Presets { json } => {
             if json {
                 println!(
@@ -125,41 +169,56 @@ pub fn run_cli() -> i32 {
             } else {
                 println!("Danh sách Presets trong config.json:");
                 for p in &cfg.presets {
-                    let tag = if p.builtin { "Mặc định" } else { "Tùy chỉnh" };
+                    let tag = if p.builtin {
+                        "Mặc định"
+                    } else {
+                        "Tùy chỉnh"
+                    };
                     println!("  - {} ({}) [{}]: {}", p.id, p.name, tag, p.description);
                 }
             }
             0
         }
-        Commands::Serve { host, port } => {
-            if let Err(e) = api::run_blocking_server(&host, port, cfg) {
+        Commands::Serve {
+            host,
+            port,
+            allow_lan,
+        } => {
+            if let Err(e) = api::run_blocking_server(&host, port, allow_lan, cfg) {
                 eprintln!("Lỗi HTTP API: {e}");
                 return 1;
             }
             0
         }
-        Commands::Optimize {
-            paths,
-            format,
-            quality,
-            max_width,
-            max_height,
-            crop,
-            auto_trim,
-            target_kb,
-            bg_color,
-            rename,
-            overwrite,
-            dssim,
-            preset,
-            srcset,
-            no_srgb,
-            preserve_copyright,
-            json,
-        } => {
+        Commands::Optimize(opt_args) => {
+            let OptimizeArgs {
+                paths,
+                format,
+                quality,
+                max_width,
+                max_height,
+                resize_mode,
+                crop,
+                auto_trim,
+                target_kb,
+                bg_color,
+                rename,
+                output_mode,
+                output_dir,
+                png_preset,
+                overwrite,
+                dssim,
+                preset,
+                srcset,
+                no_srgb,
+                preserve_copyright,
+                json,
+            } = *opt_args;
             if let Some(ref p) = preset {
                 if !cfg.apply_preset_by_id(p) {
-                    eprintln!("Không tìm thấy preset '{p}'. Dùng `rustpix presets` để xem danh sách.");
+                    eprintln!(
+                        "Không tìm thấy preset '{p}'. Dùng `rustpix presets` để xem danh sách."
+                    );
                     return 1;
                 }
             }
@@ -177,6 +236,52 @@ pub fn run_cli() -> i32 {
                         return 1;
                     }
                 }
+            }
+
+            if let Some(ref rm) = resize_mode {
+                match rm.to_ascii_lowercase().as_str() {
+                    "fit" => cfg.resize_mode = ResizeMode::Fit,
+                    "longest_edge" | "longest-edge" | "longest" => {
+                        cfg.resize_mode = ResizeMode::LongestEdge;
+                    }
+                    other => {
+                        eprintln!("Chế độ resize không hỗ trợ: {other}");
+                        return 1;
+                    }
+                }
+            }
+
+            if let Some(ref om) = output_mode {
+                match om.to_ascii_lowercase().as_str() {
+                    "dedicated" => {
+                        cfg.output_mode = OutputMode::Dedicated;
+                        cfg.overwrite_original = false;
+                    }
+                    "sibling" => {
+                        cfg.output_mode = OutputMode::Sibling;
+                        cfg.overwrite_original = false;
+                    }
+                    "overwrite" => {
+                        cfg.output_mode = OutputMode::Overwrite;
+                        cfg.overwrite_original = true;
+                    }
+                    other => {
+                        eprintln!("Chế độ output không hỗ trợ: {other}");
+                        return 1;
+                    }
+                }
+            }
+
+            if let Some(ref dir) = output_dir {
+                cfg.output_dir = Some(dir.clone());
+                if output_mode.is_none() && !overwrite {
+                    cfg.output_mode = OutputMode::Dedicated;
+                    cfg.overwrite_original = false;
+                }
+            }
+
+            if let Some(pp) = png_preset {
+                cfg.png_preset = pp.clamp(0, 6);
             }
 
             if let Some(q) = quality {
@@ -205,6 +310,7 @@ pub fn run_cli() -> i32 {
             }
             if overwrite {
                 cfg.overwrite_original = true;
+                cfg.output_mode = OutputMode::Overwrite;
             }
             if let Some(d) = dssim {
                 cfg.dssim_enabled = true;
@@ -230,8 +336,13 @@ pub fn run_cli() -> i32 {
 
             let clean_cfg = cfg.sanitized();
             let started = Instant::now();
-            let files = collect_image_files(&paths);
-            if files.is_empty() {
+            let exclude_dir = if clean_cfg.output_mode == OutputMode::Dedicated {
+                Some(effective_dedicated_output_dir(&clean_cfg))
+            } else {
+                None
+            };
+            let items = collect_scanned_images(&paths, exclude_dir.as_deref());
+            if items.is_empty() {
                 if json {
                     println!("{{\"total_files\":0,\"results\":[]}}");
                 } else {
@@ -240,11 +351,21 @@ pub fn run_cli() -> i32 {
                 return 0;
             }
 
-            let results: Vec<FileProcessResult> = files
+            let allocator = OutputPathAllocator::new();
+            let results: Vec<FileProcessResult> = items
                 .par_iter()
-                .map(|p| process_single_image(p, &clean_cfg))
+                .map(|item| {
+                    process_single_image_with_allocator(
+                        &PathBuf::from(&item.input_path),
+                        item.rel_dir.as_deref().map(Path::new),
+                        item.source_root.as_deref().map(Path::new),
+                        &clean_cfg,
+                        Some(&allocator),
+                    )
+                })
                 .collect();
 
+            let mut succeeded = 0u64;
             let mut failed = 0usize;
             let mut total_orig = 0u64;
             let mut total_new = 0u64;
@@ -253,12 +374,16 @@ pub fn run_cli() -> i32 {
                 if r.status == "error" {
                     failed += 1;
                 } else {
+                    succeeded += 1;
                     total_orig += r.original_size;
                     total_new += r.new_size;
                 }
             }
 
             let saved = total_orig as i64 - total_new as i64;
+            if succeeded > 0 {
+                let _ = config::record_usage_stats(succeeded, total_orig, saved.max(0) as u64);
+            }
             let saved_pct = if total_orig > 0 {
                 (saved as f64 / total_orig as f64) * 100.0
             } else {
@@ -316,7 +441,11 @@ pub fn run_cli() -> i32 {
                 );
             }
 
-            if failed > 0 { 1 } else { 0 }
+            if failed > 0 {
+                1
+            } else {
+                0
+            }
         }
     }
 }

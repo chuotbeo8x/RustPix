@@ -9,7 +9,7 @@
   "app": {
     "withGlobalTauri": true,
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:* http://localhost:*; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     },
     "windows": [
       {
@@ -17,7 +17,7 @@
         "title": "RustPix",
         "width": 1080,
         "height": 760,
-        "minWidth": 820,
+        "minWidth": 640,
         "minHeight": 600,
         "resizable": true,
         "dragDropEnabled": true

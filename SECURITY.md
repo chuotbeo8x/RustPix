@@ -20,6 +20,20 @@ Security fixes and signed releases are provided for the latest minor release on 
    Get-FileHash .\RustPix.exe, .\RustPix-Portable-win-x64.zip -Algorithm SHA256
    ```
 
+## Security Controls
+
+RustPix processes all images 100% locally and enforces defense-in-depth protections:
+
+- **Offline WebView CSP**: Enforces `default-src 'self'` with no inline scripts (`theme-init.js` + native ES modules under `ui/js/`) and blocks remote asset or font fetches.
+- **Local HTTP API Hardening**:
+  - Binds to loopback (`127.0.0.1`) by default (`allow_lan` is CLI-only explicit opt-in).
+  - Requires constant-time `Authorization: Bearer <api_token>` authentication on all non-`/health` endpoints with a 256-bit OS CSPRNG token auto-provisioned in `config.json`.
+  - Validates loopback `Origin` and `Host` headers to prevent DNS rebinding / cross-site browser requests.
+  - Disables `/optimize-paths` filesystem path processing by default (`http_api.allow_paths_endpoint = false`).
+- **SVG & Decoder Safety**:
+  - Strips `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<handler>`, `<listener>`, `on*` event attributes, dangerous `javascript:` / `vbscript:` / `data:text/html` URIs, and unsafe CSS constructs (`expression(`, `@import`, `-moz-binding`, `behavior:`) even when copyright metadata is retained.
+  - Bounds raster/HEIC/AVIF/GIF decoders against integer overflows and memory bombs (`image::Limits`, `heif_oxide::Limits`, `rav1d::Dav1dSettings::frame_size_limit`, `gif::MemoryLimit`).
+
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability (for example, in image decoding, SVG sanitization, path resolution, or the Local HTTP API):

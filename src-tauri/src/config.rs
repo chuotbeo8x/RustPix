@@ -1,8 +1,136 @@
 use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
+use std::fmt::Write as _;
+use std::fs::{self, File};
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 pub const DEFAULT_DEDICATED_OUTPUT_DIR_NAME: &str = "RustPix_Output";
+
+static CONFIG_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+fn config_io_lock() -> &'static Mutex<()> {
+    CONFIG_IO_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+/// Cryptographically random 256-bit Bearer token rendered as 64 lowercase hex chars.
+pub fn generate_api_token() -> String {
+    let mut buf = [0u8; 32];
+    if getrandom::getrandom(&mut buf).is_err() {
+        // Fallback entropy using process + monotonic nanos if OS CSPRNG temporarily fails
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let ctr = TMP_COUNTER.fetch_add(1, Ordering::Relaxed) as u128;
+        let pid = std::process::id() as u128;
+        let mix = nanos ^ (ctr << 64) ^ (pid << 32);
+        buf[..16].copy_from_slice(&mix.to_le_bytes());
+        buf[16..].copy_from_slice(&(!mix).to_be_bytes());
+    }
+    let mut out = String::with_capacity(64);
+    for b in buf {
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
+}
+
+/// Constant-time string equality comparison to avoid timing side channels on Bearer tokens.
+pub fn constant_time_eq(a: &str, b: &str) -> bool {
+    let ba = a.as_bytes();
+    let bb = b.as_bytes();
+    if ba.len() != bb.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in ba.iter().zip(bb.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub fn is_loopback_host(host: &str) -> bool {
+    matches!(
+        host.trim().to_ascii_lowercase().as_str(),
+        "127.0.0.1" | "localhost" | "::1" | "[::1]"
+    )
+}
+
+#[cfg(windows)]
+pub(crate) fn atomic_replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+
+    const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
+    const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileExW(
+            lpExistingFileName: *const u16,
+            lpNewFileName: *const u16,
+            dwFlags: u32,
+        ) -> i32;
+    }
+
+    let src_wide: Vec<u16> = src.as_os_str().encode_wide().chain(Some(0)).collect();
+    let dst_wide: Vec<u16> = dst.as_os_str().encode_wide().chain(Some(0)).collect();
+    let ok = unsafe {
+        MoveFileExW(
+            src_wide.as_ptr(),
+            dst_wide.as_ptr(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+        )
+    };
+    if ok != 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn atomic_replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::rename(src, dst)
+}
+
+pub(crate) fn write_bytes_atomic_raw(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create directory {}: {e}", parent.display()))?;
+    }
+    let pid = std::process::id();
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("rustpix");
+    let tmp_path = path.with_file_name(format!(".{file_name}.{pid}.{seq}.rustpix.tmp"));
+
+    let write_res = (|| -> std::io::Result<()> {
+        let mut f = File::create(&tmp_path)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        Ok(())
+    })();
+
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!(
+            "Failed to write temp file {}: {err}",
+            tmp_path.display()
+        ));
+    }
+
+    if let Err(err) = atomic_replace_file(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!(
+            "Failed to atomically replace {}: {err}",
+            path.display()
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -281,7 +409,8 @@ pub fn default_presets() -> Vec<PresetItem> {
         PresetItem {
             id: "email".to_string(),
             name: "Email".to_string(),
-            description: "JPEG MozJPEG 72% + tối đa 1200px, dung lượng siêu nhẹ để gửi mail".to_string(),
+            description: "JPEG MozJPEG 72% + tối đa 1200px, dung lượng siêu nhẹ để gửi mail"
+                .to_string(),
             builtin: true,
             settings: PresetSettings {
                 output_format: OutputFormat::Jpeg,
@@ -293,7 +422,8 @@ pub fn default_presets() -> Vec<PresetItem> {
         PresetItem {
             id: "archive".to_string(),
             name: "Lưu trữ".to_string(),
-            description: "Giữ định dạng & kích thước gốc, DSSIM 0.002 bảo toàn tối đa chi tiết".to_string(),
+            description: "Giữ định dạng & kích thước gốc, DSSIM 0.002 bảo toàn tối đa chi tiết"
+                .to_string(),
             builtin: true,
             settings: PresetSettings {
                 output_format: OutputFormat::Original,
@@ -370,6 +500,8 @@ pub struct HttpApiConfig {
     pub enabled: bool,
     pub host: String,
     pub port: u16,
+    pub api_token: String,
+    pub allow_paths_endpoint: bool,
 }
 
 impl Default for HttpApiConfig {
@@ -378,6 +510,8 @@ impl Default for HttpApiConfig {
             enabled: false,
             host: "127.0.0.1".to_string(),
             port: 3845,
+            api_token: generate_api_token(),
+            allow_paths_endpoint: false,
         }
     }
 }
@@ -385,16 +519,18 @@ impl Default for HttpApiConfig {
 impl HttpApiConfig {
     pub fn sanitized(&self) -> Self {
         let host = self.host.trim();
-        let clean_host = if host.is_empty() {
-            "127.0.0.1".to_string()
-        } else {
+        let clean_host = if !host.is_empty() && is_loopback_host(host) {
             host.to_string()
+        } else {
+            "127.0.0.1".to_string()
         };
         let clean_port = if self.port < 1024 { 3845 } else { self.port };
         Self {
             enabled: self.enabled,
             host: clean_host,
             port: clean_port,
+            api_token: self.api_token.trim().to_string(),
+            allow_paths_endpoint: self.allow_paths_endpoint,
         }
     }
 }
@@ -546,9 +682,10 @@ impl AppConfig {
     /// Applies a preset matched by ID or case-insensitive name onto this config.
     pub fn apply_preset_by_id(&mut self, id_or_name: &str) -> bool {
         let needle = id_or_name.trim().to_lowercase();
-        let found = self.presets.iter().find(|p| {
-            p.id.to_lowercase() == needle || p.name.to_lowercase() == needle
-        });
+        let found = self
+            .presets
+            .iter()
+            .find(|p| p.id.to_lowercase() == needle || p.name.to_lowercase() == needle);
         let Some(preset) = found.cloned() else {
             return false;
         };
@@ -581,6 +718,14 @@ impl AppConfig {
         self.watermark = s.watermark;
         self.active_preset_id = Some(preset.id);
         true
+    }
+
+    /// Clean default config suitable for packaging in release archives: leaves `api_token`
+    /// empty so each installation auto-generates its own unique token on first boot.
+    pub fn default_for_package() -> Self {
+        let mut cfg = Self::default();
+        cfg.http_api.api_token.clear();
+        cfg
     }
 }
 
@@ -616,82 +761,143 @@ pub fn effective_dedicated_output_dir(cfg: &AppConfig) -> PathBuf {
         .unwrap_or_else(default_dedicated_output_dir)
 }
 
-/// Loads `config.json` from the executable directory, or initializes it with defaults.
-/// If the directory is read-only, falls back gracefully to the in-memory default config.
-pub fn load_or_init_config() -> Result<(AppConfig, PathBuf), String> {
-    let path = portable_config_path()?;
+fn read_config_unlocked(path: &Path) -> Result<Option<AppConfig>, String> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let raw =
+        fs::read_to_string(path).map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
+    let trimmed = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let parsed = serde_json::from_str::<AppConfig>(trimmed)
+        .unwrap_or_default()
+        .sanitized();
+    Ok(Some(parsed))
+}
 
-    if path.exists() {
-        let raw = fs::read_to_string(&path)
-            .map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
-        let parsed = serde_json::from_str::<AppConfig>(&raw)
-            .unwrap_or_default()
-            .sanitized();
-        return Ok((parsed, path));
+fn write_config_unlocked(path: &Path, cfg: &AppConfig) -> Result<AppConfig, String> {
+    let mut clean = cfg.sanitized();
+    if clean.http_api.api_token.is_empty() {
+        clean.http_api.api_token = generate_api_token();
+    }
+    let json = serde_json::to_string_pretty(&clean)
+        .map_err(|e| format!("Failed to serialize config: {e}"))?;
+    write_bytes_atomic_raw(path, json.as_bytes())?;
+    Ok(clean)
+}
+
+pub fn load_or_init_config_at(path: &Path) -> Result<(AppConfig, PathBuf), String> {
+    let _guard = config_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+
+    if let Some(mut parsed) = read_config_unlocked(path)? {
+        if parsed.http_api.api_token.is_empty() {
+            parsed.http_api.api_token = generate_api_token();
+            let _ = write_config_unlocked(path, &parsed);
+        }
+        return Ok((parsed, path.to_path_buf()));
     }
 
     let default_cfg = AppConfig::default();
-    if let Ok(json) = serde_json::to_string_pretty(&default_cfg) {
-        let _ = fs::write(&path, json);
-    }
-
-    Ok((default_cfg, path))
+    let _ = write_config_unlocked(path, &default_cfg);
+    Ok((default_cfg, path.to_path_buf()))
 }
 
-/// Persists configuration atomically next to the executable.
-pub fn save_config_to_disk(config: &AppConfig) -> Result<PathBuf, String> {
+/// Loads `config.json` from the executable directory, or initializes it with defaults.
+/// Strips any UTF-8 BOM and generates a per-install HTTP API token if missing/empty.
+/// If the directory is read-only, falls back gracefully to the in-memory default config.
+pub fn load_or_init_config() -> Result<(AppConfig, PathBuf), String> {
     let path = portable_config_path()?;
-    let clean = config.sanitized();
-    let json = serde_json::to_string_pretty(&clean)
-        .map_err(|e| format!("Failed to serialize config: {e}"))?;
+    load_or_init_config_at(&path)
+}
 
-    let tmp_path = path.with_extension("json.tmp");
-    if fs::write(&tmp_path, &json).is_ok() {
-        if fs::rename(&tmp_path, &path).is_ok() {
-            return Ok(path);
+/// Saves UI/user config while atomically preserving cumulative usage statistics and existing API token
+/// (if caller omitted `api_token`) so background Watch/API jobs never lose stats updates.
+pub fn save_config_preserving_stats_at(
+    path: &Path,
+    config: &AppConfig,
+) -> Result<AppConfig, String> {
+    let _guard = config_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let mut merged = config.sanitized();
+    if let Ok(Some(disk_cfg)) = read_config_unlocked(path) {
+        merged.stats = disk_cfg.stats;
+        if merged.http_api.api_token.is_empty() && !disk_cfg.http_api.api_token.is_empty() {
+            merged.http_api.api_token = disk_cfg.http_api.api_token;
         }
-        let _ = fs::remove_file(&tmp_path);
     }
+    write_config_unlocked(path, &merged)
+}
 
-    fs::write(&path, json).map_err(|e| format!("Failed to write {}: {e}", path.display()))?;
-    Ok(path)
+pub fn save_config_preserving_stats(config: &AppConfig) -> Result<AppConfig, String> {
+    let path = portable_config_path()?;
+    save_config_preserving_stats_at(&path, config)
+}
+
+pub fn record_usage_stats_at(
+    path: &Path,
+    count: u64,
+    original_bytes: u64,
+    saved_bytes: u64,
+) -> UsageStats {
+    let _guard = config_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = read_config_unlocked(path)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    if cfg.http_api.api_token.is_empty() {
+        cfg.http_api.api_token = generate_api_token();
+    }
+    cfg.stats.total_images = cfg.stats.total_images.saturating_add(count);
+    cfg.stats.total_original_bytes = cfg
+        .stats
+        .total_original_bytes
+        .saturating_add(original_bytes);
+    cfg.stats.total_saved_bytes = cfg.stats.total_saved_bytes.saturating_add(saved_bytes);
+    let updated = cfg.stats.clone();
+    let _ = write_config_unlocked(path, &cfg);
+    updated
 }
 
 /// Increments lifetime usage statistics in `config.json` and returns the updated totals.
 pub fn record_usage_stats(count: u64, original_bytes: u64, saved_bytes: u64) -> UsageStats {
-    let Ok((mut cfg, _)) = load_or_init_config() else {
+    let Ok(path) = portable_config_path() else {
         return UsageStats {
             total_images: count,
             total_original_bytes: original_bytes,
             total_saved_bytes: saved_bytes,
         };
     };
-    cfg.stats.total_images = cfg.stats.total_images.saturating_add(count);
-    cfg.stats.total_original_bytes = cfg.stats.total_original_bytes.saturating_add(original_bytes);
-    cfg.stats.total_saved_bytes = cfg.stats.total_saved_bytes.saturating_add(saved_bytes);
-    let updated = cfg.stats.clone();
-    let _ = save_config_to_disk(&cfg);
-    updated
+    record_usage_stats_at(&path, count, original_bytes, saved_bytes)
 }
 
 pub fn reset_usage_stats_on_disk() -> Result<UsageStats, String> {
-    let (mut cfg, _) = load_or_init_config()?;
+    let path = portable_config_path()?;
+    let _guard = config_io_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = read_config_unlocked(&path)?.unwrap_or_default();
     cfg.stats = UsageStats::default();
-    save_config_to_disk(&cfg)?;
-    Ok(cfg.stats)
+    let saved = write_config_unlocked(&path, &cfg)?;
+    Ok(saved.stats)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn temp_test_path(name: &str) -> PathBuf {
+        let ctr = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir()
+            .join(format!("rustpix_cfg_test_{}_{}", std::process::id(), ctr))
+            .join(name)
+    }
+
     #[test]
     fn sanitized_clamps_values_and_keeps_builtin_presets() {
-        let mut cfg = AppConfig::default();
-        cfg.quality = 250;
-        cfg.png_preset = 99;
-        cfg.dssim_target = 5.0;
+        let mut cfg = AppConfig {
+            quality: 250,
+            png_preset: 99,
+            dssim_target: 5.0,
+            ..Default::default()
+        };
         cfg.http_api.port = 80;
+        cfg.http_api.host = "0.0.0.0".to_string();
         cfg.presets.clear();
 
         let clean = cfg.sanitized();
@@ -699,6 +905,7 @@ mod tests {
         assert_eq!(clean.png_preset, 6);
         assert!((clean.dssim_target - 0.05).abs() < 1e-9);
         assert_eq!(clean.http_api.port, 3845);
+        assert_eq!(clean.http_api.host, "127.0.0.1");
         assert_eq!(clean.presets.len(), 3);
     }
 
@@ -730,5 +937,71 @@ mod tests {
         assert_eq!(clean.crop_aspect.as_deref(), Some("16:9"));
         assert_eq!(clean.jpeg_bg_color, "#FF00AA");
         assert_eq!(clean.target_size_kb, None);
+    }
+
+    #[test]
+    fn bom_stripped_and_empty_token_regenerated() {
+        let path = temp_test_path("config.json");
+        let pkg_cfg = AppConfig::default_for_package();
+        assert!(pkg_cfg.http_api.api_token.is_empty());
+
+        let json = serde_json::to_string_pretty(&pkg_cfg).unwrap();
+        let with_bom = format!("\u{feff}{json}");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, with_bom).unwrap();
+
+        let (loaded, _) = load_or_init_config_at(&path).unwrap();
+        assert_eq!(loaded.http_api.api_token.len(), 64);
+        assert!(!loaded.http_api.allow_paths_endpoint);
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn save_config_preserving_stats_keeps_disk_stats_and_token() {
+        let path = temp_test_path("config.json");
+        let _ = load_or_init_config_at(&path).unwrap();
+        let after = record_usage_stats_at(&path, 5, 10_000, 4_000);
+        assert_eq!(after.total_images, 5);
+
+        let mut incoming = AppConfig {
+            quality: 68,
+            stats: UsageStats::default(),
+            ..Default::default()
+        };
+        incoming.http_api.api_token.clear();
+
+        let saved = save_config_preserving_stats_at(&path, &incoming).unwrap();
+        assert_eq!(saved.quality, 68);
+        assert_eq!(saved.stats.total_images, 5);
+        assert_eq!(saved.stats.total_saved_bytes, 4_000);
+        assert_eq!(saved.http_api.api_token.len(), 64);
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn concurrent_record_usage_stats_never_loses_updates() {
+        let path = temp_test_path("config.json");
+        let _ = load_or_init_config_at(&path).unwrap();
+
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let p = path.clone();
+            handles.push(std::thread::spawn(move || {
+                for _ in 0..10 {
+                    record_usage_stats_at(&p, 1, 100, 40);
+                }
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        let (final_cfg, _) = load_or_init_config_at(&path).unwrap();
+        assert_eq!(final_cfg.stats.total_images, 80);
+        assert_eq!(final_cfg.stats.total_original_bytes, 8000);
+        assert_eq!(final_cfg.stats.total_saved_bytes, 3200);
+
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 }

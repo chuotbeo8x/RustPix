@@ -1,16 +1,18 @@
 use crate::api::{ApiManager, ApiStatus};
 use crate::clipboard;
 use crate::config::{
-    default_dedicated_output_dir, effective_dedicated_output_dir, load_or_init_config,
-    portable_app_dir, record_usage_stats, reset_usage_stats_on_disk, save_config_to_disk,
-    AppConfig, HttpApiConfig, OutputMode, UsageStats, WatchFolderConfig,
+    default_dedicated_output_dir, effective_dedicated_output_dir, generate_api_token,
+    load_or_init_config, portable_app_dir, record_usage_stats, reset_usage_stats_on_disk,
+    save_config_preserving_stats, AppConfig, HttpApiConfig, OutputMode, UsageStats,
+    WatchFolderConfig,
 };
 use crate::favicon::{self, FaviconBundleResult};
 use crate::processor::{
     build_comparison_preview, build_live_comparison_preview, bytes_to_data_url,
     collect_scanned_images, file_to_data_url, inspect_image_metadata as inspect_meta_impl,
-    optimize_bytes_in_memory, process_single_image_with_context, ComparisonPreview,
-    FileProcessResult, ImageMetadataInfo, LiveComparisonPreview, ScannedImageItem,
+    optimize_bytes_in_memory, process_single_image_with_allocator, ComparisonPreview,
+    FileProcessResult, ImageMetadataInfo, LiveComparisonPreview, OutputPathAllocator, PreviewCache,
+    ScannedImageItem,
 };
 use crate::shell_ext;
 use crate::watcher::{WatchManager, WatchStatus};
@@ -20,18 +22,32 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 /// Startup paths supplied via Windows Explorer context menu (`--gui-optimize`).
 pub struct StartupPaths(pub Mutex<Vec<String>>);
 
-/// Shared cancellation flag for active batch optimization runs.
-pub struct CancelManager(pub Arc<AtomicBool>);
+/// Shared cancellation & exclusive run guard for active batch optimization runs.
+pub struct CancelManager {
+    pub cancelled: Arc<AtomicBool>,
+    pub running: Arc<AtomicBool>,
+}
 
 impl CancelManager {
     pub fn new() -> Self {
-        Self(Arc::new(AtomicBool::new(false)))
+        Self {
+            cancelled: Arc::new(AtomicBool::new(false)),
+            running: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+struct BatchRunGuard(Arc<AtomicBool>);
+
+impl Drop for BatchRunGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
@@ -84,20 +100,30 @@ pub fn save_config(
     api_state: tauri::State<'_, ApiManager>,
     config: AppConfig,
 ) -> Result<String, String> {
-    let clean = config.sanitized();
-    watch_state.update_live_config(clean.clone());
-    api_state.update_live_config(clean.clone());
-    let path = save_config_to_disk(&clean)?;
-    Ok(path.to_string_lossy().to_string())
+    let saved = save_config_preserving_stats(&config)?;
+    watch_state.update_live_config(saved.clone());
+    api_state.update_live_config(saved.clone());
+    Ok(crate::config::portable_config_path()?
+        .to_string_lossy()
+        .to_string())
 }
 
 #[tauri::command]
-pub async fn pick_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+pub async fn pick_files(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let dialog_title = title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Select images to optimize")
+            .to_string();
         let picked = app
             .dialog()
             .file()
-            .set_title("Chọn ảnh để tối ưu")
+            .set_title(&dialog_title)
             .add_filter(
                 "Images",
                 &[
@@ -121,12 +147,21 @@ pub async fn pick_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub async fn pick_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn pick_folder(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let dialog_title = title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Select image folder")
+            .to_string();
         let picked = app
             .dialog()
             .file()
-            .set_title("Chọn thư mục chứa ảnh")
+            .set_title(&dialog_title)
             .blocking_pick_folder();
 
         let path = picked
@@ -140,12 +175,21 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Result<Option<String>, String
 }
 
 #[tauri::command]
-pub async fn pick_watermark_image(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn pick_watermark_image(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let dialog_title = title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Select watermark logo image")
+            .to_string();
         let picked = app
             .dialog()
             .file()
-            .set_title("Chọn ảnh logo Watermark")
+            .set_title(&dialog_title)
             .add_filter("Images", &["png", "webp", "jpg", "jpeg"])
             .blocking_pick_file();
 
@@ -157,6 +201,40 @@ pub async fn pick_watermark_image(app: tauri::AppHandle) -> Result<Option<String
     })
     .await
     .map_err(|e| format!("Watermark dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn save_text_file(
+    app: tauri::AppHandle,
+    default_name: String,
+    content: String,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog_title = title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Save JSON file")
+            .to_string();
+        let mut builder = app.dialog().file().set_title(&dialog_title);
+        if !default_name.trim().is_empty() {
+            builder = builder.set_file_name(default_name.trim());
+        }
+        builder = builder.add_filter("JSON", &["json"]);
+        let picked = builder.blocking_save_file();
+        let Some(fp) = picked else {
+            return Ok(None);
+        };
+        let path = fp
+            .into_path()
+            .map_err(|e| format!("Invalid target path: {e}"))?;
+        std::fs::write(&path, content.as_bytes())
+            .map_err(|e| format!("Failed to write {}: {e}", path.display()))?;
+        Ok(Some(path.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| format!("Save file dialog failed: {e}"))?
 }
 
 #[tauri::command]
@@ -205,14 +283,15 @@ pub fn get_watch_status(state: tauri::State<'_, WatchManager>) -> WatchStatus {
 #[tauri::command]
 pub fn configure_watch_folder(
     app: tauri::AppHandle,
-    state: tauri::State<'_, WatchManager>,
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
     watch: WatchFolderConfig,
     mut options: AppConfig,
 ) -> Result<WatchStatus, String> {
     options.watch_folder = watch.sanitized();
-    let clean = options.sanitized();
-    let _ = save_config_to_disk(&clean);
-    state.start_or_update(app, clean.watch_folder.clone(), clean)
+    let saved = save_config_preserving_stats(&options)?;
+    api_state.update_live_config(saved.clone());
+    watch_state.start_or_update(app, saved.watch_folder.clone(), saved)
 }
 
 #[tauri::command]
@@ -223,19 +302,50 @@ pub fn get_api_status(state: tauri::State<'_, ApiManager>) -> ApiStatus {
 #[tauri::command]
 pub fn configure_http_api(
     app: tauri::AppHandle,
-    state: tauri::State<'_, ApiManager>,
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
     api: HttpApiConfig,
     mut options: AppConfig,
 ) -> Result<ApiStatus, String> {
     options.http_api = api.sanitized();
-    let clean = options.sanitized();
-    let _ = save_config_to_disk(&clean);
-    state.start_or_update(Some(app), clean.http_api.clone(), clean)
+    let saved = save_config_preserving_stats(&options)?;
+    watch_state.update_live_config(saved.clone());
+    api_state.start_or_update(Some(app), saved.http_api.clone(), saved)
+}
+
+#[tauri::command]
+pub fn regenerate_api_token(
+    app: tauri::AppHandle,
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
+) -> Result<String, String> {
+    let (mut cfg, _) = load_or_init_config()?;
+    cfg.http_api.api_token = generate_api_token();
+    let saved = save_config_preserving_stats(&cfg)?;
+    let new_token = saved.http_api.api_token.clone();
+    watch_state.update_live_config(saved.clone());
+    if api_state.status().active {
+        api_state.start_or_update(Some(app), saved.http_api.clone(), saved)?;
+    } else {
+        api_state.update_live_config(saved);
+    }
+    Ok(new_token)
+}
+
+#[tauri::command]
+pub fn update_tray_language(app: tauri::AppHandle, lang: String) -> Result<(), String> {
+    let menu = crate::build_tray_menu(&app, &lang)
+        .map_err(|e| format!("Failed to build tray menu: {e}"))?;
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        tray.set_menu(Some(menu))
+            .map_err(|e| format!("Failed to update tray menu: {e}"))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub fn cancel_optimization(state: tauri::State<'_, CancelManager>) {
-    state.0.store(true, Ordering::SeqCst);
+    state.cancelled.store(true, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -295,15 +405,23 @@ pub fn open_portable_dir() -> Result<(), String> {
 
 #[tauri::command]
 pub fn reset_config(
+    app: tauri::AppHandle,
     watch_state: tauri::State<'_, WatchManager>,
     api_state: tauri::State<'_, ApiManager>,
 ) -> Result<ConfigResponse, String> {
-    let default_cfg = AppConfig::default();
-    watch_state.update_live_config(default_cfg.clone());
-    api_state.update_live_config(default_cfg.clone());
-    let path = save_config_to_disk(&default_cfg)?;
+    watch_state.stop(Some(&app));
+    api_state.stop(Some(&app));
+
+    let mut default_cfg = AppConfig::default();
+    // Generate a fresh token only if none exists on disk, preserving stats
+    default_cfg.http_api.api_token.clear();
+    let saved = save_config_preserving_stats(&default_cfg)?;
+    watch_state.update_live_config(saved.clone());
+    api_state.update_live_config(saved.clone());
+
+    let path = crate::config::portable_config_path()?;
     Ok(ConfigResponse {
-        config: default_cfg,
+        config: saved,
         config_path: path.to_string_lossy().to_string(),
         default_output_dir: default_dedicated_output_dir().to_string_lossy().to_string(),
     })
@@ -350,11 +468,15 @@ pub async fn scan_input_paths(
 
 #[tauri::command]
 pub async fn preview_live_comparison(
+    app: tauri::AppHandle,
     input_path: String,
     options: AppConfig,
+    include_full_images: Option<bool>,
 ) -> Result<LiveComparisonPreview, String> {
+    let include_full = include_full_images.unwrap_or(true);
     tauri::async_runtime::spawn_blocking(move || {
-        build_live_comparison_preview(&PathBuf::from(input_path), &options)
+        let cache = app.state::<PreviewCache>();
+        build_live_comparison_preview(&PathBuf::from(input_path), &options, &cache, include_full)
     })
     .await
     .map_err(|e| format!("Live comparison preview failed: {e}"))?
@@ -367,8 +489,8 @@ pub async fn preview_live_optimize(
 ) -> Result<LivePreviewResponse, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&input_path);
-        let raw = std::fs::read(&p)
-            .map_err(|e| format!("Không thể đọc ảnh {}: {e}", p.display()))?;
+        let raw =
+            std::fs::read(&p).map_err(|e| format!("Không thể đọc ảnh {}: {e}", p.display()))?;
         let res = optimize_bytes_in_memory(&raw, Some(&p), &options)?;
         let data_url = bytes_to_data_url(&res.bytes, &res.mime_type);
         Ok(LivePreviewResponse {
@@ -423,9 +545,9 @@ pub fn get_context_menu_status() -> bool {
 }
 
 #[tauri::command]
-pub fn set_context_menu_enabled(enabled: bool) -> Result<bool, String> {
+pub fn set_context_menu_enabled(enabled: bool, label: Option<String>) -> Result<bool, String> {
     if enabled {
-        shell_ext::install_context_menu()?;
+        shell_ext::install_context_menu_with_label(label.as_deref())?;
     } else {
         shell_ext::uninstall_context_menu()?;
     }
@@ -452,20 +574,29 @@ pub async fn optimize_images(
     queue_items: Option<Vec<ScannedImageItem>>,
     options: AppConfig,
 ) -> Result<BatchSummary, String> {
-    let clean_options = options.sanitized();
-    watch_state.update_live_config(clean_options.clone());
-    api_state.update_live_config(clean_options.clone());
-    cancel_state.0.store(false, Ordering::SeqCst);
-    let cancel_flag = Arc::clone(&cancel_state.0);
-    let _ = save_config_to_disk(&clean_options);
+    if cancel_state
+        .running
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err("Another optimization batch is already running.".to_string());
+    }
+    let _run_guard = BatchRunGuard(Arc::clone(&cancel_state.running));
+    cancel_state.cancelled.store(false, Ordering::SeqCst);
+    let cancel_flag = Arc::clone(&cancel_state.cancelled);
+
+    let saved_opts = save_config_preserving_stats(&options).unwrap_or_else(|_| options.sanitized());
+    watch_state.update_live_config(saved_opts.clone());
+    api_state.update_live_config(saved_opts.clone());
 
     tauri::async_runtime::spawn_blocking(move || {
+        let _keep_guard_alive = _run_guard;
         let started = Instant::now();
         let files = match queue_items {
             Some(items) if !items.is_empty() => items,
             _ => {
-                let exclude_dir = if clean_options.output_mode == OutputMode::Dedicated {
-                    Some(effective_dedicated_output_dir(&clean_options))
+                let exclude_dir = if saved_opts.output_mode == OutputMode::Dedicated {
+                    Some(effective_dedicated_output_dir(&saved_opts))
                 } else {
                     None
                 };
@@ -494,6 +625,7 @@ pub async fn optimize_images(
         }
 
         let completed_counter = Arc::new(AtomicUsize::new(0));
+        let allocator = OutputPathAllocator::new();
 
         let results: Vec<Option<FileProcessResult>> = files
             .par_iter()
@@ -501,11 +633,12 @@ pub async fn optimize_images(
                 if cancel_flag.load(Ordering::Relaxed) {
                     return None;
                 }
-                let res = process_single_image_with_context(
+                let res = process_single_image_with_allocator(
                     &PathBuf::from(&item.input_path),
                     item.rel_dir.as_deref().map(Path::new),
                     item.source_root.as_deref().map(Path::new),
-                    &clean_options,
+                    &saved_opts,
+                    Some(&allocator),
                 );
                 let completed = completed_counter.fetch_add(1, Ordering::SeqCst) + 1;
 

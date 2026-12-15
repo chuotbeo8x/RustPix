@@ -1,11 +1,11 @@
 use crate::clipboard::CLIPBOARD_SUBDIR;
 use crate::config::{
-    effective_dedicated_output_dir, AppConfig, WatchFolderConfig, DEFAULT_DEDICATED_OUTPUT_DIR_NAME,
+    effective_dedicated_output_dir, record_usage_stats, AppConfig, WatchFolderConfig,
 };
-use crate::processor::{self, OUTPUT_SUBDIR};
+use crate::processor;
 use notify::{recommended_watcher, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -173,8 +173,8 @@ impl WatchManager {
         }
 
         let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
-        let mut watcher = recommended_watcher(tx)
-            .map_err(|e| format!("Không thể khởi tạo Watch Folder: {e}"))?;
+        let mut watcher =
+            recommended_watcher(tx).map_err(|e| format!("Không thể khởi tạo Watch Folder: {e}"))?;
 
         let mode = if clean_watch.recursive {
             RecursiveMode::Recursive
@@ -190,9 +190,17 @@ impl WatchManager {
         let thread_cfg = Arc::clone(&self.live_config);
         let thread_inner = Arc::clone(&self.inner);
         let thread_app = app.clone();
+        let watch_root = folder_path.clone();
 
         let worker = std::thread::spawn(move || {
-            run_watch_loop(rx, thread_stop, thread_cfg, thread_inner, thread_app);
+            run_watch_supervisor(
+                rx,
+                thread_stop,
+                thread_cfg,
+                thread_inner,
+                thread_app,
+                watch_root,
+            );
         });
 
         let status = {
@@ -218,24 +226,24 @@ impl WatchManager {
 fn should_skip_path(path: &Path, exclude_dir: Option<&Path>) -> bool {
     if path.components().any(|comp| {
         let name = comp.as_os_str().to_string_lossy();
-        name == OUTPUT_SUBDIR
-            || name == CLIPBOARD_SUBDIR
-            || name == DEFAULT_DEDICATED_OUTPUT_DIR_NAME
-            || name == "rustpix_favicons"
+        processor::is_excluded_output_dir_name(&name) || name.eq_ignore_ascii_case(CLIPBOARD_SUBDIR)
     }) {
         return true;
     }
     if let Some(ex) = exclude_dir {
-        if path.starts_with(ex) {
+        if processor::is_same_or_inside(path, ex) {
             return true;
         }
     }
     false
 }
 
-fn wait_until_file_stable(path: &Path) -> bool {
+fn wait_until_file_stable(path: &Path, stop_flag: &AtomicBool) -> bool {
     let mut prev_len: Option<u64> = None;
     for _ in 0..12 {
+        if stop_flag.load(Ordering::Relaxed) {
+            return false;
+        }
         if let Ok(meta) = fs::metadata(path) {
             let len = meta.len();
             if len > 0 {
@@ -247,83 +255,209 @@ fn wait_until_file_stable(path: &Path) -> bool {
         } else {
             return false;
         }
-        std::thread::sleep(Duration::from_millis(220));
+        std::thread::sleep(Duration::from_millis(200));
     }
     prev_len.is_some_and(|l| l > 0)
 }
 
-fn run_watch_loop(
+fn canonical_watch_key(path: &Path) -> PathBuf {
+    let norm = processor::normalize_compare_path(path);
+    #[cfg(windows)]
+    {
+        PathBuf::from(norm.to_string_lossy().to_ascii_lowercase())
+    }
+    #[cfg(not(windows))]
+    {
+        norm
+    }
+}
+
+fn derive_watch_context(file_path: &Path, watch_root: &Path) -> Option<PathBuf> {
+    let norm_file = processor::normalize_compare_path(file_path);
+    let norm_root = processor::normalize_compare_path(watch_root);
+    let root_name = norm_root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let sub_rel = norm_file
+        .parent()
+        .and_then(|par| par.strip_prefix(&norm_root).ok())
+        .filter(|r| !r.as_os_str().is_empty())
+        .map(Path::to_path_buf);
+    let combined = match (root_name, sub_rel) {
+        (Some(rn), Some(sr)) => Some(rn.join(sr)),
+        (Some(rn), None) => Some(rn),
+        (None, Some(sr)) => Some(sr),
+        (None, None) => None,
+    };
+    combined.map(|p| processor::sanitize_rel_dir(&p))
+}
+
+struct WatchStateShared {
+    cooldown: Duration,
+    recently_processed: Mutex<HashMap<PathBuf, Instant>>,
+    in_flight: Mutex<HashSet<PathBuf>>,
+}
+
+impl WatchStateShared {
+    fn new(cooldown: Duration) -> Self {
+        Self {
+            cooldown,
+            recently_processed: Mutex::new(HashMap::new()),
+            in_flight: Mutex::new(HashSet::new()),
+        }
+    }
+
+    fn try_claim(&self, key: &PathBuf) -> bool {
+        let now = Instant::now();
+        {
+            let mut rec = self
+                .recently_processed
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            rec.retain(|_, ts| now.duration_since(*ts) < self.cooldown);
+            if rec.contains_key(key) {
+                return false;
+            }
+        }
+        let mut flight = self.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+        flight.insert(key.clone())
+    }
+
+    fn mark_finished(&self, in_key: &PathBuf, out_path: Option<&str>) {
+        let now = Instant::now();
+        {
+            let mut rec = self
+                .recently_processed
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            rec.insert(in_key.clone(), now);
+            if let Some(out_str) = out_path.filter(|s| !s.is_empty()) {
+                let out_key = canonical_watch_key(Path::new(out_str));
+                rec.insert(out_key, now);
+            }
+        }
+        let mut flight = self.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+        flight.remove(in_key);
+    }
+
+    fn release_only(&self, in_key: &PathBuf) {
+        let mut flight = self.in_flight.lock().unwrap_or_else(|e| e.into_inner());
+        flight.remove(in_key);
+    }
+}
+
+fn run_watch_supervisor(
     rx: mpsc::Receiver<notify::Result<Event>>,
     stop_flag: Arc<AtomicBool>,
     live_config: Arc<RwLock<AppConfig>>,
     inner: Arc<Mutex<WatchInner>>,
     app: AppHandle,
+    watch_root: PathBuf,
 ) {
-    let mut recently_processed: HashMap<PathBuf, Instant> = HashMap::new();
-    let cooldown = Duration::from_secs(5);
+    let shared_state = Arc::new(WatchStateShared::new(Duration::from_secs(4)));
+    let (work_tx, work_rx) = mpsc::sync_channel::<PathBuf>(256);
+    let shared_rx = Arc::new(Mutex::new(work_rx));
+
+    let mut worker_handles = Vec::with_capacity(2);
+    for _ in 0..2 {
+        let wrx = Arc::clone(&shared_rx);
+        let wstop = Arc::clone(&stop_flag);
+        let wcfg = Arc::clone(&live_config);
+        let winner = Arc::clone(&inner);
+        let wapp = app.clone();
+        let wroot = watch_root.clone();
+        let wstate = Arc::clone(&shared_state);
+
+        worker_handles.push(std::thread::spawn(move || loop {
+            if wstop.load(Ordering::Relaxed) {
+                break;
+            }
+            let next_path = {
+                let guard = wrx.lock().unwrap_or_else(|e| e.into_inner());
+                guard.recv_timeout(Duration::from_millis(200))
+            };
+            let path = match next_path {
+                Ok(p) => p,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            };
+
+            let key = canonical_watch_key(&path);
+            if !wait_until_file_stable(&path, &wstop) {
+                wstate.release_only(&key);
+                continue;
+            }
+
+            let cfg = wcfg.read().map(|g| g.clone()).unwrap_or_default();
+            let ex_dir = effective_dedicated_output_dir(&cfg);
+            if should_skip_path(&path, Some(ex_dir.as_path()))
+                || !processor::is_supported_image(&path)
+                || !path.is_file()
+            {
+                wstate.release_only(&key);
+                continue;
+            }
+
+            let rel_dir = derive_watch_context(&path, &wroot);
+            let result = processor::process_single_image_with_context(
+                &path,
+                rel_dir.as_deref(),
+                Some(&wroot),
+                &cfg,
+            );
+
+            wstate.mark_finished(&key, Some(&result.output_path));
+
+            if result.status != "error" {
+                let saved = if result.saved_bytes > 0 {
+                    result.saved_bytes as u64
+                } else {
+                    0
+                };
+                let stats = record_usage_stats(1, result.original_size, saved);
+                let _ = wapp.emit("stats-updated", stats);
+            }
+
+            if let Ok(mut guard) = winner.lock() {
+                if result.status != "error" {
+                    guard.status.processed_count += 1;
+                }
+                guard.status.last_file = Some(result.file_name.clone());
+                let status_snapshot = guard.status.clone();
+                drop(guard);
+                let _ = wapp.emit("watch-status", status_snapshot);
+            }
+
+            let _ = wapp.emit("watch-file-processed", result);
+        }));
+    }
 
     while !stop_flag.load(Ordering::Relaxed) {
         match rx.recv_timeout(Duration::from_millis(250)) {
             Ok(Ok(event)) => {
-                let is_relevant = matches!(
-                    event.kind,
-                    EventKind::Create(_) | EventKind::Modify(_)
-                );
+                let is_relevant = matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_));
                 if !is_relevant {
                     continue;
                 }
-
-                // Prune expired cooldown entries periodically
-                let now = Instant::now();
-                recently_processed.retain(|_, ts| now.duration_since(*ts) < cooldown);
+                let cfg = live_config.read().map(|g| g.clone()).unwrap_or_default();
+                let ex_dir = effective_dedicated_output_dir(&cfg);
 
                 for path in event.paths {
                     if stop_flag.load(Ordering::Relaxed) {
                         break;
                     }
-                    let cfg = live_config
-                        .read()
-                        .map(|g| g.clone())
-                        .unwrap_or_default();
-                    let ex_dir = effective_dedicated_output_dir(&cfg);
                     if should_skip_path(&path, Some(ex_dir.as_path()))
                         || !processor::is_supported_image(&path)
                         || !path.is_file()
                     {
                         continue;
                     }
-
-                    let key = fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-                    if recently_processed.contains_key(&key) {
-                        continue;
+                    let key = canonical_watch_key(&path);
+                    if shared_state.try_claim(&key) && work_tx.try_send(path).is_err() {
+                        shared_state.release_only(&key);
                     }
-
-                    if !wait_until_file_stable(&path) {
-                        continue;
-                    }
-
-                    recently_processed.insert(key, Instant::now());
-                    recently_processed.insert(path.clone(), Instant::now());
-
-                    let result = processor::process_single_image(&path, &cfg);
-
-                    if !result.output_path.is_empty() {
-                        let out_p = PathBuf::from(&result.output_path);
-                        let out_key = fs::canonicalize(&out_p).unwrap_or(out_p);
-                        recently_processed.insert(out_key, Instant::now());
-                    }
-
-                    if let Ok(mut guard) = inner.lock() {
-                        if result.status != "error" {
-                            guard.status.processed_count += 1;
-                        }
-                        guard.status.last_file = Some(result.file_name.clone());
-                        let status_snapshot = guard.status.clone();
-                        drop(guard);
-                        let _ = app.emit("watch-status", status_snapshot);
-                    }
-
-                    let _ = app.emit("watch-file-processed", result);
                 }
             }
             Ok(Err(err)) => {
@@ -337,5 +471,10 @@ fn run_watch_loop(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+    }
+
+    drop(work_tx);
+    for handle in worker_handles {
+        let _ = handle.join();
     }
 }
