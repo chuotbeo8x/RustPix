@@ -4,8 +4,10 @@ mod clipboard;
 mod color;
 mod commands;
 mod config;
+mod favicon;
 mod gif_opt;
 mod processor;
+mod shell_ext;
 mod svg_opt;
 mod visual;
 mod watcher;
@@ -25,18 +27,24 @@ fn show_main_window(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    run_with_startup_paths(Vec::new());
+}
+
+pub fn run_with_startup_paths(startup_paths: Vec<String>) {
     let initial_cfg = config::load_or_init_config()
         .map(|(cfg, _)| cfg)
         .unwrap_or_default();
     let watch_manager = watcher::WatchManager::new(initial_cfg.clone());
     let api_manager = api::ApiManager::new(initial_cfg.clone());
     let cancel_manager = commands::CancelManager::new();
+    let startup_state = commands::StartupPaths(std::sync::Mutex::new(startup_paths));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(watch_manager)
         .manage(api_manager)
         .manage(cancel_manager)
+        .manage(startup_state)
         .setup(move |app| {
             // System Tray icon + menu so Watch Folder and Local HTTP API can stay running in background
             let show_item = MenuItem::with_id(app, "show", "Mở RustPix", true, None::<&str>)?;
@@ -160,6 +168,15 @@ pub fn run() {
             commands::reveal_in_explorer,
             commands::open_portable_dir,
             commands::reset_config,
+            commands::take_startup_paths,
+            commands::preview_live_optimize,
+            commands::get_file_base64_data_uri,
+            commands::inspect_image_metadata,
+            commands::generate_favicon_bundle,
+            commands::get_context_menu_status,
+            commands::set_context_menu_enabled,
+            commands::get_app_version,
+            commands::reset_usage_stats,
             commands::optimize_images
         ])
         .run(tauri::generate_context!())

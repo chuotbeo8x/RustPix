@@ -285,6 +285,27 @@ fn apply_query_overrides(base: &AppConfig, params: &[(String, String)]) -> AppCo
                     cfg.max_width = if w > 0 { Some(w) } else { None };
                 }
             }
+            "max_height" => {
+                if let Ok(h) = v.parse::<u32>() {
+                    cfg.max_height = if h > 0 { Some(h) } else { None };
+                }
+            }
+            "crop" => {
+                cfg.crop_aspect = if v.trim().is_empty() { None } else { Some(v.clone()) };
+            }
+            "auto_trim" => {
+                if v == "1" || v.eq_ignore_ascii_case("true") {
+                    cfg.auto_trim = true;
+                }
+            }
+            "target_kb" => {
+                if let Ok(kb) = v.parse::<u32>() {
+                    cfg.target_size_kb = if kb > 0 { Some(kb) } else { None };
+                }
+            }
+            "bg_color" => {
+                cfg.jpeg_bg_color = v.clone();
+            }
             "dssim" => {
                 if let Ok(d) = v.parse::<f64>() {
                     cfg.dssim_enabled = true;

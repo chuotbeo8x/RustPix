@@ -134,14 +134,16 @@
                 <div class="field-label">
                   <label for="quality-slider">
                     Chất lượng
-                    <span id="quality-dssim-hint" class="badge badge-info hidden">DSSIM tự dò</span>
+                    <span id="quality-dssim-hint" class="badge badge-info hidden">DSSIM</span>
+                    <span id="quality-target-hint" class="badge badge-warn hidden">Target KB</span>
                   </label>
-                  <div class="inline-group">
+                  <div class="inline-group" style="gap:5px;">
                     <label class="dssim-chip" title="Tự động tìm mức nén giữ sai lệch thị giác <= ngưỡng DSSIM">
                       <input id="dssim-enabled" type="checkbox" style="margin:0;accent-color:var(--info);" />
                       <span>DSSIM</span>
                     </label>
-                    <input id="dssim-target" type="number" min="0.0005" max="0.05" step="0.001" value="0.006" class="input input-sm tabular-nums" style="width:74px;" title="Ngưỡng DSSIM mục tiêu (mặc định 0.006)" />
+                    <input id="dssim-target" type="number" min="0.0005" max="0.05" step="0.001" value="0.006" class="input input-sm tabular-nums" style="width:66px;" title="Ngưỡng DSSIM mục tiêu" />
+                    <input id="target-size-kb" type="number" min="1" step="10" placeholder="Max KB" class="input input-sm tabular-nums" style="width:74px;" title="Mục tiêu dung lượng tối đa (KB). Để trống = dùng thanh chất lượng." />
                     <span id="quality-value" class="tabular-nums" style="color:var(--accent-text);min-width:34px;text-align:right;">80%</span>
                   </div>
                 </div>
@@ -186,7 +188,7 @@
               </div>
               <div style="min-width:0;">
                 <p class="drop-title">Kéo thả ảnh / thư mục hoặc nhấn <kbd>Ctrl+V</kbd> để nén từ Clipboard</p>
-                <p class="drop-sub">Hỗ trợ JPG, PNG, WebP, AVIF, GIF động, SVG, BMP, TIFF &bull; Tự xoay EXIF &amp; chuẩn hóa sRGB</p>
+                <p class="drop-sub">Hỗ trợ JPG, PNG, WebP, AVIF, HEIC/HEIF (iPhone), GIF động, SVG, BMP, TIFF &bull; Tự xoay EXIF &amp; sRGB</p>
               </div>
             </div>
 
@@ -402,6 +404,84 @@
           <div class="card">
             <div class="card-header">
               <div>
+                <h3 class="card-title">Resize nâng cao, Crop, Auto-Trim &amp; Đặt tên file</h3>
+                <p class="card-desc">Kiểm soát chiều cao tối đa, cắt tỷ lệ khung hình, tự cắt viền thừa và mẫu tên đầu ra.</p>
+              </div>
+            </div>
+
+            <div class="two-col-grid" style="margin-bottom:12px;">
+              <div class="col-span-3 field">
+                <label for="max-height" class="field-label">Chiều cao tối đa (px)</label>
+                <input id="max-height" type="number" min="1" step="1" placeholder="Không giới hạn" class="input tabular-nums" />
+              </div>
+
+              <div class="col-span-3 field">
+                <label for="resize-mode" class="field-label">Chế độ Resize</label>
+                <select id="resize-mode" class="select">
+                  <option value="fit">Vừa khung (Width &amp; Height)</option>
+                  <option value="longest-edge">Theo cạnh dài nhất</option>
+                </select>
+              </div>
+
+              <div class="col-span-3 field">
+                <label for="crop-aspect" class="field-label">Cắt tỷ lệ (Crop tâm)</label>
+                <select id="crop-aspect" class="select">
+                  <option value="">Không cắt tỷ lệ</option>
+                  <option value="1:1">1:1 (Vuông — Avatar / SP)</option>
+                  <option value="16:9">16:9 (Video / Banner)</option>
+                  <option value="4:3">4:3 (Chuẩn tài liệu)</option>
+                  <option value="4:5">4:5 (Social dọc)</option>
+                  <option value="9:16">9:16 (Story / Reels)</option>
+                </select>
+              </div>
+
+              <div class="col-span-3 field">
+                <span class="field-label">Nền ghép PNG → JPEG</span>
+                <div class="inline-group">
+                  <input id="jpeg-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" />
+                  <input id="jpeg-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums" style="width:90px;" />
+                  <button type="button" class="btn btn-sm bg-quick-btn" data-color="#FFFFFF">Trắng</button>
+                  <button type="button" class="btn btn-sm bg-quick-btn" data-color="#000000">Đen</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="col-span-4">
+                <label class="check-card">
+                  <input id="auto-trim" type="checkbox" />
+                  <span>
+                    <span class="check-title">Tự cắt viền thừa (Auto-Trim)</span>
+                    <span class="check-sub">Cắt bỏ vùng trong suốt hoặc viền đồng màu bao quanh logo / ảnh chụp.</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="col-span-4">
+                <label class="check-card">
+                  <input id="preserve-folder-structure" type="checkbox" checked />
+                  <span>
+                    <span class="check-title">Giữ cây thư mục con</span>
+                    <span class="check-sub">Bảo toàn cấu trúc thư mục khi xuất vào thư mục đích tùy chọn.</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="col-span-4 field">
+                <label for="rename-pattern" class="field-label">Mẫu tên file ({name}, {w}, {h}, {fmt})</label>
+                <input id="rename-pattern" type="text" value="{name}" placeholder="{name}" class="input" />
+                <div class="inline-group" style="gap:5px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm rename-chip-btn" data-pattern="{name}">Gốc</button>
+                  <button type="button" class="btn btn-sm rename-chip-btn" data-pattern="{name}-opt">-opt</button>
+                  <button type="button" class="btn btn-sm rename-chip-btn" data-pattern="{name}_{w}x{h}">_{w}x{h}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
                 <h3 class="card-title">Xuất bộ ảnh đa kích thước (Responsive srcset)</h3>
                 <p class="card-desc">Tự động xuất thêm các phiên bản chiều rộng nhỏ hơn để nhúng HTML <code>srcset</code>.</p>
               </div>
@@ -415,6 +495,27 @@
               <input id="srcset-widths" type="text" value="480, 768, 1200" placeholder="480, 768, 1200" class="input tabular-nums" style="max-width:340px;" />
               <button type="button" class="btn btn-sm srcset-quick-btn" data-widths="480, 768, 1200">Blog (480, 768, 1200)</button>
               <button type="button" class="btn btn-sm srcset-quick-btn" data-widths="320, 640, 1024, 1600">Full Web (320..1600)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Tạo bộ Favicon &amp; App Icon (Web / PWA)</h3>
+                <p class="card-desc">Chọn 1 ảnh logo để tự động xuất bộ <code>favicon.ico</code> (16/32/48px), <code>apple-touch-icon.png</code>, <code>192/512px</code> và <code>site.webmanifest</code>.</p>
+              </div>
+              <button id="btn-gen-favicon" type="button" class="btn btn-primary">Chọn ảnh &amp; Tạo Favicon</button>
+            </div>
+
+            <div id="favicon-result" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="inline-group" style="justify-content:space-between;flex-wrap:wrap;">
+                <span id="favicon-files-list" style="font-size:12px;color:var(--text-secondary);"></span>
+                <div class="inline-group">
+                  <button id="btn-copy-favicon-html" type="button" class="btn btn-sm">Copy HTML &lt;head&gt;</button>
+                  <button id="btn-open-favicon-dir" type="button" class="btn btn-sm">Mở thư mục Favicon</button>
+                </div>
+              </div>
+              <pre id="favicon-html-snippet" class="snippet-pre"></pre>
             </div>
           </div>
         </section>
@@ -492,6 +593,11 @@
                 <h3 class="card-title">Lưu cấu hình hiện tại thành Preset mới</h3>
                 <p class="card-desc">Áp dụng nhanh 1 lần cho cả tác vụ thủ công, Clipboard, Watch Folder và CLI.</p>
               </div>
+              <div class="inline-group">
+                <button id="btn-export-presets" type="button" class="btn btn-sm">Xuất Presets (.json)</button>
+                <button id="btn-import-presets" type="button" class="btn btn-sm">Nhập Presets (.json)</button>
+                <input id="import-presets-file" type="file" accept=".json,application/json" class="hidden" />
+              </div>
             </div>
             <div class="inline-group" style="flex-wrap:wrap;">
               <input id="new-preset-name" type="text" placeholder="Tên preset (vd: Ảnh sản phẩm WebP)" class="input" style="max-width:260px;" />
@@ -568,6 +674,56 @@
           <div class="card">
             <div class="card-header">
               <div>
+                <h3 class="card-title">Thống kê tiết kiệm tích lũy</h3>
+                <p class="card-desc">Lưu nhẹ trong <code>config.json</code> qua mỗi lần tối ưu bằng RustPix.</p>
+              </div>
+              <button id="btn-reset-stats" type="button" class="btn btn-sm">Đặt lại thống kê</button>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-label">Tổng số ảnh đã tối ưu</div>
+                <div id="stat-total-images" class="stat-val tabular-nums">0 ảnh</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Tổng dung lượng gốc</div>
+                <div id="stat-total-orig" class="stat-val tabular-nums">0 B</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Tổng dung lượng đã tiết kiệm</div>
+                <div id="stat-total-saved" class="stat-val tabular-nums" style="color:var(--success-text);">0 B</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Menu chuột phải Windows Explorer</h3>
+                <p class="card-desc">Thêm mục <strong>&ldquo;Tối ưu bằng RustPix&rdquo;</strong> khi bấm chuột phải vào ảnh hoặc thư mục (lưu HKCU, không cần Admin).</p>
+              </div>
+              <label class="check-inline">
+                <input id="context-menu-enabled" type="checkbox" />
+                <span id="context-menu-status">Chưa bật</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Phiên bản &amp; Cập nhật</h3>
+                <p id="update-status-text" class="card-desc">Chỉ kiểm tra GitHub Releases khi bạn chủ động bấm nút.</p>
+              </div>
+              <div class="inline-group">
+                <span id="app-version-label" class="badge badge-info tabular-nums">v0.1.0</span>
+                <button id="btn-check-update" type="button" class="btn btn-sm">Kiểm tra phiên bản mới</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
                 <h3 class="card-title">Phím tắt nhanh</h3>
               </div>
             </div>
@@ -612,6 +768,29 @@
       </div>
     </div>
 
+    <div class="cmp-live-bar">
+      <div class="inline-group" style="flex-wrap:wrap;gap:10px;">
+        <span style="font-size:12px;font-weight:700;color:var(--accent-text);">Live Tuning:</span>
+        <select id="cmp-live-format" class="select input-sm" style="width:128px;">
+          <option value="original">Định dạng gốc</option>
+          <option value="jpeg">JPEG</option>
+          <option value="png">PNG</option>
+          <option value="webp">WebP</option>
+          <option value="avif">AVIF</option>
+        </select>
+        <div class="inline-group" style="gap:6px;">
+          <span style="font-size:12px;color:var(--text-secondary);">Quality</span>
+          <input id="cmp-live-quality" type="range" min="1" max="100" value="80" class="range-slider" style="width:120px;" />
+          <span id="cmp-live-qval" class="tabular-nums" style="font-size:12px;font-weight:700;min-width:34px;">80%</span>
+        </div>
+        <input id="cmp-live-kb" type="number" min="1" step="10" placeholder="Max KB" class="input input-sm tabular-nums" style="width:82px;" title="Mục tiêu dung lượng tối đa (KB)" />
+      </div>
+      <div class="inline-group" style="gap:8px;">
+        <span id="cmp-live-result" class="tabular-nums" style="font-size:12px;color:var(--text-secondary);">Kéo thông số để xem thử trực tiếp</span>
+        <button id="cmp-live-apply" type="button" class="btn btn-sm btn-primary">Áp dụng cấu hình này</button>
+      </div>
+    </div>
+
     <div id="cmp-stage" class="compare-stage stage-checker">
       <div id="cmp-loading" class="card" style="padding:10px 16px;font-size:12.5px;">Đang tải ảnh so sánh...</div>
 
@@ -633,6 +812,35 @@
 
       <div class="cmp-hint-pill">
         Cuộn chuột để Zoom &bull; Kéo ảnh để di chuyển &bull; Kéo thanh giữa để so sánh Before/After
+      </div>
+    </div>
+  </div>
+
+  <!-- EXIF / Metadata Inspector Modal -->
+  <div id="exif-modal" class="modal-overlay hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="inline-group" style="min-width:0;">
+          <h3 id="exif-title" style="margin:0;font-size:14px;font-weight:700;" class="truncate">Metadata ảnh</h3>
+        </div>
+        <button id="exif-close" type="button" class="btn btn-sm">Đóng</button>
+      </div>
+      <div class="modal-body custom-scrollbar">
+        <div id="exif-gps-alert" class="overwrite-warning-box hidden" style="margin-top:0;">
+          Cảnh báo riêng tư: Ảnh gốc có chứa tọa độ <strong>GPS</strong> (sẽ tự động bị xóa khi nén mới).
+        </div>
+        <div id="exif-summary-grid" class="shortcut-grid"></div>
+        <div class="table-wrap custom-scrollbar" style="max-height:280px;border:1px solid var(--border-subtle);border-radius:10px;">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Thẻ EXIF</th>
+                <th>Giá trị</th>
+              </tr>
+            </thead>
+            <tbody id="exif-tags-body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>

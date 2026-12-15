@@ -52,8 +52,9 @@ quick-xml = "0.37"
 clap = { version = "4", features = ["derive"] }
 tiny_http = "0.12"
 
-# Milestone 5: Pure-Rust AVIF encoder (threading without requiring NASM)
+# Milestone 5: Pure-Rust AVIF encoder (threading without requiring NASM) & HEIC/HEIF decoder
 ravif = { version = "0.11", default-features = false, features = ["threading"] }
+heif-oxide = "0.2"
 
 [features]
 # Optional: run `cargo tauri build --features nasm-simd` when NASM is installed for x86/x64 SIMD speedups

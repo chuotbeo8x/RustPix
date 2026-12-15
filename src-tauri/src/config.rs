@@ -25,6 +25,22 @@ pub enum ThemeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum ResizeMode {
+    #[default]
+    Fit,
+    LongestEdge,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UsageStats {
+    pub total_images: u64,
+    pub total_original_bytes: u64,
+    pub total_saved_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum WatermarkMode {
     #[default]
@@ -129,6 +145,14 @@ pub struct PresetSettings {
     pub output_format: OutputFormat,
     pub quality: u8,
     pub max_width: Option<u32>,
+    pub max_height: Option<u32>,
+    pub resize_mode: ResizeMode,
+    pub crop_aspect: Option<String>,
+    pub auto_trim: bool,
+    pub target_size_kb: Option<u32>,
+    pub jpeg_bg_color: String,
+    pub rename_pattern: String,
+    pub preserve_folder_structure: bool,
     pub overwrite_original: bool,
     pub png_preset: u8,
     pub normalize_srgb: bool,
@@ -146,6 +170,14 @@ impl Default for PresetSettings {
             output_format: OutputFormat::Original,
             quality: 80,
             max_width: None,
+            max_height: None,
+            resize_mode: ResizeMode::Fit,
+            crop_aspect: None,
+            auto_trim: false,
+            target_size_kb: None,
+            jpeg_bg_color: "#FFFFFF".to_string(),
+            rename_pattern: "{name}".to_string(),
+            preserve_folder_structure: true,
             overwrite_original: false,
             png_preset: 2,
             normalize_srgb: true,
@@ -165,6 +197,14 @@ impl PresetSettings {
             output_format: self.output_format,
             quality: self.quality.clamp(1, 100),
             max_width: self.max_width.filter(|&w| w > 0),
+            max_height: self.max_height.filter(|&h| h > 0),
+            resize_mode: self.resize_mode,
+            crop_aspect: sanitize_crop_aspect(self.crop_aspect.as_deref()),
+            auto_trim: self.auto_trim,
+            target_size_kb: self.target_size_kb.filter(|&v| v > 0),
+            jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
+            rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
+            preserve_folder_structure: self.preserve_folder_structure,
             overwrite_original: self.overwrite_original,
             png_preset: self.png_preset.clamp(0, 6),
             normalize_srgb: self.normalize_srgb,
@@ -211,15 +251,11 @@ pub fn default_presets() -> Vec<PresetItem> {
                 output_format: OutputFormat::Webp,
                 quality: 80,
                 max_width: Some(1600),
-                overwrite_original: false,
-                png_preset: 2,
-                normalize_srgb: true,
-                preserve_copyright: false,
                 dssim_enabled: true,
                 dssim_target: 0.006,
                 srcset_enabled: true,
                 srcset_widths: vec![480, 768, 1200],
-                watermark: WatermarkConfig::default(),
+                ..PresetSettings::default()
             },
         },
         PresetItem {
@@ -231,15 +267,7 @@ pub fn default_presets() -> Vec<PresetItem> {
                 output_format: OutputFormat::Jpeg,
                 quality: 72,
                 max_width: Some(1200),
-                overwrite_original: false,
-                png_preset: 2,
-                normalize_srgb: true,
-                preserve_copyright: false,
-                dssim_enabled: false,
-                dssim_target: 0.006,
-                srcset_enabled: false,
-                srcset_widths: vec![480, 768, 1200],
-                watermark: WatermarkConfig::default(),
+                ..PresetSettings::default()
             },
         },
         PresetItem {
@@ -250,19 +278,47 @@ pub fn default_presets() -> Vec<PresetItem> {
             settings: PresetSettings {
                 output_format: OutputFormat::Original,
                 quality: 92,
-                max_width: None,
-                overwrite_original: false,
                 png_preset: 4,
-                normalize_srgb: true,
                 preserve_copyright: true,
                 dssim_enabled: true,
                 dssim_target: 0.002,
-                srcset_enabled: false,
-                srcset_widths: vec![480, 768, 1200],
-                watermark: WatermarkConfig::default(),
+                ..PresetSettings::default()
             },
         },
     ]
+}
+
+fn sanitize_crop_aspect(raw: Option<&str>) -> Option<String> {
+    let trimmed = raw?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let (w_str, h_str) = trimmed.split_once(':')?;
+    let w: u32 = w_str.trim().parse().ok()?;
+    let h: u32 = h_str.trim().parse().ok()?;
+    if w > 0 && h > 0 {
+        Some(format!("{w}:{h}"))
+    } else {
+        None
+    }
+}
+
+fn sanitize_hex_color(raw: &str) -> String {
+    let s = raw.trim().trim_start_matches('#');
+    if s.len() == 6 && s.chars().all(|c| c.is_ascii_hexdigit()) {
+        format!("#{}", s.to_ascii_uppercase())
+    } else {
+        "#FFFFFF".to_string()
+    }
+}
+
+fn sanitize_rename_pattern(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        "{name}".to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 fn sanitize_widths(widths: &[u32]) -> Vec<u32> {
@@ -331,6 +387,14 @@ pub struct AppConfig {
     pub output_format: OutputFormat,
     pub quality: u8,
     pub max_width: Option<u32>,
+    pub max_height: Option<u32>,
+    pub resize_mode: ResizeMode,
+    pub crop_aspect: Option<String>,
+    pub auto_trim: bool,
+    pub target_size_kb: Option<u32>,
+    pub jpeg_bg_color: String,
+    pub rename_pattern: String,
+    pub preserve_folder_structure: bool,
     pub overwrite_original: bool,
     pub output_dir: Option<String>,
     pub png_preset: u8,
@@ -348,9 +412,10 @@ pub struct AppConfig {
     pub presets: Vec<PresetItem>,
     // Milestone 4 options
     pub http_api: HttpApiConfig,
-    // Desktop behavior & appearance
+    // Desktop behavior, appearance & lifetime usage stats
     pub minimize_to_tray: bool,
     pub theme: ThemeMode,
+    pub stats: UsageStats,
 }
 
 impl Default for AppConfig {
@@ -359,6 +424,14 @@ impl Default for AppConfig {
             output_format: OutputFormat::Original,
             quality: 80,
             max_width: None,
+            max_height: None,
+            resize_mode: ResizeMode::Fit,
+            crop_aspect: None,
+            auto_trim: false,
+            target_size_kb: None,
+            jpeg_bg_color: "#FFFFFF".to_string(),
+            rename_pattern: "{name}".to_string(),
+            preserve_folder_structure: true,
             overwrite_original: false,
             output_dir: None,
             png_preset: 2,
@@ -375,6 +448,7 @@ impl Default for AppConfig {
             http_api: HttpApiConfig::default(),
             minimize_to_tray: true,
             theme: ThemeMode::System,
+            stats: UsageStats::default(),
         }
     }
 }
@@ -400,6 +474,14 @@ impl AppConfig {
             output_format: self.output_format,
             quality: self.quality.clamp(1, 100),
             max_width: self.max_width.filter(|&w| w > 0),
+            max_height: self.max_height.filter(|&h| h > 0),
+            resize_mode: self.resize_mode,
+            crop_aspect: sanitize_crop_aspect(self.crop_aspect.as_deref()),
+            auto_trim: self.auto_trim,
+            target_size_kb: self.target_size_kb.filter(|&v| v > 0),
+            jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
+            rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
+            preserve_folder_structure: self.preserve_folder_structure,
             overwrite_original: self.overwrite_original,
             output_dir: self
                 .output_dir
@@ -424,6 +506,7 @@ impl AppConfig {
             http_api: self.http_api.sanitized(),
             minimize_to_tray: self.minimize_to_tray,
             theme: self.theme,
+            stats: self.stats.clone(),
         }
     }
 
@@ -441,6 +524,14 @@ impl AppConfig {
         self.output_format = s.output_format;
         self.quality = s.quality;
         self.max_width = s.max_width;
+        self.max_height = s.max_height;
+        self.resize_mode = s.resize_mode;
+        self.crop_aspect = s.crop_aspect;
+        self.auto_trim = s.auto_trim;
+        self.target_size_kb = s.target_size_kb;
+        self.jpeg_bg_color = s.jpeg_bg_color;
+        self.rename_pattern = s.rename_pattern;
+        self.preserve_folder_structure = s.preserve_folder_structure;
         self.overwrite_original = s.overwrite_original;
         self.png_preset = s.png_preset;
         self.normalize_srgb = s.normalize_srgb;
@@ -511,6 +602,30 @@ pub fn save_config_to_disk(config: &AppConfig) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Increments lifetime usage statistics in `config.json` and returns the updated totals.
+pub fn record_usage_stats(count: u64, original_bytes: u64, saved_bytes: u64) -> UsageStats {
+    let Ok((mut cfg, _)) = load_or_init_config() else {
+        return UsageStats {
+            total_images: count,
+            total_original_bytes: original_bytes,
+            total_saved_bytes: saved_bytes,
+        };
+    };
+    cfg.stats.total_images = cfg.stats.total_images.saturating_add(count);
+    cfg.stats.total_original_bytes = cfg.stats.total_original_bytes.saturating_add(original_bytes);
+    cfg.stats.total_saved_bytes = cfg.stats.total_saved_bytes.saturating_add(saved_bytes);
+    let updated = cfg.stats.clone();
+    let _ = save_config_to_disk(&cfg);
+    updated
+}
+
+pub fn reset_usage_stats_on_disk() -> Result<UsageStats, String> {
+    let (mut cfg, _) = load_or_init_config()?;
+    cfg.stats = UsageStats::default();
+    save_config_to_disk(&cfg)?;
+    Ok(cfg.stats)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,10 +665,13 @@ mod tests {
         cfg.output_dir = Some("   ".to_string());
         assert_eq!(cfg.sanitized().output_dir, None);
 
-        let raw = r#"{"theme":"light","output_dir":" D:\\out "}"#;
+        let raw = r#"{"theme":"light","output_dir":" D:\\out ","crop_aspect":"16:9","jpeg_bg_color":"ff00aa","target_size_kb":0}"#;
         let parsed: AppConfig = serde_json::from_str(raw).unwrap();
         let clean = parsed.sanitized();
         assert_eq!(clean.theme, ThemeMode::Light);
         assert_eq!(clean.output_dir.as_deref(), Some(r"D:\out"));
+        assert_eq!(clean.crop_aspect.as_deref(), Some("16:9"));
+        assert_eq!(clean.jpeg_bg_color, "#FF00AA");
+        assert_eq!(clean.target_size_kb, None);
     }
 }

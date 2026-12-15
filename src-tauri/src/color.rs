@@ -1,5 +1,5 @@
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
+use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage, RgbaImage};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 use std::io::Cursor;
 
@@ -9,8 +9,33 @@ pub struct DecodedMetadata {
     pub decoder_orientation: Option<Orientation>,
 }
 
+/// Checks whether raw bytes match an HEIC/HEIF ISOBMFF container header.
+pub fn is_heic_bytes(bytes: &[u8]) -> bool {
+    if bytes.len() < 12 || &bytes[4..8] != b"ftyp" {
+        return false;
+    }
+    let brand = &bytes[8..12];
+    matches!(
+        brand,
+        b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1"
+    )
+}
+
 /// Decodes image pixels along with embedded ICC profile and decoder orientation metadata.
+/// Supports HEIC/HEIF via pure-Rust `heif-oxide` in addition to standard `image` formats.
 pub fn decode_with_metadata(bytes: &[u8]) -> Result<(DynamicImage, DecodedMetadata), String> {
+    if is_heic_bytes(bytes) {
+        let decoded = heif_oxide::decode_bytes(bytes)
+            .map_err(|e| format!("Failed to decode HEIC/HEIF image: {e}"))?;
+        let w = decoded.width as u32;
+        let h = decoded.height as u32;
+        let rgba_bytes = decoded.to_rgba8();
+        let rgba = RgbaImage::from_raw(w, h, rgba_bytes)
+            .ok_or_else(|| "Failed to rebuild RGBA image from HEIC buffer".to_string())?;
+        // heif-oxide already applies container orientation and converts Display P3 to sRGB
+        return Ok((DynamicImage::ImageRgba8(rgba), DecodedMetadata::default()));
+    }
+
     if let Ok(reader) = ImageReader::new(Cursor::new(bytes)).with_guessed_format() {
         if let Ok(mut decoder) = reader.into_decoder() {
             let icc_profile = decoder.icc_profile().ok().flatten();

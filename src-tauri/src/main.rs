@@ -7,7 +7,13 @@ extern "system" {
 }
 
 fn main() {
-    if std::env::args_os().len() > 1 {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() > 1 {
+        if args[1] == "--gui-optimize" {
+            let paths: Vec<String> = args.into_iter().skip(2).collect();
+            rustpix_lib::run_with_startup_paths(paths);
+            return;
+        }
         #[cfg(windows)]
         unsafe {
             // Attach to parent console so CLI stdout/stderr display in PowerShell/CMD in release builds

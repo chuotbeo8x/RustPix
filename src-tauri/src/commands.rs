@@ -1,22 +1,28 @@
 use crate::api::{ApiManager, ApiStatus};
 use crate::clipboard;
 use crate::config::{
-    load_or_init_config, portable_app_dir, save_config_to_disk, AppConfig, HttpApiConfig,
-    WatchFolderConfig,
+    load_or_init_config, portable_app_dir, record_usage_stats, reset_usage_stats_on_disk,
+    save_config_to_disk, AppConfig, HttpApiConfig, UsageStats, WatchFolderConfig,
 };
+use crate::favicon::{self, FaviconBundleResult};
 use crate::processor::{
-    build_comparison_preview, collect_image_files, process_single_image, ComparisonPreview,
-    FileProcessResult,
+    build_comparison_preview, bytes_to_data_url, collect_image_files_with_roots,
+    file_to_data_url, inspect_image_metadata as inspect_meta_impl, optimize_bytes_in_memory,
+    process_single_image_with_rel, ComparisonPreview, FileProcessResult, ImageMetadataInfo,
 };
+use crate::shell_ext;
 use crate::watcher::{WatchManager, WatchStatus};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
+
+/// Startup paths supplied via Windows Explorer context menu (`--gui-optimize`).
+pub struct StartupPaths(pub Mutex<Vec<String>>);
 
 /// Shared cancellation flag for active batch optimization runs.
 pub struct CancelManager(pub Arc<AtomicBool>);
@@ -91,7 +97,8 @@ pub async fn pick_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
             .add_filter(
                 "Images",
                 &[
-                    "jpg", "jpeg", "png", "webp", "avif", "bmp", "tiff", "tif", "gif", "svg",
+                    "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "bmp", "tiff", "tif",
+                    "gif", "svg",
                 ],
             )
             .blocking_pick_files();
@@ -161,11 +168,20 @@ pub async fn get_comparison_preview(
 }
 
 #[tauri::command]
-pub async fn optimize_clipboard(options: AppConfig) -> Result<FileProcessResult, String> {
+pub async fn optimize_clipboard(
+    app: tauri::AppHandle,
+    options: AppConfig,
+) -> Result<FileProcessResult, String> {
     let clean = options.sanitized();
-    tauri::async_runtime::spawn_blocking(move || clipboard::optimize_from_clipboard(&clean))
-        .await
-        .map_err(|e| format!("Clipboard task failed: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let res = clipboard::optimize_from_clipboard(&clean)?;
+        let saved = res.saved_bytes.max(0) as u64;
+        let updated_stats = record_usage_stats(1, res.original_size, saved);
+        let _ = app.emit("stats-updated", updated_stats);
+        Ok(res)
+    })
+    .await
+    .map_err(|e| format!("Clipboard task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -288,6 +304,109 @@ pub fn reset_config(
     })
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct LivePreviewResponse {
+    pub after_data_url: String,
+    pub original_size: u64,
+    pub new_size: u64,
+    pub saved_percent: f64,
+    pub output_format: String,
+    pub used_quality: u8,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[tauri::command]
+pub fn take_startup_paths(state: tauri::State<'_, StartupPaths>) -> Vec<String> {
+    if let Ok(mut guard) = state.0.lock() {
+        std::mem::take(&mut *guard)
+    } else {
+        Vec::new()
+    }
+}
+
+#[tauri::command]
+pub async fn preview_live_optimize(
+    input_path: String,
+    options: AppConfig,
+) -> Result<LivePreviewResponse, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&input_path);
+        let raw = std::fs::read(&p)
+            .map_err(|e| format!("Không thể đọc ảnh {}: {e}", p.display()))?;
+        let res = optimize_bytes_in_memory(&raw, Some(&p), &options)?;
+        let data_url = bytes_to_data_url(&res.bytes, &res.mime_type);
+        Ok(LivePreviewResponse {
+            after_data_url: data_url,
+            original_size: res.original_size,
+            new_size: res.new_size,
+            saved_percent: res.saved_percent,
+            output_format: res.output_format,
+            used_quality: res.used_quality,
+            width: res.width,
+            height: res.height,
+        })
+    })
+    .await
+    .map_err(|e| format!("Live preview task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn get_file_base64_data_uri(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || file_to_data_url(&PathBuf::from(path)))
+        .await
+        .map_err(|e| format!("Base64 encode task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn inspect_image_metadata(path: String) -> Result<ImageMetadataInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || inspect_meta_impl(&PathBuf::from(path)))
+        .await
+        .map_err(|e| format!("Metadata inspect task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn generate_favicon_bundle(
+    input_path: String,
+    output_dir: Option<String>,
+) -> Result<FaviconBundleResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out_pb = output_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        favicon::generate_favicon_bundle(&PathBuf::from(input_path), out_pb.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Favicon generation task failed: {e}"))?
+}
+
+#[tauri::command]
+pub fn get_context_menu_status() -> bool {
+    shell_ext::is_context_menu_installed()
+}
+
+#[tauri::command]
+pub fn set_context_menu_enabled(enabled: bool) -> Result<bool, String> {
+    if enabled {
+        shell_ext::install_context_menu()?;
+    } else {
+        shell_ext::uninstall_context_menu()?;
+    }
+    Ok(shell_ext::is_context_menu_installed())
+}
+
+#[tauri::command]
+pub fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+pub fn reset_usage_stats() -> Result<UsageStats, String> {
+    reset_usage_stats_on_disk()
+}
+
 #[tauri::command]
 pub async fn optimize_images(
     app: tauri::AppHandle,
@@ -306,7 +425,7 @@ pub async fn optimize_images(
 
     tauri::async_runtime::spawn_blocking(move || {
         let started = Instant::now();
-        let files = collect_image_files(&paths);
+        let files = collect_image_files_with_roots(&paths);
         let total = files.len();
 
         let _ = app.emit("optimization-started", OptimizationStartedEvent { total });
@@ -332,11 +451,15 @@ pub async fn optimize_images(
 
         let results: Vec<Option<FileProcessResult>> = files
             .par_iter()
-            .map(|file_path| {
+            .map(|(file_path, rel_dir)| {
                 if cancel_flag.load(Ordering::Relaxed) {
                     return None;
                 }
-                let res = process_single_image(file_path, &clean_options);
+                let res = process_single_image_with_rel(
+                    file_path,
+                    rel_dir.as_deref(),
+                    &clean_options,
+                );
                 let completed = completed_counter.fetch_add(1, Ordering::SeqCst) + 1;
 
                 let _ = app.emit(
@@ -383,6 +506,16 @@ pub async fn optimize_images(
         } else {
             0.0
         };
+
+        let ok_count = (succeeded + kept_original) as u64;
+        if ok_count > 0 {
+            let updated_stats = record_usage_stats(
+                ok_count,
+                total_original_size,
+                total_saved_bytes.max(0) as u64,
+            );
+            let _ = app.emit("stats-updated", updated_stats);
+        }
 
         let summary = BatchSummary {
             total_files: total,

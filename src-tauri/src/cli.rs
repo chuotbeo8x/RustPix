@@ -36,6 +36,30 @@ pub enum Commands {
         #[arg(short = 'w', long)]
         max_width: Option<u32>,
 
+        /// Chiều cao tối đa (px)
+        #[arg(long)]
+        max_height: Option<u32>,
+
+        /// Cắt tỷ lệ trung tâm (vd: 1:1, 16:9, 4:5)
+        #[arg(long)]
+        crop: Option<String>,
+
+        /// Tự cắt viền trong suốt / đồng màu
+        #[arg(long)]
+        auto_trim: bool,
+
+        /// Dung lượng mục tiêu tối đa (KB)
+        #[arg(long)]
+        target_kb: Option<u32>,
+
+        /// Màu nền ghép khi chuyển PNG -> JPEG (vd: #FFFFFF)
+        #[arg(long)]
+        bg_color: Option<String>,
+
+        /// Mẫu đổi tên đầu ra (vd: {name}-opt, {name}_{w}x{h})
+        #[arg(long)]
+        rename: Option<String>,
+
         /// Ghi đè trực tiếp lên file gốc thay vì lưu vào rustpix_output/
         #[arg(long)]
         overwrite: bool,
@@ -119,6 +143,12 @@ pub fn run_cli() -> i32 {
             format,
             quality,
             max_width,
+            max_height,
+            crop,
+            auto_trim,
+            target_kb,
+            bg_color,
+            rename,
             overwrite,
             dssim,
             preset,
@@ -154,6 +184,24 @@ pub fn run_cli() -> i32 {
             }
             if let Some(mw) = max_width {
                 cfg.max_width = if mw > 0 { Some(mw) } else { None };
+            }
+            if let Some(mh) = max_height {
+                cfg.max_height = if mh > 0 { Some(mh) } else { None };
+            }
+            if let Some(ref c) = crop {
+                cfg.crop_aspect = Some(c.clone());
+            }
+            if auto_trim {
+                cfg.auto_trim = true;
+            }
+            if let Some(tkb) = target_kb {
+                cfg.target_size_kb = if tkb > 0 { Some(tkb) } else { None };
+            }
+            if let Some(ref bg) = bg_color {
+                cfg.jpeg_bg_color = bg.clone();
+            }
+            if let Some(ref pat) = rename {
+                cfg.rename_pattern = pat.clone();
             }
             if overwrite {
                 cfg.overwrite_original = true;

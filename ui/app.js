@@ -22,6 +22,14 @@
         output_format: "webp",
         quality: 80,
         max_width: 1600,
+        max_height: null,
+        resize_mode: "fit",
+        crop_aspect: null,
+        auto_trim: false,
+        target_size_kb: null,
+        jpeg_bg_color: "#FFFFFF",
+        rename_pattern: "{name}",
+        preserve_folder_structure: true,
         overwrite_original: false,
         png_preset: 2,
         normalize_srgb: true,
@@ -51,6 +59,14 @@
         output_format: "jpeg",
         quality: 72,
         max_width: 1200,
+        max_height: null,
+        resize_mode: "fit",
+        crop_aspect: null,
+        auto_trim: false,
+        target_size_kb: null,
+        jpeg_bg_color: "#FFFFFF",
+        rename_pattern: "{name}",
+        preserve_folder_structure: true,
         overwrite_original: false,
         png_preset: 2,
         normalize_srgb: true,
@@ -80,6 +96,14 @@
         output_format: "original",
         quality: 92,
         max_width: null,
+        max_height: null,
+        resize_mode: "fit",
+        crop_aspect: null,
+        auto_trim: false,
+        target_size_kb: null,
+        jpeg_bg_color: "#FFFFFF",
+        rename_pattern: "{name}",
+        preserve_folder_structure: true,
         overwrite_original: false,
         png_preset: 4,
         normalize_srgb: true,
@@ -129,8 +153,10 @@
     qualitySlider: document.getElementById("quality-slider"),
     qualityValue: document.getElementById("quality-value"),
     qualityDssimHint: document.getElementById("quality-dssim-hint"),
+    qualityTargetHint: document.getElementById("quality-target-hint"),
     dssimEnabled: document.getElementById("dssim-enabled"),
     dssimTarget: document.getElementById("dssim-target"),
+    targetSizeKb: document.getElementById("target-size-kb"),
     maxWidth: document.getElementById("max-width"),
     saveModeSelect: document.getElementById("save-mode-select"),
     customDirInline: document.getElementById("custom-dir-inline"),
@@ -167,6 +193,14 @@
     footerSaved: document.getElementById("footer-saved"),
 
     // View 2: Transform & Quality
+    maxHeight: document.getElementById("max-height"),
+    resizeMode: document.getElementById("resize-mode"),
+    cropAspect: document.getElementById("crop-aspect"),
+    jpegBgPicker: document.getElementById("jpeg-bg-picker"),
+    jpegBgColor: document.getElementById("jpeg-bg-color"),
+    autoTrim: document.getElementById("auto-trim"),
+    preserveFolderStructure: document.getElementById("preserve-folder-structure"),
+    renamePattern: document.getElementById("rename-pattern"),
     normalizeSrgb: document.getElementById("normalize-srgb"),
     preserveCopyright: document.getElementById("preserve-copyright"),
     pngPresetSlider: document.getElementById("png-preset-slider"),
@@ -190,6 +224,12 @@
     wmPreviewStamp: document.getElementById("wm-preview-stamp"),
     srcsetEnabled: document.getElementById("srcset-enabled"),
     srcsetWidths: document.getElementById("srcset-widths"),
+    btnGenFavicon: document.getElementById("btn-gen-favicon"),
+    faviconResult: document.getElementById("favicon-result"),
+    faviconFilesList: document.getElementById("favicon-files-list"),
+    faviconHtmlSnippet: document.getElementById("favicon-html-snippet"),
+    btnCopyFaviconHtml: document.getElementById("btn-copy-favicon-html"),
+    btnOpenFaviconDir: document.getElementById("btn-open-favicon-dir"),
 
     // View 3: Automation
     watchEnabled: document.getElementById("watch-enabled"),
@@ -213,6 +253,9 @@
     newPresetDesc: document.getElementById("new-preset-desc"),
     btnSavePreset: document.getElementById("btn-save-preset"),
     presetList: document.getElementById("preset-list"),
+    btnExportPresets: document.getElementById("btn-export-presets"),
+    btnImportPresets: document.getElementById("btn-import-presets"),
+    importPresetsFile: document.getElementById("import-presets-file"),
 
     // View 5: Settings
     themeSegmented: document.getElementById("theme-segmented"),
@@ -223,6 +266,15 @@
     configPath: document.getElementById("config-path"),
     btnOpenPortableDir: document.getElementById("btn-open-portable-dir"),
     btnResetConfig: document.getElementById("btn-reset-config"),
+    statTotalImages: document.getElementById("stat-total-images"),
+    statTotalOrig: document.getElementById("stat-total-orig"),
+    statTotalSaved: document.getElementById("stat-total-saved"),
+    btnResetStats: document.getElementById("btn-reset-stats"),
+    contextMenuEnabled: document.getElementById("context-menu-enabled"),
+    contextMenuStatus: document.getElementById("context-menu-status"),
+    appVersionLabel: document.getElementById("app-version-label"),
+    btnCheckUpdate: document.getElementById("btn-check-update"),
+    updateStatusText: document.getElementById("update-status-text"),
 
     // Comparison Modal
     compareModal: document.getElementById("compare-modal"),
@@ -233,6 +285,12 @@
     cmpZoomIn: document.getElementById("cmp-zoom-in"),
     cmpZoomLabel: document.getElementById("cmp-zoom-label"),
     cmpClose: document.getElementById("cmp-close"),
+    cmpLiveFormat: document.getElementById("cmp-live-format"),
+    cmpLiveQuality: document.getElementById("cmp-live-quality"),
+    cmpLiveQval: document.getElementById("cmp-live-qval"),
+    cmpLiveKb: document.getElementById("cmp-live-kb"),
+    cmpLiveResult: document.getElementById("cmp-live-result"),
+    cmpLiveApply: document.getElementById("cmp-live-apply"),
     cmpStage: document.getElementById("cmp-stage"),
     cmpLoading: document.getElementById("cmp-loading"),
     cmpCanvas: document.getElementById("cmp-canvas"),
@@ -240,6 +298,15 @@
     cmpBeforeImg: document.getElementById("cmp-before-img"),
     cmpDivider: document.getElementById("cmp-divider"),
     cmpHandle: document.getElementById("cmp-handle"),
+
+    // EXIF Modal
+    exifModal: document.getElementById("exif-modal"),
+    exifTitle: document.getElementById("exif-title"),
+    exifClose: document.getElementById("exif-close"),
+    exifGpsAlert: document.getElementById("exif-gps-alert"),
+    exifSummaryGrid: document.getElementById("exif-summary-grid"),
+    exifTagsBody: document.getElementById("exif-tags-body"),
+
     toastContainer: document.getElementById("toast-container"),
   };
 
@@ -251,11 +318,21 @@
   let sortState = { key: "order", dir: "desc" };
   let watchRunning = false;
   let apiRunning = false;
+  let lastFaviconDir = null;
+  let livePreviewTimer = null;
 
   let currentConfig = {
     output_format: "original",
     quality: 80,
     max_width: null,
+    max_height: null,
+    resize_mode: "fit",
+    crop_aspect: null,
+    auto_trim: false,
+    target_size_kb: null,
+    jpeg_bg_color: "#FFFFFF",
+    rename_pattern: "{name}",
+    preserve_folder_structure: true,
     overwrite_original: false,
     output_dir: null,
     png_preset: 2,
@@ -289,10 +366,16 @@
     },
     minimize_to_tray: true,
     theme: "system",
+    stats: {
+      total_images: 0,
+      total_original_bytes: 0,
+      total_saved_bytes: 0,
+    },
   };
 
   const cmpState = {
     open: false,
+    currentRes: null,
     zoom: 1,
     fitZoom: 1,
     panX: 0,
@@ -490,12 +573,24 @@
     }
   }
 
-  // --- Conditional UI, Reminders & Save Mode ---
+  // --- Conditional UI, Reminders, Stats & Save Mode ---
+  function renderUsageStats(stats) {
+    const s = stats || currentConfig.stats || {};
+    els.statTotalImages.textContent = `${Number(s.total_images || 0)} ảnh`;
+    els.statTotalOrig.textContent = formatBytes(Number(s.total_original_bytes || 0));
+    els.statTotalSaved.textContent = formatBytes(Number(s.total_saved_bytes || 0));
+  }
+
   function syncConditionalUi() {
-    const dssimOn = Boolean(els.dssimEnabled.checked);
+    const targetKbVal = parseInt(els.targetSizeKb.value.trim(), 10);
+    const targetKbOn = Number.isFinite(targetKbVal) && targetKbVal > 0;
+    const dssimOn = Boolean(els.dssimEnabled.checked) && !targetKbOn;
+
+    els.qualityTargetHint.classList.toggle("hidden", !targetKbOn);
     els.qualityDssimHint.classList.toggle("hidden", !dssimOn);
-    els.dssimTarget.disabled = !dssimOn;
-    els.dssimTarget.style.opacity = dssimOn ? "1" : "0.45";
+    els.dssimTarget.disabled = !Boolean(els.dssimEnabled.checked) || targetKbOn;
+    els.dssimTarget.style.opacity = els.dssimTarget.disabled ? "0.45" : "1";
+    els.qualitySlider.style.opacity = targetKbOn || dssimOn ? "0.55" : "1";
 
     const srcsetOn = Boolean(els.srcsetEnabled.checked);
     els.srcsetWidths.disabled = !srcsetOn;
@@ -524,7 +619,9 @@
     els.remSrcset.classList.toggle("hidden", !srcsetOn);
     els.remCustomDir.classList.toggle("hidden", !hasCustomDir);
     els.remOverwrite.classList.toggle("hidden", saveMode !== "overwrite");
-    els.navDotTransform.classList.toggle("hidden", !wmOn && !srcsetOn);
+    const transformActive =
+      wmOn || srcsetOn || Boolean(els.cropAspect.value) || Boolean(els.autoTrim.checked);
+    els.navDotTransform.classList.toggle("hidden", !transformActive);
     els.navDotAutomation.classList.toggle("hidden", !watchRunning && !apiRunning);
 
     renderWatermarkPreview();
@@ -538,8 +635,15 @@
   }
 
   // --- Config Read / Apply / Save ---
+  function normalizeHexInput(raw) {
+    const s = String(raw || "").trim().replace(/^#/, "");
+    return /^[0-9a-fA-F]{6}$/.test(s) ? `#${s.toUpperCase()}` : "#FFFFFF";
+  }
+
   function readOptionsFromUi() {
     const rawMaxW = parseInt(els.maxWidth.value.trim(), 10);
+    const rawMaxH = parseInt(els.maxHeight.value.trim(), 10);
+    const rawTargetKb = parseInt(els.targetSizeKb.value.trim(), 10);
     const rawDssim = parseFloat(els.dssimTarget.value);
     const saveMode = els.saveModeSelect.value;
 
@@ -547,6 +651,14 @@
       output_format: els.outputFormat.value || "original",
       quality: Math.min(100, Math.max(1, parseInt(els.qualitySlider.value, 10) || 80)),
       max_width: Number.isFinite(rawMaxW) && rawMaxW > 0 ? rawMaxW : null,
+      max_height: Number.isFinite(rawMaxH) && rawMaxH > 0 ? rawMaxH : null,
+      resize_mode: els.resizeMode.value === "longest-edge" ? "longest-edge" : "fit",
+      crop_aspect: els.cropAspect.value ? els.cropAspect.value : null,
+      auto_trim: Boolean(els.autoTrim.checked),
+      target_size_kb: Number.isFinite(rawTargetKb) && rawTargetKb > 0 ? rawTargetKb : null,
+      jpeg_bg_color: normalizeHexInput(els.jpegBgColor.value),
+      rename_pattern: els.renamePattern.value.trim() || "{name}",
+      preserve_folder_structure: Boolean(els.preserveFolderStructure.checked),
       overwrite_original: saveMode === "overwrite",
       output_dir: saveMode === "custom" ? currentConfig.output_dir || null : null,
       png_preset: Math.min(6, Math.max(0, parseInt(els.pngPresetSlider.value, 10) || 2)),
@@ -585,6 +697,7 @@
       },
       minimize_to_tray: Boolean(els.minimizeToTray.checked),
       theme: currentConfig.theme || "system",
+      stats: currentConfig.stats || { total_images: 0, total_original_bytes: 0, total_saved_bytes: 0 },
     };
   }
 
@@ -595,6 +708,7 @@
       watermark: { ...currentConfig.watermark, ...(cfg?.watermark || {}) },
       watch_folder: { ...currentConfig.watch_folder, ...(cfg?.watch_folder || {}) },
       http_api: { ...currentConfig.http_api, ...(cfg?.http_api || {}) },
+      stats: { ...currentConfig.stats, ...(cfg?.stats || {}) },
       presets:
         Array.isArray(cfg?.presets) && cfg.presets.length > 0
           ? cfg.presets
@@ -606,6 +720,16 @@
     els.qualitySlider.value = String(q);
     els.qualityValue.textContent = `${q}%`;
     els.maxWidth.value = currentConfig.max_width ? String(currentConfig.max_width) : "";
+    els.maxHeight.value = currentConfig.max_height ? String(currentConfig.max_height) : "";
+    els.resizeMode.value = currentConfig.resize_mode === "longest-edge" ? "longest-edge" : "fit";
+    els.cropAspect.value = currentConfig.crop_aspect || "";
+    els.autoTrim.checked = Boolean(currentConfig.auto_trim);
+    els.targetSizeKb.value = currentConfig.target_size_kb ? String(currentConfig.target_size_kb) : "";
+    const bgHex = normalizeHexInput(currentConfig.jpeg_bg_color);
+    els.jpegBgColor.value = bgHex;
+    els.jpegBgPicker.value = bgHex;
+    els.renamePattern.value = currentConfig.rename_pattern || "{name}";
+    els.preserveFolderStructure.checked = currentConfig.preserve_folder_structure !== false;
 
     if (currentConfig.overwrite_original) {
       els.saveModeSelect.value = "overwrite";
@@ -660,6 +784,7 @@
     updateApiSnippets(apiCfg.host || "127.0.0.1", apiCfg.port ?? 3845);
 
     applyTheme(currentConfig.theme || "system");
+    renderUsageStats(currentConfig.stats);
     syncConditionalUi();
     renderQuickPresetStrip();
     renderPresetList();
@@ -768,6 +893,8 @@
     }
     if (res.exif_rotated) pills.push(`<span class="badge badge-cyan">EXIF</span>`);
     if (res.srgb_converted) pills.push(`<span class="badge badge-violet">sRGB</span>`);
+    if (res.trimmed) pills.push(`<span class="badge badge-warn">Trim</span>`);
+    if (res.cropped) pills.push(`<span class="badge badge-fuchsia">Crop</span>`);
     if (res.resized) pills.push(`<span class="badge badge-info">Resized</span>`);
     if (res.watermark_applied) pills.push(`<span class="badge badge-success">WM</span>`);
     if (Array.isArray(res.srcset_variants) && res.srcset_variants.length > 0) {
@@ -844,6 +971,12 @@
       const copyImgBtn = canCompare
         ? `<button type="button" class="btn btn-sm btn-copy-img" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
         : "";
+      const copyB64Btn = canCompare
+        ? `<button type="button" class="btn btn-sm btn-copy-b64" title="Copy Data URI Base64">B64</button>`
+        : "";
+      const exifBtn = res.input_path
+        ? `<button type="button" class="btn btn-sm btn-exif" title="Soi EXIF / GPS ảnh gốc">EXIF</button>`
+        : "";
       const revealBtn = canCompare
         ? `<button type="button" class="btn btn-sm btn-reveal" title="Mở file trong Explorer">Mở</button>`
         : "";
@@ -866,7 +999,7 @@
         <td class="text-right tabular-nums" style="font-weight:600;color:var(--text-primary);">${res.status === "error" ? "—" : formatBytes(res.new_size)}</td>
         <td class="text-right">${savedHtml}</td>
         <td class="text-right">
-          <div class="inline-group" style="justify-content:flex-end;gap:6px;">${copySrcsetBtn}${copyImgBtn}${revealBtn}${compareBtn}</div>
+          <div class="inline-group" style="justify-content:flex-end;gap:5px;">${copySrcsetBtn}${copyImgBtn}${copyB64Btn}${exifBtn}${revealBtn}${compareBtn}</div>
         </td>
       `;
 
@@ -875,6 +1008,8 @@
           if (
             e.target.closest(".btn-copy-srcset") ||
             e.target.closest(".btn-copy-img") ||
+            e.target.closest(".btn-copy-b64") ||
+            e.target.closest(".btn-exif") ||
             e.target.closest(".btn-reveal")
           ) {
             return;
@@ -911,6 +1046,28 @@
         } catch (err) {
           showToast(`Không thể copy ảnh: ${err}`, "error");
         }
+      });
+
+      const copyB64BtnEl = tr.querySelector(".btn-copy-b64");
+      copyB64BtnEl?.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (!invoke) return;
+        try {
+          const dataUri = await invoke("get_file_base64_data_uri", { path: res.output_path });
+          await navigator.clipboard.writeText(dataUri);
+          const old = copyB64BtnEl.textContent;
+          copyB64BtnEl.textContent = "OK!";
+          showToast(`Đã copy Base64 Data URI (${res.file_name}).`, "success");
+          setTimeout(() => { copyB64BtnEl.textContent = old; }, 1200);
+        } catch (err) {
+          showToast(`Không thể copy Base64: ${err}`, "error");
+        }
+      });
+
+      const exifBtnEl = tr.querySelector(".btn-exif");
+      exifBtnEl?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openExifModal(res);
       });
 
       const revealBtnEl = tr.querySelector(".btn-reveal");
@@ -984,8 +1141,11 @@
     const tags = [];
     const fmtMap = { original: "Gốc", auto: "Tự động", jpeg: "JPEG", png: "PNG", webp: "WebP", avif: "AVIF" };
     tags.push(fmtMap[s.output_format] || s.output_format);
-    tags.push(s.dssim_enabled ? `DSSIM ${s.dssim_target}` : `Q${s.quality}`);
-    if (s.max_width) tags.push(`Max ${s.max_width}px`);
+    if (s.target_size_kb) tags.push(`≤${s.target_size_kb}KB`);
+    else tags.push(s.dssim_enabled ? `DSSIM ${s.dssim_target}` : `Q${s.quality}`);
+    if (s.max_width || s.max_height) tags.push(`Max ${s.max_width || "∞"}×${s.max_height || "∞"}`);
+    if (s.crop_aspect) tags.push(`Crop ${s.crop_aspect}`);
+    if (s.auto_trim) tags.push("Trim");
     if (s.srcset_enabled && Array.isArray(s.srcset_widths)) tags.push(`srcset ×${s.srcset_widths.length}`);
     if (s.watermark?.enabled) tags.push("Watermark");
     if (s.preserve_copyright) tags.push("Copyright");
@@ -1117,6 +1277,14 @@
         output_format: opts.output_format,
         quality: opts.quality,
         max_width: opts.max_width,
+        max_height: opts.max_height,
+        resize_mode: opts.resize_mode,
+        crop_aspect: opts.crop_aspect,
+        auto_trim: opts.auto_trim,
+        target_size_kb: opts.target_size_kb,
+        jpeg_bg_color: opts.jpeg_bg_color,
+        rename_pattern: opts.rename_pattern,
+        preserve_folder_structure: opts.preserve_folder_structure,
         overwrite_original: opts.overwrite_original,
         png_preset: opts.png_preset,
         normalize_srgb: opts.normalize_srgb,
@@ -1329,9 +1497,19 @@
   async function openCompareModal(res) {
     if (!invoke) return;
     cmpState.open = true;
+    cmpState.currentRes = res;
     cmpState.splitScreenRatio = 0.5;
     cmpState.panX = 0;
     cmpState.panY = 0;
+
+    // Seed Live Tuning bar from current settings / result
+    const fmt = (currentConfig.output_format || "original") === "auto" ? "original" : (currentConfig.output_format || "original");
+    els.cmpLiveFormat.value = fmt;
+    const initQ = res.used_quality > 0 ? res.used_quality : (currentConfig.quality ?? 80);
+    els.cmpLiveQuality.value = String(initQ);
+    els.cmpLiveQval.textContent = `${initQ}%`;
+    els.cmpLiveKb.value = currentConfig.target_size_kb ? String(currentConfig.target_size_kb) : "";
+    els.cmpLiveResult.textContent = `${formatBytes(res.new_size)} (${res.saved_percent.toFixed(1)}%)`;
 
     els.compareModal.classList.remove("hidden");
     els.cmpLoading.classList.remove("hidden");
@@ -1376,14 +1554,107 @@
     }
   }
 
+  function scheduleLivePreview() {
+    if (!invoke || !cmpState.open || !cmpState.currentRes?.input_path) return;
+    clearTimeout(livePreviewTimer);
+    els.cmpLiveResult.textContent = "Đang nén thử...";
+    livePreviewTimer = setTimeout(async () => {
+      try {
+        const opts = readOptionsFromUi();
+        opts.output_format = els.cmpLiveFormat.value || "original";
+        opts.quality = Math.min(100, Math.max(1, parseInt(els.cmpLiveQuality.value, 10) || 80));
+        const kbVal = parseInt(els.cmpLiveKb.value.trim(), 10);
+        opts.target_size_kb = Number.isFinite(kbVal) && kbVal > 0 ? kbVal : null;
+        opts.dssim_enabled = false;
+
+        const live = await invoke("preview_live_optimize", {
+          inputPath: cmpState.currentRes.input_path,
+          options: opts,
+        });
+        if (!cmpState.open) return;
+        els.cmpAfterImg.src = live.after_data_url;
+        els.cmpLiveResult.textContent = `${live.output_format} Q${live.used_quality} → ${formatBytes(live.new_size)} (${live.saved_percent.toFixed(1)}%)`;
+        els.cmpMeta.textContent = `${formatBytes(live.original_size)} → ${formatBytes(live.new_size)} (${live.saved_percent.toFixed(1)}%) [Live]`;
+      } catch (err) {
+        els.cmpLiveResult.textContent = `Lỗi preview: ${err}`;
+      }
+    }, 180);
+  }
+
   function closeCompareModal() {
     cmpState.open = false;
+    cmpState.currentRes = null;
     cmpState.draggingSplit = false;
     cmpState.panning = false;
+    clearTimeout(livePreviewTimer);
     els.compareModal.classList.add("hidden");
     els.cmpAfterImg.src = "";
     els.cmpBeforeImg.src = "";
   }
+
+  // --- EXIF / GPS Metadata Inspector Modal ---
+  async function openExifModal(res) {
+    if (!invoke || !res?.input_path) return;
+    els.exifModal.classList.remove("hidden");
+    els.exifTitle.textContent = `Metadata: ${res.file_name}`;
+    els.exifGpsAlert.classList.add("hidden");
+    els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span>Đang đọc metadata...</span></div>`;
+    els.exifTagsBody.innerHTML = "";
+
+    try {
+      const info = await invoke("inspect_image_metadata", { path: res.input_path });
+      els.exifGpsAlert.classList.toggle("hidden", !info.has_gps);
+      const summaryItems = [
+        ["Định dạng", `${info.format} (${info.width}×${info.height})`],
+        ["Dung lượng gốc", formatBytes(info.file_size)],
+        ["ICC Profile", info.has_icc ? `Có (${formatBytes(info.icc_size)})` : "Không"],
+        ["Xoay EXIF", info.orientation ? `Orientation ${info.orientation}` : "Chuẩn (1)"],
+        ["Máy ảnh", [info.camera_make, info.camera_model].filter(Boolean).join(" ") || "Không có"],
+        ["Ngày chụp", info.date_taken || "Không có"],
+        ["Tác giả", info.artist || "Không có"],
+        ["Bản quyền", info.copyright || "Không có"],
+      ];
+      els.exifSummaryGrid.innerHTML = summaryItems
+        .map(([k, v]) => `<div class="shortcut-item"><span style="color:var(--text-muted);">${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`)
+        .join("");
+
+      if (info.tags && info.tags.length > 0) {
+        els.exifTagsBody.innerHTML = info.tags
+          .map((t) => `<tr><td style="font-weight:600;width:36%;">${escapeHtml(t.tag)}</td><td style="word-break:break-word;">${escapeHtml(t.value)}</td></tr>`)
+          .join("");
+      } else {
+        els.exifTagsBody.innerHTML = `<tr><td colspan="2" class="empty-cell" style="padding:18px !important;">Không có thẻ EXIF bổ sung trong ảnh này.</td></tr>`;
+      }
+    } catch (err) {
+      els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span style="color:var(--danger-text);">${escapeHtml(String(err))}</span></div>`;
+    }
+  }
+
+  function closeExifModal() {
+    els.exifModal.classList.add("hidden");
+  }
+
+  els.exifClose.addEventListener("click", closeExifModal);
+  els.exifModal.addEventListener("click", (e) => {
+    if (e.target === els.exifModal) closeExifModal();
+  });
+
+  els.cmpLiveFormat.addEventListener("change", scheduleLivePreview);
+  els.cmpLiveQuality.addEventListener("input", () => {
+    els.cmpLiveQval.textContent = `${els.cmpLiveQuality.value}%`;
+    scheduleLivePreview();
+  });
+  els.cmpLiveKb.addEventListener("input", scheduleLivePreview);
+  els.cmpLiveApply.addEventListener("click", () => {
+    els.outputFormat.value = els.cmpLiveFormat.value || "original";
+    els.qualitySlider.value = els.cmpLiveQuality.value;
+    els.qualityValue.textContent = `${els.cmpLiveQuality.value}%`;
+    els.targetSizeKb.value = els.cmpLiveKb.value.trim();
+    els.dssimEnabled.checked = false;
+    scheduleSaveConfig(true);
+    closeCompareModal();
+    showToast("Đã áp dụng cấu hình Live Tuning vào bảng điều khiển.", "success");
+  });
 
   els.cmpClose.addEventListener("click", closeCompareModal);
   els.cmpZoomIn.addEventListener("click", () => setCompareZoom(cmpState.zoom * 1.25));
@@ -1588,6 +1859,13 @@
       renderApiStatus(event.payload);
     });
 
+    await listen("stats-updated", (event) => {
+      if (event.payload) {
+        currentConfig.stats = event.payload;
+        renderUsageStats(event.payload);
+      }
+    });
+
     await listen("watch-file-processed", (event) => {
       const res = event.payload;
       if (!res) return;
@@ -1630,6 +1908,15 @@
       renderWatchStatus(watchStatus);
       const apiStatus = await invoke("get_api_status");
       renderApiStatus(apiStatus);
+      try {
+        const ctxInstalled = await invoke("get_context_menu_status");
+        els.contextMenuEnabled.checked = Boolean(ctxInstalled);
+        els.contextMenuStatus.textContent = ctxInstalled ? "Đã bật" : "Chưa bật";
+      } catch (_) {}
+      try {
+        const ver = await invoke("get_app_version");
+        if (ver) els.appVersionLabel.textContent = `v${ver}`;
+      } catch (_) {}
       renderResultsTable();
     } catch (err) {
       console.error("get_config failed:", err);
@@ -1662,6 +1949,7 @@
   });
   els.outputFormat.addEventListener("change", () => scheduleSaveConfig(true));
   els.maxWidth.addEventListener("input", () => scheduleSaveConfig(true));
+  els.targetSizeKb.addEventListener("input", () => scheduleSaveConfig(true));
   els.dssimEnabled.addEventListener("change", () => scheduleSaveConfig(true));
   els.dssimTarget.addEventListener("input", () => scheduleSaveConfig(true));
   els.saveModeSelect.addEventListener("change", async () => {
@@ -1685,6 +1973,36 @@
   });
 
   // Transform & Quality
+  els.maxHeight.addEventListener("input", () => scheduleSaveConfig(true));
+  els.resizeMode.addEventListener("change", () => scheduleSaveConfig(true));
+  els.cropAspect.addEventListener("change", () => scheduleSaveConfig(true));
+  els.autoTrim.addEventListener("change", () => scheduleSaveConfig(true));
+  els.preserveFolderStructure.addEventListener("change", () => scheduleSaveConfig(true));
+  els.renamePattern.addEventListener("input", () => scheduleSaveConfig(true));
+  document.querySelectorAll(".rename-chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      els.renamePattern.value = btn.dataset.pattern || "{name}";
+      scheduleSaveConfig(true);
+    });
+  });
+  els.jpegBgPicker.addEventListener("input", () => {
+    els.jpegBgColor.value = els.jpegBgPicker.value.toUpperCase();
+    scheduleSaveConfig(true);
+  });
+  els.jpegBgColor.addEventListener("change", () => {
+    const clean = normalizeHexInput(els.jpegBgColor.value);
+    els.jpegBgColor.value = clean;
+    els.jpegBgPicker.value = clean;
+    scheduleSaveConfig(true);
+  });
+  document.querySelectorAll(".bg-quick-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const clean = normalizeHexInput(btn.dataset.color);
+      els.jpegBgColor.value = clean;
+      els.jpegBgPicker.value = clean;
+      scheduleSaveConfig(true);
+    });
+  });
   els.normalizeSrgb.addEventListener("change", () => scheduleSaveConfig(true));
   els.preserveCopyright.addEventListener("change", () => scheduleSaveConfig(true));
   els.pngPresetSlider.addEventListener("input", () => {
@@ -1736,6 +2054,47 @@
       els.srcsetEnabled.checked = true;
       scheduleSaveConfig(true);
     });
+  });
+
+  // Favicon Bundle Generator
+  els.btnGenFavicon.addEventListener("click", async () => {
+    if (!invoke) return;
+    try {
+      const files = await invoke("pick_files");
+      if (!files || files.length === 0) return;
+      els.btnGenFavicon.disabled = true;
+      els.btnGenFavicon.textContent = "Đang tạo bộ Favicon...";
+      const res = await invoke("generate_favicon_bundle", {
+        inputPath: files[0],
+        outputDir: currentConfig.output_dir || null,
+      });
+      lastFaviconDir = res.output_dir;
+      els.faviconResult.classList.remove("hidden");
+      els.faviconFilesList.textContent = `Đã tạo ${res.files.length} file tại ${res.output_dir}`;
+      els.faviconHtmlSnippet.textContent = res.html_snippet;
+      showToast(`Đã tạo xong bộ Favicon (${res.files.length} file)!`, "success");
+    } catch (err) {
+      showToast(`Lỗi tạo Favicon: ${err}`, "error");
+    } finally {
+      els.btnGenFavicon.disabled = false;
+      els.btnGenFavicon.textContent = "Chọn ảnh & Tạo Favicon";
+    }
+  });
+  els.btnCopyFaviconHtml.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(els.faviconHtmlSnippet.textContent);
+      showToast("Đã copy đoạn HTML <head> Favicon.", "success");
+    } catch (err) {
+      console.error("Copy favicon HTML error:", err);
+    }
+  });
+  els.btnOpenFaviconDir.addEventListener("click", async () => {
+    if (!invoke || !lastFaviconDir) return;
+    try {
+      await invoke("reveal_in_explorer", { path: lastFaviconDir });
+    } catch (err) {
+      showToast(`Không thể mở thư mục Favicon: ${err}`, "error");
+    }
   });
 
   // Watch Folder & Local HTTP API
@@ -1799,6 +2158,118 @@
 
   // Presets & Settings
   els.btnSavePreset.addEventListener("click", saveNewCustomPreset);
+  els.btnExportPresets.addEventListener("click", () => {
+    const customOnly = (currentConfig.presets || []).filter((p) => !p.builtin);
+    const payload = JSON.stringify(
+      customOnly.length > 0 ? customOnly : currentConfig.presets || DEFAULT_PRESETS,
+      null,
+      2,
+    );
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "rustpix-presets.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Đã xuất file rustpix-presets.json.", "success");
+  });
+  els.btnImportPresets.addEventListener("click", () => els.importPresetsFile.click());
+  els.importPresetsFile.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!Array.isArray(parsed)) throw new Error("File JSON phải là mảng các Preset.");
+      let added = 0;
+      const existingIds = new Set((currentConfig.presets || []).map((p) => p.id));
+      const next = [...(currentConfig.presets || DEFAULT_PRESETS)];
+      for (const item of parsed) {
+        if (!item || !item.name || !item.settings) continue;
+        let id = item.id && !existingIds.has(item.id) ? String(item.id) : `custom-${Date.now()}-${added}`;
+        existingIds.add(id);
+        next.push({
+          id,
+          name: String(item.name),
+          description: String(item.description || "Preset nhập từ JSON"),
+          builtin: false,
+          settings: item.settings,
+        });
+        added += 1;
+      }
+      currentConfig.presets = next;
+      renderQuickPresetStrip();
+      renderPresetList();
+      scheduleSaveConfig(false);
+      showToast(`Đã nhập ${added} Preset mới.`, "success");
+    } catch (err) {
+      showToast(`Lỗi nhập Presets: ${err}`, "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  els.btnResetStats.addEventListener("click", async () => {
+    if (!invoke) return;
+    try {
+      const stats = await invoke("reset_usage_stats");
+      currentConfig.stats = stats;
+      renderUsageStats(stats);
+      showToast("Đã đặt lại thống kê tích lũy.", "info");
+    } catch (err) {
+      showToast(`Lỗi đặt lại thống kê: ${err}`, "error");
+    }
+  });
+
+  els.contextMenuEnabled.addEventListener("change", async () => {
+    if (!invoke) return;
+    const target = Boolean(els.contextMenuEnabled.checked);
+    try {
+      const actual = await invoke("set_context_menu_enabled", { enabled: target });
+      els.contextMenuEnabled.checked = Boolean(actual);
+      els.contextMenuStatus.textContent = actual ? "Đã bật" : "Chưa bật";
+      showToast(
+        actual
+          ? 'Đã thêm "Tối ưu bằng RustPix" vào menu chuột phải Explorer.'
+          : "Đã gỡ menu chuột phải khỏi Explorer.",
+        "success",
+      );
+    } catch (err) {
+      els.contextMenuEnabled.checked = !target;
+      showToast(`${err}`, "error");
+    }
+  });
+
+  els.btnCheckUpdate.addEventListener("click", async () => {
+    els.btnCheckUpdate.disabled = true;
+    els.updateStatusText.textContent = "Đang kiểm tra GitHub Releases...";
+    try {
+      const resp = await fetch("https://api.github.com/repos/chuotbeo8x/RustPix/releases/latest", {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (resp.status === 404) {
+        els.updateStatusText.textContent = "Chưa có GitHub Release nào được phát hành (bạn đang dùng bản mới nhất từ main).";
+        return;
+      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const rel = await resp.json();
+      const latestTag = String(rel.tag_name || "").replace(/^v/i, "");
+      const currVer = els.appVersionLabel.textContent.replace(/^v/i, "");
+      if (latestTag && latestTag !== currVer) {
+        els.updateStatusText.textContent = `Đã có bản mới v${latestTag}! Xem tại GitHub Releases (${rel.html_url}).`;
+        showToast(`Có bản cập nhật mới v${latestTag}!`, "success");
+      } else {
+        els.updateStatusText.textContent = `Bạn đang dùng phiên bản mới nhất (v${currVer}).`;
+        showToast("RustPix đang ở phiên bản mới nhất.", "success");
+      }
+    } catch (err) {
+      els.updateStatusText.textContent = `Không thể kiểm tra trực tuyến: ${err}`;
+    } finally {
+      els.btnCheckUpdate.disabled = false;
+    }
+  });
+
   els.minimizeToTray.addEventListener("change", () => scheduleSaveConfig(false));
   els.btnOpenPortableDir.addEventListener("click", async () => {
     if (!invoke) return;
@@ -1859,6 +2330,10 @@
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    if (!els.exifModal.classList.contains("hidden") && e.key === "Escape") {
+      closeExifModal();
+      return;
+    }
     if (cmpState.open) {
       if (e.key === "Escape") closeCompareModal();
       else if (e.key === "+" || e.key === "=") setCompareZoom(cmpState.zoom * 1.25);
@@ -1899,5 +2374,15 @@
   document.addEventListener("DOMContentLoaded", async () => {
     await loadConfig();
     await initTauriEvents();
+    if (invoke) {
+      try {
+        const startupPaths = await invoke("take_startup_paths");
+        if (Array.isArray(startupPaths) && startupPaths.length > 0) {
+          startOptimization(startupPaths);
+        }
+      } catch (err) {
+        console.error("take_startup_paths error:", err);
+      }
+    }
   });
 })();

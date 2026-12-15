@@ -1,5 +1,5 @@
 use crate::color;
-use crate::config::{AppConfig, OutputFormat};
+use crate::config::{AppConfig, OutputFormat, ResizeMode};
 use crate::gif_opt;
 use crate::svg_opt;
 use crate::visual::{self, ImageContentType};
@@ -27,6 +27,7 @@ enum DetectedFormat {
     Png,
     Webp,
     Avif,
+    Heic,
     Gif,
     Svg,
     Other,
@@ -39,6 +40,7 @@ impl DetectedFormat {
             Self::Png => "PNG",
             Self::Webp => "WebP",
             Self::Avif => "AVIF",
+            Self::Heic => "HEIC",
             Self::Gif => "GIF",
             Self::Svg => "SVG",
             Self::Other => "OTHER",
@@ -127,9 +129,13 @@ pub struct InMemoryOptimizeResult {
     pub measured_dssim: Option<f64>,
     pub kept_original: bool,
     pub resized: bool,
+    pub cropped: bool,
+    pub trimmed: bool,
     pub exif_rotated: bool,
     pub srgb_converted: bool,
     pub watermark_applied: bool,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -151,6 +157,32 @@ pub struct ComparisonPreview {
     pub after_height: u32,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ExifTagEntry {
+    pub tag: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ImageMetadataInfo {
+    pub file_name: String,
+    pub file_size: u64,
+    pub format: String,
+    pub width: u32,
+    pub height: u32,
+    pub has_alpha: bool,
+    pub has_icc: bool,
+    pub icc_size: usize,
+    pub orientation: Option<u32>,
+    pub has_gps: bool,
+    pub camera_make: Option<String>,
+    pub camera_model: Option<String>,
+    pub date_taken: Option<String>,
+    pub artist: Option<String>,
+    pub copyright: Option<String>,
+    pub tags: Vec<ExifTagEntry>,
+}
+
 /// Result returned and emitted per processed file.
 #[derive(Debug, Clone, Serialize)]
 pub struct FileProcessResult {
@@ -165,6 +197,8 @@ pub struct FileProcessResult {
     pub output_format: String,
     pub kept_original: bool,
     pub resized: bool,
+    pub cropped: bool,
+    pub trimmed: bool,
     pub exif_rotated: bool,
     pub srgb_converted: bool,
     pub content_type: String,
@@ -185,13 +219,23 @@ pub fn is_supported_image(path: &Path) -> bool {
     };
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "jpg" | "jpeg" | "png" | "webp" | "avif" | "bmp" | "tif" | "tiff" | "gif" | "svg"
+        "jpg"
+            | "jpeg"
+            | "png"
+            | "webp"
+            | "avif"
+            | "heic"
+            | "heif"
+            | "bmp"
+            | "tif"
+            | "tiff"
+            | "gif"
+            | "svg"
     )
 }
 
-/// Expands input file and directory paths recursively into a deduplicated list of image files.
-/// Skips `rustpix_output` directories to avoid re-processing already optimized outputs.
-pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
+/// Expands input file and directory paths recursively into `(file_path, relative_subdir_from_root)`.
+pub fn collect_image_files_with_roots(input_paths: &[String]) -> Vec<(PathBuf, Option<PathBuf>)> {
     let mut seen = HashSet::new();
     let mut files = Vec::new();
 
@@ -199,7 +243,7 @@ pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
         let path = PathBuf::from(raw);
         if path.is_file() {
             if is_supported_image(&path) && seen.insert(path.clone()) {
-                files.push(path);
+                files.push((path, None));
             }
         } else if path.is_dir() {
             let walker = WalkDir::new(&path)
@@ -207,7 +251,8 @@ pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
                 .into_iter()
                 .filter_entry(|entry| {
                     if entry.file_type().is_dir() {
-                        entry.file_name().to_string_lossy() != OUTPUT_SUBDIR
+                        let name = entry.file_name().to_string_lossy();
+                        name != OUTPUT_SUBDIR && name != "rustpix_favicons"
                     } else {
                         true
                     }
@@ -218,7 +263,12 @@ pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
                 if entry.file_type().is_file() && is_supported_image(p) {
                     let owned = p.to_path_buf();
                     if seen.insert(owned.clone()) {
-                        files.push(owned);
+                        let rel = p
+                            .parent()
+                            .and_then(|par| par.strip_prefix(&path).ok())
+                            .filter(|r| !r.as_os_str().is_empty())
+                            .map(|r| r.to_path_buf());
+                        files.push((owned, rel));
                     }
                 }
             }
@@ -226,6 +276,15 @@ pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
     }
 
     files
+}
+
+/// Expands input file and directory paths recursively into a deduplicated list of image files.
+/// Skips `rustpix_output` directories to avoid re-processing already optimized outputs.
+pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
+    collect_image_files_with_roots(input_paths)
+        .into_iter()
+        .map(|(p, _)| p)
+        .collect()
 }
 
 /// Reads the primary EXIF Orientation tag (1..=8) from raw image bytes.
@@ -289,17 +348,13 @@ fn apply_exif_and_decoder_orientation(
     (img, false)
 }
 
-/// Resizes an image proportionally to `target_w` using SIMD Lanczos3.
-pub fn resize_to_width(img: &DynamicImage, target_w: u32) -> Result<DynamicImage, String> {
+/// Resizes an image proportionally to exact `(target_w, target_h)` using SIMD Lanczos3.
+fn resize_to_exact(img: &DynamicImage, target_w: u32, target_h: u32) -> Result<DynamicImage, String> {
     let src_w = img.width();
     let src_h = img.height();
-    if target_w == 0 || src_w == 0 || src_h == 0 || src_w <= target_w {
+    if target_w == 0 || target_h == 0 || src_w == 0 || src_h == 0 || (src_w == target_w && src_h == target_h) {
         return Ok(img.clone());
     }
-
-    let target_h = ((src_h as f64) * (target_w as f64 / src_w as f64))
-        .round()
-        .max(1.0) as u32;
 
     let mut resizer = Resizer::new();
 
@@ -334,22 +389,181 @@ pub fn resize_to_width(img: &DynamicImage, target_w: u32) -> Result<DynamicImage
     }
 }
 
-/// High-speed Lanczos3 SIMD resize down to `max_width` when the image exceeds it.
-fn resize_if_needed(img: DynamicImage, max_width: Option<u32>) -> Result<(DynamicImage, bool), String> {
-    let Some(target_w) = max_width.filter(|&w| w > 0) else {
-        return Ok((img, false));
+/// Resizes an image proportionally to `target_w` using SIMD Lanczos3.
+pub fn resize_to_width(img: &DynamicImage, target_w: u32) -> Result<DynamicImage, String> {
+    let src_w = img.width();
+    let src_h = img.height();
+    if target_w == 0 || src_w == 0 || src_h == 0 || src_w <= target_w {
+        return Ok(img.clone());
+    }
+    let target_h = ((src_h as f64) * (target_w as f64 / src_w as f64))
+        .round()
+        .max(1.0) as u32;
+    resize_to_exact(img, target_w, target_h)
+}
+
+/// Automatically trims uniform outer transparent or solid color borders.
+fn auto_trim_borders(img: DynamicImage) -> (DynamicImage, bool) {
+    let w = img.width();
+    let h = img.height();
+    if w < 4 || h < 4 {
+        return (img, false);
+    }
+
+    let rgba = img.to_rgba8();
+    let has_alpha = img.color().has_alpha();
+    let corner = rgba.get_pixel(0, 0).0;
+    let trim_transparent = has_alpha && corner[3] <= 8;
+
+    let is_bg = |px: [u8; 4]| -> bool {
+        if trim_transparent {
+            px[3] <= 8
+        } else if has_alpha && px[3] <= 8 {
+            true
+        } else {
+            px[0].abs_diff(corner[0]) <= 6
+                && px[1].abs_diff(corner[1]) <= 6
+                && px[2].abs_diff(corner[2]) <= 6
+        }
     };
 
-    if img.width() <= target_w {
+    let mut min_x = w;
+    let mut min_y = h;
+    let mut max_x = 0u32;
+    let mut max_y = 0u32;
+    let mut found_fg = false;
+
+    for y in 0..h {
+        for x in 0..w {
+            if !is_bg(rgba.get_pixel(x, y).0) {
+                found_fg = true;
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+
+    if !found_fg {
+        return (img, false);
+    }
+    let crop_w = max_x - min_x + 1;
+    let crop_h = max_y - min_y + 1;
+    if crop_w == w && crop_h == h {
+        return (img, false);
+    }
+    (img.crop_imm(min_x, min_y, crop_w, crop_h), true)
+}
+
+/// Center-crops an image to a target `"W:H"` aspect ratio.
+fn crop_to_aspect(img: DynamicImage, aspect: Option<&str>) -> (DynamicImage, bool) {
+    let Some(raw) = aspect.map(str::trim).filter(|s| !s.is_empty()) else {
+        return (img, false);
+    };
+    let Some((aw_s, ah_s)) = raw.split_once(':') else {
+        return (img, false);
+    };
+    let (Ok(aw), Ok(ah)) = (aw_s.trim().parse::<f64>(), ah_s.trim().parse::<f64>()) else {
+        return (img, false);
+    };
+    if aw <= 0.0 || ah <= 0.0 {
+        return (img, false);
+    }
+
+    let w = img.width();
+    let h = img.height();
+    if w < 2 || h < 2 {
+        return (img, false);
+    }
+
+    let target_ratio = aw / ah;
+    let curr_ratio = w as f64 / h as f64;
+    if (curr_ratio - target_ratio).abs() < 0.002 {
+        return (img, false);
+    }
+
+    let (crop_w, crop_h) = if curr_ratio > target_ratio {
+        let cw = ((h as f64) * target_ratio).round().max(1.0) as u32;
+        (cw.min(w), h)
+    } else {
+        let ch = ((w as f64) / target_ratio).round().max(1.0) as u32;
+        (w, ch.min(h))
+    };
+
+    if crop_w == w && crop_h == h {
+        return (img, false);
+    }
+    let ox = (w - crop_w) / 2;
+    let oy = (h - crop_h) / 2;
+    (img.crop_imm(ox, oy, crop_w, crop_h), true)
+}
+
+/// High-speed Lanczos3 SIMD resize down according to `max_width`, `max_height`, and `ResizeMode`.
+fn resize_with_bounds(
+    img: DynamicImage,
+    max_width: Option<u32>,
+    max_height: Option<u32>,
+    mode: ResizeMode,
+) -> Result<(DynamicImage, bool), String> {
+    let src_w = img.width();
+    let src_h = img.height();
+    if src_w == 0 || src_h == 0 {
         return Ok((img, false));
     }
 
-    let resized = resize_to_width(&img, target_w)?;
+    let mw = max_width.filter(|&v| v > 0);
+    let mh = max_height.filter(|&v| v > 0);
+
+    let scale = match mode {
+        ResizeMode::LongestEdge => {
+            let limit = mw.or(mh);
+            let Some(max_edge) = limit else {
+                return Ok((img, false));
+            };
+            let longest = src_w.max(src_h);
+            if longest <= max_edge {
+                return Ok((img, false));
+            }
+            max_edge as f64 / longest as f64
+        }
+        ResizeMode::Fit => {
+            let sx = mw.map_or(1.0, |w| if src_w > w { w as f64 / src_w as f64 } else { 1.0 });
+            let sy = mh.map_or(1.0, |h| if src_h > h { h as f64 / src_h as f64 } else { 1.0 });
+            let s = sx.min(sy);
+            if s >= 1.0 {
+                return Ok((img, false));
+            }
+            s
+        }
+    };
+
+    let target_w = ((src_w as f64) * scale).round().max(1.0) as u32;
+    let target_h = ((src_h as f64) * scale).round().max(1.0) as u32;
+    if target_w >= src_w && target_h >= src_h {
+        return Ok((img, false));
+    }
+
+    let resized = resize_to_exact(&img, target_w, target_h)?;
     Ok((resized, true))
 }
 
-/// Converts an image into tightly packed RGB24 bytes, compositing alpha over white if present.
-fn to_rgb24_composited_white(img: &DynamicImage) -> (Vec<u8>, usize, usize) {
+fn parse_hex_rgb(hex: &str) -> [u8; 3] {
+    let s = hex.trim().trim_start_matches('#');
+    if s.len() == 6 {
+        if let (Ok(r), Ok(g), Ok(b)) = (
+            u8::from_str_radix(&s[0..2], 16),
+            u8::from_str_radix(&s[2..4], 16),
+            u8::from_str_radix(&s[4..6], 16),
+        ) {
+            return [r, g, b];
+        }
+    }
+    [255, 255, 255]
+}
+
+/// Converts an image into tightly packed RGB24 bytes, compositing alpha over `bg_rgb`.
+fn to_rgb24_composited(img: &DynamicImage, bg_rgb: [u8; 3]) -> (Vec<u8>, usize, usize) {
     let w = img.width() as usize;
     let h = img.height() as usize;
     if !img.color().has_alpha() {
@@ -361,9 +575,9 @@ fn to_rgb24_composited_white(img: &DynamicImage) -> (Vec<u8>, usize, usize) {
     for px in rgba.pixels() {
         let a = px[3] as u16;
         let inv = 255 - a;
-        let r = ((px[0] as u16 * a + 255 * inv) / 255) as u8;
-        let g = ((px[1] as u16 * a + 255 * inv) / 255) as u8;
-        let b = ((px[2] as u16 * a + 255 * inv) / 255) as u8;
+        let r = ((px[0] as u16 * a + bg_rgb[0] as u16 * inv) / 255) as u8;
+        let g = ((px[1] as u16 * a + bg_rgb[1] as u16 * inv) / 255) as u8;
+        let b = ((px[2] as u16 * a + bg_rgb[2] as u16 * inv) / 255) as u8;
         rgb.push(r);
         rgb.push(g);
         rgb.push(b);
@@ -375,9 +589,10 @@ fn to_rgb24_composited_white(img: &DynamicImage) -> (Vec<u8>, usize, usize) {
 fn encode_jpeg_mozjpeg(
     img: &DynamicImage,
     quality: u8,
+    bg_rgb: [u8; 3],
     copyright_meta: Option<&CopyrightMetadata>,
 ) -> Result<Vec<u8>, String> {
-    let (rgb, w, h) = to_rgb24_composited_white(img);
+    let (rgb, w, h) = to_rgb24_composited(img, bg_rgb);
     let q = quality.clamp(1, 100) as f32;
     let comment = copyright_meta.and_then(|m| m.combined_comment());
 
@@ -604,10 +819,11 @@ fn encode_target(
     target_fmt: TargetFormat,
     quality: u8,
     png_preset: u8,
+    bg_rgb: [u8; 3],
     copyright_meta: Option<&CopyrightMetadata>,
 ) -> Result<Vec<u8>, String> {
     match target_fmt {
-        TargetFormat::Jpeg => encode_jpeg_mozjpeg(img, quality, copyright_meta),
+        TargetFormat::Jpeg => encode_jpeg_mozjpeg(img, quality, bg_rgb, copyright_meta),
         TargetFormat::Png => encode_png_quant_oxipng(img, quality, png_preset, copyright_meta),
         TargetFormat::Webp => encode_webp(img, quality),
         TargetFormat::Avif => encode_avif(img, quality),
@@ -617,6 +833,53 @@ fn encode_target(
     }
 }
 
+/// Binary searches quality `[10..=95]` to find the highest quality whose output stays `<= target_bytes`.
+fn encode_to_target_size(
+    img: &DynamicImage,
+    target_fmt: TargetFormat,
+    target_bytes: usize,
+    png_preset: u8,
+    bg_rgb: [u8; 3],
+    copyright_meta: Option<&CopyrightMetadata>,
+) -> Result<(Vec<u8>, u8), String> {
+    let mut lo: u8 = 10;
+    let mut hi: u8 = 95;
+    let mut best_fit: Option<(Vec<u8>, u8)> = None;
+    let mut smallest_fallback: Option<(Vec<u8>, u8)> = None;
+
+    for _ in 0..7 {
+        if lo > hi {
+            break;
+        }
+        let mid = lo + (hi - lo) / 2;
+        let bytes = encode_target(img, target_fmt, mid, png_preset, bg_rgb, copyright_meta)?;
+
+        let replace_smallest = smallest_fallback
+            .as_ref()
+            .map_or(true, |(b, _)| bytes.len() < b.len());
+        if replace_smallest {
+            smallest_fallback = Some((bytes.clone(), mid));
+        }
+
+        if bytes.len() <= target_bytes {
+            best_fit = Some((bytes, mid));
+            if mid == hi {
+                break;
+            }
+            lo = mid + 1;
+        } else {
+            if mid == lo {
+                break;
+            }
+            hi = mid - 1;
+        }
+    }
+
+    best_fit
+        .or(smallest_fallback)
+        .ok_or_else(|| "Target size search did not produce encoded bytes".to_string())
+}
+
 fn encode_with_strategy(
     img: &DynamicImage,
     target_fmt: TargetFormat,
@@ -624,13 +887,28 @@ fn encode_with_strategy(
     content_type: ImageContentType,
     copyright_meta: Option<&CopyrightMetadata>,
 ) -> Result<(Vec<u8>, u8, Option<f64>), String> {
+    let bg_rgb = parse_hex_rgb(&options.jpeg_bg_color);
+
+    if let Some(target_kb) = options.target_size_kb.filter(|&k| k > 0) {
+        let target_bytes = (target_kb as usize).saturating_mul(1024);
+        let (bytes, q) = encode_to_target_size(
+            img,
+            target_fmt,
+            target_bytes,
+            options.png_preset,
+            bg_rgb,
+            copyright_meta,
+        )?;
+        return Ok((bytes, q, None));
+    }
+
     if options.dssim_enabled && target_fmt != TargetFormat::Avif {
         let effective_target = match content_type {
             ImageContentType::Graphic => (options.dssim_target * 0.75).max(0.0005),
             ImageContentType::Photo => options.dssim_target,
         };
         let search = visual::find_optimal_quality_dssim(img, effective_target, 40, 95, |q| {
-            encode_target(img, target_fmt, q, options.png_preset, copyright_meta)
+            encode_target(img, target_fmt, q, options.png_preset, bg_rgb, copyright_meta)
         })?;
         Ok((search.bytes, search.chosen_quality, Some(search.measured_dssim)))
     } else {
@@ -639,6 +917,7 @@ fn encode_with_strategy(
             target_fmt,
             options.quality,
             options.png_preset,
+            bg_rgb,
             copyright_meta,
         )?;
         Ok((bytes, options.quality, None))
@@ -656,6 +935,10 @@ fn detect_source_format(bytes: &[u8], path: Option<&Path>) -> DetectedFormat {
 
     if is_avif_bytes(bytes) {
         return DetectedFormat::Avif;
+    }
+
+    if color::is_heic_bytes(bytes) {
+        return DetectedFormat::Heic;
     }
 
     if let Ok(fmt) = image::guess_format(bytes) {
@@ -678,6 +961,7 @@ fn detect_source_format(bytes: &[u8], path: Option<&Path>) -> DetectedFormat {
         Some("png") => DetectedFormat::Png,
         Some("webp") => DetectedFormat::Webp,
         Some("avif") => DetectedFormat::Avif,
+        Some("heic" | "heif") => DetectedFormat::Heic,
         Some("gif") => DetectedFormat::Gif,
         Some("svg") => DetectedFormat::Svg,
         _ => DetectedFormat::Other,
@@ -710,7 +994,7 @@ fn resolve_target_format(
             DetectedFormat::Avif => TargetFormat::Avif,
             DetectedFormat::Gif => TargetFormat::Gif,
             DetectedFormat::Svg => TargetFormat::Svg,
-            DetectedFormat::Other => {
+            DetectedFormat::Heic | DetectedFormat::Other => {
                 if has_alpha {
                     TargetFormat::Png
                 } else {
@@ -765,9 +1049,13 @@ pub fn optimize_bytes_in_memory(
             measured_dssim: None,
             kept_original,
             resized: false,
+            cropped: false,
+            trimmed: false,
             exif_rotated: false,
             srgb_converted: false,
             watermark_applied: false,
+            width: 800,
+            height: 600,
         });
     }
 
@@ -808,9 +1096,13 @@ pub fn optimize_bytes_in_memory(
             measured_dssim: None,
             kept_original,
             resized: did_resize,
+            cropped: false,
+            trimmed: false,
             exif_rotated: false,
             srgb_converted: false,
             watermark_applied,
+            width: 0,
+            height: 0,
         });
     }
 
@@ -832,15 +1124,28 @@ pub fn optimize_bytes_in_memory(
         (oriented, false)
     };
 
-    let analysis = visual::classify_image_content(&color_normalized);
+    let (trimmed_img, did_trim) = if clean_opts.auto_trim {
+        auto_trim_borders(color_normalized)
+    } else {
+        (color_normalized, false)
+    };
+
+    let (cropped_img, did_crop) = crop_to_aspect(trimmed_img, clean_opts.crop_aspect.as_deref());
+
+    let analysis = visual::classify_image_content(&cropped_img);
     let target_fmt = resolve_target_format(
         clean_opts.output_format,
         source_fmt,
-        color_normalized.color().has_alpha(),
+        cropped_img.color().has_alpha(),
         analysis.content_type,
     );
 
-    let (master_img, did_resize) = resize_if_needed(color_normalized, clean_opts.max_width)?;
+    let (master_img, did_resize) = resize_with_bounds(
+        cropped_img,
+        clean_opts.max_width,
+        clean_opts.max_height,
+        clean_opts.resize_mode,
+    )?;
     let (watermarked_main, watermark_applied) =
         watermark::apply_watermark(master_img, &clean_opts.watermark)?;
 
@@ -859,7 +1164,8 @@ pub fn optimize_bytes_in_memory(
             | (DetectedFormat::Webp, TargetFormat::Webp)
             | (DetectedFormat::Avif, TargetFormat::Avif)
     );
-    let has_visual_transform = did_resize || watermark_applied || exif_rotated || srgb_converted;
+    let has_visual_transform =
+        did_resize || did_crop || did_trim || watermark_applied || exif_rotated || srgb_converted;
     let kept_original =
         same_format && !has_visual_transform && (encoded_bytes.len() as u64) >= original_size;
 
@@ -889,9 +1195,13 @@ pub fn optimize_bytes_in_memory(
         measured_dssim,
         kept_original,
         resized: did_resize,
+        cropped: did_crop,
+        trimmed: did_trim,
         exif_rotated,
         srgb_converted,
         watermark_applied,
+        width: watermarked_main.width(),
+        height: watermarked_main.height(),
     })
 }
 
@@ -899,6 +1209,8 @@ fn resolve_output_dir(
     input_path: &Path,
     overwrite_original: bool,
     custom_output_dir: Option<&str>,
+    rel_dir: Option<&Path>,
+    preserve_folder_structure: bool,
 ) -> Result<PathBuf, String> {
     let parent = input_path
         .parent()
@@ -907,7 +1219,12 @@ fn resolve_output_dir(
     if overwrite_original {
         Ok(parent.to_path_buf())
     } else if let Some(custom) = custom_output_dir.map(str::trim).filter(|s| !s.is_empty()) {
-        let dir = PathBuf::from(custom);
+        let mut dir = PathBuf::from(custom);
+        if preserve_folder_structure {
+            if let Some(rel) = rel_dir {
+                dir = dir.join(rel);
+            }
+        }
         fs::create_dir_all(&dir)
             .map_err(|e| format!("Failed to create output directory {}: {e}", dir.display()))?;
         Ok(dir)
@@ -919,17 +1236,42 @@ fn resolve_output_dir(
     }
 }
 
-/// Runs the complete Milestone 2 image optimization pipeline:
-/// 1. Read original bytes + decode with metadata (ICC profile + decoder orientation)
-/// 2. Apply EXIF orientation rotation
-/// 3. Normalize ICC color space to sRGB via `lcms2`
-/// 4. Auto-classify Photo vs Graphic
-/// 5. Resize via SIMD `fast_image_resize` if wider than `max_width`
-/// 6. Apply Watermark (text / logo image) if enabled
-/// 7. Encode using DSSIM binary search or manual quality (MozJPEG / ImageQuant+Oxipng / WebP)
-/// 8. Keep original if same format + no visual transforms + compressed >= original
-/// 9. Export responsive `srcset` width variants if enabled
+fn format_output_stem(pattern: &str, stem: &str, w: u32, h: u32, ext: &str) -> String {
+    let raw = if pattern.trim().is_empty() {
+        stem.to_string()
+    } else {
+        pattern
+            .replace("{name}", stem)
+            .replace("{w}", &w.to_string())
+            .replace("{h}", &h.to_string())
+            .replace("{fmt}", ext)
+    };
+    let sanitized: String = raw
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            _ => c,
+        })
+        .collect();
+    let trimmed = sanitized.trim();
+    if trimmed.is_empty() {
+        stem.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Runs the complete image optimization pipeline on a single file (no relative subfolder prefix).
 pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProcessResult {
+    process_single_image_with_rel(input_path, None, options)
+}
+
+/// Runs the complete image optimization pipeline, optionally preserving `rel_dir` inside `output_dir`.
+pub fn process_single_image_with_rel(
+    input_path: &Path,
+    rel_dir: Option<&Path>,
+    options: &AppConfig,
+) -> FileProcessResult {
     let started = Instant::now();
     let file_name = input_path
         .file_name()
@@ -948,6 +1290,8 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
             input_path,
             clean_opts.overwrite_original,
             clean_opts.output_dir.as_deref(),
+            rel_dir,
+            clean_opts.preserve_folder_structure,
         )?;
         let stem = input_path
             .file_stem()
@@ -978,7 +1322,14 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
                 };
                 (out_path, "kept_original".to_string())
             } else {
-                let target_name = format!("{stem}.{}", mem_res.extension);
+                let out_stem = format_output_stem(
+                    &clean_opts.rename_pattern,
+                    stem,
+                    mem_res.width,
+                    mem_res.height,
+                    &mem_res.extension,
+                );
+                let target_name = format!("{out_stem}.{}", mem_res.extension);
                 let out_path = out_dir.join(&target_name);
                 fs::write(&out_path, &mem_res.bytes)
                     .map_err(|e| format!("Failed to write optimized image: {e}"))?;
@@ -998,6 +1349,8 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
                 output_format: mem_res.output_format,
                 kept_original: mem_res.kept_original,
                 resized: mem_res.resized,
+                cropped: mem_res.cropped,
+                trimmed: mem_res.trimmed,
                 exif_rotated: false,
                 srgb_converted: false,
                 content_type: mem_res.content_type,
@@ -1030,16 +1383,30 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
             (oriented, false)
         };
 
-        let analysis = visual::classify_image_content(&color_normalized);
+        let (trimmed_img, did_trim) = if clean_opts.auto_trim {
+            auto_trim_borders(color_normalized)
+        } else {
+            (color_normalized, false)
+        };
+
+        let (cropped_img, did_crop) =
+            crop_to_aspect(trimmed_img, clean_opts.crop_aspect.as_deref());
+
+        let analysis = visual::classify_image_content(&cropped_img);
         let target_fmt = resolve_target_format(
             clean_opts.output_format,
             source_fmt,
-            color_normalized.color().has_alpha(),
+            cropped_img.color().has_alpha(),
             analysis.content_type,
         );
 
         // Keep master before watermark for crisp srcset scaling
-        let (master_img, did_resize) = resize_if_needed(color_normalized, clean_opts.max_width)?;
+        let (master_img, did_resize) = resize_with_bounds(
+            cropped_img,
+            clean_opts.max_width,
+            clean_opts.max_height,
+            clean_opts.resize_mode,
+        )?;
         let (watermarked_main, watermark_applied) =
             watermark::apply_watermark(master_img.clone(), &clean_opts.watermark)?;
 
@@ -1061,9 +1428,17 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
 
         let compressed_size = encoded_bytes.len() as u64;
         let has_visual_transform =
-            did_resize || watermark_applied || exif_rotated || srgb_converted;
+            did_resize || did_crop || did_trim || watermark_applied || exif_rotated || srgb_converted;
         let should_keep_original =
             same_format && !has_visual_transform && compressed_size >= original_size;
+
+        let out_stem = format_output_stem(
+            &clean_opts.rename_pattern,
+            stem,
+            watermarked_main.width(),
+            watermarked_main.height(),
+            target_fmt.extension(),
+        );
 
         let (final_bytes_size, out_path_buf, out_file_name, kept_original, status) =
             if should_keep_original {
@@ -1084,7 +1459,7 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
                     "kept_original".to_string(),
                 )
             } else {
-                let target_name = format!("{stem}.{}", target_fmt.extension());
+                let target_name = format!("{out_stem}.{}", target_fmt.extension());
                 let out_path = out_dir.join(&target_name);
                 fs::write(&out_path, &encoded_bytes)
                     .map_err(|e| format!("Failed to write optimized image: {e}"))?;
@@ -1116,7 +1491,7 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
                     analysis.content_type,
                     copyright_ref,
                 )?;
-                let variant_name = format!("{stem}-{w}w.{}", target_fmt.extension());
+                let variant_name = format!("{out_stem}-{w}w.{}", target_fmt.extension());
                 let variant_path = out_dir.join(&variant_name);
                 fs::write(&variant_path, &variant_bytes).map_err(|e| {
                     format!("Failed to write srcset variant {}: {e}", variant_path.display())
@@ -1160,6 +1535,8 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
             output_format: target_fmt.as_str().to_string(),
             kept_original,
             resized: did_resize,
+            cropped: did_crop,
+            trimmed: did_trim,
             exif_rotated,
             srgb_converted,
             content_type: analysis.content_type.as_str().to_string(),
@@ -1190,6 +1567,8 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
                 output_format: "UNKNOWN".to_string(),
                 kept_original: false,
                 resized: false,
+                cropped: false,
+                trimmed: false,
                 exif_rotated: false,
                 srgb_converted: false,
                 content_type: "unknown".to_string(),
@@ -1206,8 +1585,109 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
     }
 }
 
-fn bytes_to_data_url(bytes: &[u8], mime: &str) -> String {
+pub fn bytes_to_data_url(bytes: &[u8], mime: &str) -> String {
     format!("data:{mime};base64,{}", BASE64_STANDARD.encode(bytes))
+}
+
+pub fn file_to_data_url(path: &Path) -> Result<String, String> {
+    let bytes =
+        fs::read(path).map_err(|e| format!("Không thể đọc file {}: {e}", path.display()))?;
+    let mime = match detect_source_format(&bytes, Some(path)) {
+        DetectedFormat::Jpeg => "image/jpeg",
+        DetectedFormat::Png => "image/png",
+        DetectedFormat::Webp => "image/webp",
+        DetectedFormat::Avif => "image/avif",
+        DetectedFormat::Gif => "image/gif",
+        DetectedFormat::Svg => "image/svg+xml",
+        _ => "application/octet-stream",
+    };
+    Ok(bytes_to_data_url(&bytes, mime))
+}
+
+pub fn inspect_image_metadata(path: &Path) -> Result<ImageMetadataInfo, String> {
+    let bytes =
+        fs::read(path).map_err(|e| format!("Không thể đọc ảnh {}: {e}", path.display()))?;
+    let file_size = bytes.len() as u64;
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("unknown")
+        .to_string();
+    let fmt = detect_source_format(&bytes, Some(path));
+
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut has_alpha = false;
+    let mut icc_size = 0usize;
+
+    if fmt != DetectedFormat::Svg {
+        if let Ok((img, meta)) = color::decode_with_metadata(&bytes) {
+            width = img.width();
+            height = img.height();
+            has_alpha = img.color().has_alpha();
+            icc_size = meta.icc_profile.map_or(0, |b| b.len());
+        }
+    }
+
+    let mut orientation = None;
+    let mut has_gps = false;
+    let mut camera_make = None;
+    let mut camera_model = None;
+    let mut date_taken = None;
+    let mut artist = None;
+    let mut copyright = None;
+    let mut tags = Vec::new();
+
+    let mut cursor = Cursor::new(&bytes);
+    if let Ok(exif) = ExifReader::new().read_from_container(&mut cursor) {
+        orientation = exif
+            .get_field(Tag::Orientation, In::PRIMARY)
+            .and_then(|f| f.value.get_uint(0));
+        has_gps = exif.get_field(Tag::GPSLatitude, In::PRIMARY).is_some()
+            || exif.get_field(Tag::GPSLongitude, In::PRIMARY).is_some();
+
+        let clean_tag = |tag: Tag| -> Option<String> {
+            let f = exif.get_field(tag, In::PRIMARY)?;
+            let s = f.display_value().to_string().trim().trim_matches('"').trim().to_string();
+            if s.is_empty() { None } else { Some(s) }
+        };
+
+        camera_make = clean_tag(Tag::Make);
+        camera_model = clean_tag(Tag::Model);
+        date_taken = clean_tag(Tag::DateTimeOriginal).or_else(|| clean_tag(Tag::DateTime));
+        artist = clean_tag(Tag::Artist);
+        copyright = clean_tag(Tag::Copyright);
+
+        for field in exif.fields().take(40) {
+            let val = field.display_value().with_unit(&exif).to_string();
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                tags.push(ExifTagEntry {
+                    tag: field.tag.to_string(),
+                    value: trimmed.chars().take(160).collect(),
+                });
+            }
+        }
+    }
+
+    Ok(ImageMetadataInfo {
+        file_name,
+        file_size,
+        format: fmt.as_str().to_string(),
+        width,
+        height,
+        has_alpha,
+        has_icc: icc_size > 0,
+        icc_size,
+        orientation,
+        has_gps,
+        camera_make,
+        camera_model,
+        date_taken,
+        artist,
+        copyright,
+        tags,
+    })
 }
 
 fn image_to_preview_data_url(path: &Path, apply_exif: bool) -> Result<(String, u32, u32), String> {
@@ -1306,7 +1786,7 @@ mod tests {
             copyright: Some("2026".to_string()),
         };
 
-        let jpg = encode_jpeg_mozjpeg(&img, 80, Some(&meta)).unwrap();
+        let jpg = encode_jpeg_mozjpeg(&img, 80, [255, 255, 255], Some(&meta)).unwrap();
         assert!(jpg.starts_with(&[0xFF, 0xD8]));
         assert!(jpg.windows(9).any(|w| w == b"Copyright"));
 
@@ -1330,5 +1810,39 @@ mod tests {
         let res = optimize_bytes_in_memory(&png_raw, None, &cfg).unwrap();
         assert_eq!(res.output_format, "WebP");
         assert!(res.bytes.starts_with(b"RIFF"));
+    }
+
+    #[test]
+    fn auto_trim_crop_rename_and_target_kb_work() {
+        let mut padded = RgbaImage::from_pixel(30, 30, image::Rgba([0, 0, 0, 0]));
+        for y in 10..20 {
+            for x in 10..20 {
+                padded.put_pixel(x, y, image::Rgba([200, 40, 20, 255]));
+            }
+        }
+        let (trimmed, did_trim) = auto_trim_borders(DynamicImage::ImageRgba8(padded));
+        assert!(did_trim);
+        assert_eq!((trimmed.width(), trimmed.height()), (10, 10));
+
+        let wide = sample_rgb_image(40, 20);
+        let (cropped, did_crop) = crop_to_aspect(wide, Some("1:1"));
+        assert!(did_crop);
+        assert_eq!((cropped.width(), cropped.height()), (20, 20));
+
+        assert_eq!(parse_hex_rgb("#112233"), [0x11, 0x22, 0x33]);
+        assert_eq!(format_output_stem("{name}_{w}x{h}", "logo", 100, 50, "webp"), "logo_100x50");
+
+        let photo = sample_rgb_image(64, 64);
+        let (bytes, q) = encode_to_target_size(
+            &photo,
+            TargetFormat::Jpeg,
+            2048,
+            2,
+            [255, 255, 255],
+            None,
+        )
+        .unwrap();
+        assert!(bytes.len() <= 2048);
+        assert!(q >= 10);
     }
 }
