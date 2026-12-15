@@ -184,7 +184,7 @@ pub fn generate_favicon_bundle(
         },
     );
 
-    let manifest = r#"{
+    let manifest = r##"{
   "name": "RustPix App",
   "short_name": "RustPix",
   "icons": [
@@ -195,7 +195,7 @@ pub fn generate_favicon_bundle(
   "background_color": "#ffffff",
   "display": "standalone"
 }
-"#;
+"##;
     let manifest_path = out_dir.join("site.webmanifest");
     fs::write(&manifest_path, manifest.as_bytes())
         .map_err(|e| format!("Không thể ghi site.webmanifest: {e}"))?;
