@@ -1,7 +1,8 @@
 use crate::api::{ApiManager, ApiStatus};
 use crate::clipboard;
 use crate::config::{
-    load_or_init_config, save_config_to_disk, AppConfig, HttpApiConfig, WatchFolderConfig,
+    load_or_init_config, portable_app_dir, save_config_to_disk, AppConfig, HttpApiConfig,
+    WatchFolderConfig,
 };
 use crate::processor::{
     build_comparison_preview, collect_image_files, process_single_image, ComparisonPreview,
@@ -89,7 +90,9 @@ pub async fn pick_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
             .set_title("Chọn ảnh để tối ưu")
             .add_filter(
                 "Images",
-                &["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "gif", "svg"],
+                &[
+                    "jpg", "jpeg", "png", "webp", "avif", "bmp", "tiff", "tif", "gif", "svg",
+                ],
             )
             .blocking_pick_files();
 
@@ -222,25 +225,39 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
         return Err(format!("Đường dẫn không tồn tại: {path}"));
     }
 
+    let is_dir = p.is_dir();
+
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("explorer")
-            .args(["/select,", &path])
-            .spawn()
+        let mut cmd = std::process::Command::new("explorer");
+        if is_dir {
+            cmd.arg(&path);
+        } else {
+            cmd.args(["/select,", &path]);
+        }
+        cmd.spawn()
             .map_err(|e| format!("Không thể mở Explorer: {e}"))?;
     }
 
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open")
-            .args(["-R", &path])
-            .spawn()
+        let mut cmd = std::process::Command::new("open");
+        if is_dir {
+            cmd.arg(&path);
+        } else {
+            cmd.args(["-R", &path]);
+        }
+        cmd.spawn()
             .map_err(|e| format!("Không thể mở Finder: {e}"))?;
     }
 
     #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
-        let dir = p.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let dir = if is_dir {
+            p.as_path()
+        } else {
+            p.parent().unwrap_or_else(|| std::path::Path::new("."))
+        };
         std::process::Command::new("xdg-open")
             .arg(dir)
             .spawn()
@@ -248,6 +265,27 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn open_portable_dir() -> Result<(), String> {
+    let dir = portable_app_dir()?;
+    reveal_in_explorer(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn reset_config(
+    watch_state: tauri::State<'_, WatchManager>,
+    api_state: tauri::State<'_, ApiManager>,
+) -> Result<ConfigResponse, String> {
+    let default_cfg = AppConfig::default();
+    watch_state.update_live_config(default_cfg.clone());
+    api_state.update_live_config(default_cfg.clone());
+    let path = save_config_to_disk(&default_cfg)?;
+    Ok(ConfigResponse {
+        config: default_cfg,
+        config_path: path.to_string_lossy().to_string(),
+    })
 }
 
 #[tauri::command]

@@ -4,6 +4,14 @@
   const listen = tauri?.event?.listen;
   const getCurrentWebview = tauri?.webview?.getCurrentWebview;
 
+  const VIEW_TITLES = {
+    optimize: "Tối ưu ảnh",
+    transform: "Biến đổi & Dấu",
+    automation: "Tự động hóa",
+    presets: "Presets",
+    settings: "Cài đặt",
+  };
+
   const DEFAULT_PRESETS = [
     {
       id: "web-blog",
@@ -17,11 +25,21 @@
         overwrite_original: false,
         png_preset: 2,
         normalize_srgb: true,
+        preserve_copyright: false,
         dssim_enabled: true,
         dssim_target: 0.006,
         srcset_enabled: true,
         srcset_widths: [480, 768, 1200],
-        watermark: { enabled: false, mode: "text", text: "© RustPix", image_path: null, position: "bottom-right", opacity: 45, scale_percent: 18, margin_px: 24 },
+        watermark: {
+          enabled: false,
+          mode: "text",
+          text: "© RustPix",
+          image_path: null,
+          position: "bottom-right",
+          opacity: 45,
+          scale_percent: 18,
+          margin_px: 24,
+        },
       },
     },
     {
@@ -36,11 +54,21 @@
         overwrite_original: false,
         png_preset: 2,
         normalize_srgb: true,
+        preserve_copyright: false,
         dssim_enabled: false,
         dssim_target: 0.006,
         srcset_enabled: false,
         srcset_widths: [480, 768, 1200],
-        watermark: { enabled: false, mode: "text", text: "© RustPix", image_path: null, position: "bottom-right", opacity: 45, scale_percent: 18, margin_px: 24 },
+        watermark: {
+          enabled: false,
+          mode: "text",
+          text: "© RustPix",
+          image_path: null,
+          position: "bottom-right",
+          opacity: 45,
+          scale_percent: 18,
+          margin_px: 24,
+        },
       },
     },
     {
@@ -55,36 +83,94 @@
         overwrite_original: false,
         png_preset: 4,
         normalize_srgb: true,
+        preserve_copyright: true,
         dssim_enabled: true,
         dssim_target: 0.002,
         srcset_enabled: false,
         srcset_widths: [480, 768, 1200],
-        watermark: { enabled: false, mode: "text", text: "© RustPix", image_path: null, position: "bottom-right", opacity: 45, scale_percent: 18, margin_px: 24 },
+        watermark: {
+          enabled: false,
+          mode: "text",
+          text: "© RustPix",
+          image_path: null,
+          position: "bottom-right",
+          opacity: 45,
+          scale_percent: 18,
+          margin_px: 24,
+        },
       },
     },
   ];
 
   const els = {
-    configPath: document.getElementById("config-path"),
+    // Navigation & Sidebar
+    navDotTransform: document.getElementById("nav-dot-transform"),
+    navDotAutomation: document.getElementById("nav-dot-automation"),
+    pillWatchNav: document.getElementById("pill-watch-nav"),
     headerWatchDot: document.getElementById("header-watch-dot"),
     headerWatchText: document.getElementById("header-watch-text"),
+    pillApiNav: document.getElementById("pill-api-nav"),
     headerApiDot: document.getElementById("header-api-dot"),
     headerApiText: document.getElementById("header-api-text"),
-    btnOpenPresets: document.getElementById("btn-open-presets"),
-    activePresetBadge: document.getElementById("active-preset-badge"),
+    btnThemeCycle: document.getElementById("btn-theme-cycle"),
+    themeCycleIcon: document.getElementById("theme-cycle-icon"),
+    themeCycleLabel: document.getElementById("theme-cycle-label"),
+
+    // Topbar
+    topbarViewTitle: document.getElementById("topbar-view-title"),
+    quickPresetStrip: document.getElementById("quick-preset-strip"),
+    remWatermark: document.getElementById("rem-watermark"),
+    remSrcset: document.getElementById("rem-srcset"),
+    remCustomDir: document.getElementById("rem-custom-dir"),
+    remOverwrite: document.getElementById("rem-overwrite"),
+
+    // View 1: Optimize Workspace
     outputFormat: document.getElementById("output-format"),
     qualitySlider: document.getElementById("quality-slider"),
     qualityValue: document.getElementById("quality-value"),
     qualityDssimHint: document.getElementById("quality-dssim-hint"),
-    maxWidth: document.getElementById("max-width"),
-    overwriteOriginal: document.getElementById("overwrite-original"),
-    normalizeSrgb: document.getElementById("normalize-srgb"),
-    preserveCopyright: document.getElementById("preserve-copyright"),
-    minimizeToTray: document.getElementById("minimize-to-tray"),
     dssimEnabled: document.getElementById("dssim-enabled"),
     dssimTarget: document.getElementById("dssim-target"),
-    srcsetEnabled: document.getElementById("srcset-enabled"),
-    srcsetWidths: document.getElementById("srcset-widths"),
+    maxWidth: document.getElementById("max-width"),
+    saveModeSelect: document.getElementById("save-mode-select"),
+    customDirInline: document.getElementById("custom-dir-inline"),
+    customDirInlineLabel: document.getElementById("custom-dir-inline-label"),
+    btnPickOutputDirInline: document.getElementById("btn-pick-output-dir-inline"),
+    overwriteWarningBox: document.getElementById("overwrite-warning-box"),
+
+    dropZone: document.getElementById("drop-zone"),
+    btnPasteClipboard: document.getElementById("btn-paste-clipboard"),
+    btnPickFiles: document.getElementById("btn-pick-files"),
+    btnPickFolder: document.getElementById("btn-pick-folder"),
+
+    progressPanel: document.getElementById("progress-panel"),
+    progressLabel: document.getElementById("progress-label"),
+    progressCount: document.getElementById("progress-count"),
+    btnCancelBatch: document.getElementById("btn-cancel-batch"),
+    progressBar: document.getElementById("progress-bar"),
+
+    countAll: document.getElementById("count-all"),
+    countOk: document.getElementById("count-ok"),
+    countKept: document.getElementById("count-kept"),
+    countErr: document.getElementById("count-err"),
+    btnReoptimize: document.getElementById("btn-reoptimize"),
+    btnOpenResultsDir: document.getElementById("btn-open-results-dir"),
+    btnClear: document.getElementById("btn-clear"),
+    sortIndName: document.getElementById("sort-ind-name"),
+    sortIndOriginal: document.getElementById("sort-ind-original"),
+    sortIndNew: document.getElementById("sort-ind-new"),
+    sortIndSaved: document.getElementById("sort-ind-saved"),
+    resultsBody: document.getElementById("results-body"),
+    emptyRow: document.getElementById("empty-row"),
+    summaryFooter: document.getElementById("summary-footer"),
+    footerStats: document.getElementById("footer-stats"),
+    footerSaved: document.getElementById("footer-saved"),
+
+    // View 2: Transform & Quality
+    normalizeSrgb: document.getElementById("normalize-srgb"),
+    preserveCopyright: document.getElementById("preserve-copyright"),
+    pngPresetSlider: document.getElementById("png-preset-slider"),
+    pngPresetVal: document.getElementById("png-preset-val"),
     watermarkEnabled: document.getElementById("watermark-enabled"),
     watermarkPanel: document.getElementById("watermark-panel"),
     wmMode: document.getElementById("wm-mode"),
@@ -93,11 +179,19 @@
     wmImageWrap: document.getElementById("wm-image-wrap"),
     btnPickWm: document.getElementById("btn-pick-wm"),
     wmImageLabel: document.getElementById("wm-image-label"),
-    wmPosition: document.getElementById("wm-position"),
     wmOpacity: document.getElementById("wm-opacity"),
     wmOpacityVal: document.getElementById("wm-opacity-val"),
     wmScale: document.getElementById("wm-scale"),
     wmScaleVal: document.getElementById("wm-scale-val"),
+    wmMargin: document.getElementById("wm-margin"),
+    wmMarginVal: document.getElementById("wm-margin-val"),
+    wmPosGrid: document.getElementById("wm-pos-grid"),
+    wmPreviewStage: document.getElementById("wm-preview-stage"),
+    wmPreviewStamp: document.getElementById("wm-preview-stamp"),
+    srcsetEnabled: document.getElementById("srcset-enabled"),
+    srcsetWidths: document.getElementById("srcset-widths"),
+
+    // View 3: Automation
     watchEnabled: document.getElementById("watch-enabled"),
     btnPickWatch: document.getElementById("btn-pick-watch"),
     watchFolderPath: document.getElementById("watch-folder-path"),
@@ -107,35 +201,34 @@
     apiPort: document.getElementById("api-port"),
     apiUrlDisplay: document.getElementById("api-url-display"),
     btnCopyApiUrl: document.getElementById("btn-copy-api-url"),
+    btnTestApi: document.getElementById("btn-test-api"),
     apiStatusBadge: document.getElementById("api-status-badge"),
-    dropZone: document.getElementById("drop-zone"),
-    btnPasteClipboard: document.getElementById("btn-paste-clipboard"),
-    btnPickFiles: document.getElementById("btn-pick-files"),
-    btnPickFolder: document.getElementById("btn-pick-folder"),
-    btnClear: document.getElementById("btn-clear"),
-    progressPanel: document.getElementById("progress-panel"),
-    progressLabel: document.getElementById("progress-label"),
-    progressCount: document.getElementById("progress-count"),
-    progressBar: document.getElementById("progress-bar"),
-    btnCancelBatch: document.getElementById("btn-cancel-batch"),
-    resultsBody: document.getElementById("results-body"),
-    emptyRow: document.getElementById("empty-row"),
-    summaryBadge: document.getElementById("summary-badge"),
-    summaryFooter: document.getElementById("summary-footer"),
-    footerStats: document.getElementById("footer-stats"),
-    footerSaved: document.getElementById("footer-saved"),
-    // Presets Drawer
-    presetBackdrop: document.getElementById("preset-backdrop"),
-    presetDrawer: document.getElementById("preset-drawer"),
-    btnClosePresets: document.getElementById("btn-close-presets"),
-    presetList: document.getElementById("preset-list"),
+    apiCurlBinary: document.getElementById("api-curl-binary"),
+    btnCopyCurlBinary: document.getElementById("btn-copy-curl-binary"),
+    apiCurlPaths: document.getElementById("api-curl-paths"),
+    btnCopyCurlPaths: document.getElementById("btn-copy-curl-paths"),
+
+    // View 4: Presets
     newPresetName: document.getElementById("new-preset-name"),
     newPresetDesc: document.getElementById("new-preset-desc"),
     btnSavePreset: document.getElementById("btn-save-preset"),
+    presetList: document.getElementById("preset-list"),
+
+    // View 5: Settings
+    themeSegmented: document.getElementById("theme-segmented"),
+    settingsOutputDir: document.getElementById("settings-output-dir"),
+    btnPickOutputDir: document.getElementById("btn-pick-output-dir"),
+    btnClearOutputDir: document.getElementById("btn-clear-output-dir"),
+    minimizeToTray: document.getElementById("minimize-to-tray"),
+    configPath: document.getElementById("config-path"),
+    btnOpenPortableDir: document.getElementById("btn-open-portable-dir"),
+    btnResetConfig: document.getElementById("btn-reset-config"),
+
     // Comparison Modal
     compareModal: document.getElementById("compare-modal"),
     cmpTitle: document.getElementById("cmp-title"),
     cmpMeta: document.getElementById("cmp-meta"),
+    cmpBgSwitcher: document.getElementById("cmp-bg-switcher"),
     cmpZoomOut: document.getElementById("cmp-zoom-out"),
     cmpZoomIn: document.getElementById("cmp-zoom-in"),
     cmpZoomLabel: document.getElementById("cmp-zoom-label"),
@@ -143,21 +236,28 @@
     cmpStage: document.getElementById("cmp-stage"),
     cmpLoading: document.getElementById("cmp-loading"),
     cmpCanvas: document.getElementById("cmp-canvas"),
-    cmpBeforeImg: document.getElementById("cmp-before-img"),
     cmpAfterImg: document.getElementById("cmp-after-img"),
+    cmpBeforeImg: document.getElementById("cmp-before-img"),
     cmpDivider: document.getElementById("cmp-divider"),
     cmpHandle: document.getElementById("cmp-handle"),
     toastContainer: document.getElementById("toast-container"),
   };
 
+  let activeView = "optimize";
   let isProcessing = false;
   let saveTimer = null;
-  let presetDrawerOpen = false;
+  let resultItems = []; // { res, sourceTag, order }
+  let activeFilter = "all"; // all | ok | kept_original | error
+  let sortState = { key: "order", dir: "desc" };
+  let watchRunning = false;
+  let apiRunning = false;
+
   let currentConfig = {
     output_format: "original",
     quality: 80,
     max_width: null,
     overwrite_original: false,
+    output_dir: null,
     png_preset: 2,
     normalize_srgb: true,
     preserve_copyright: false,
@@ -188,9 +288,8 @@
       port: 3845,
     },
     minimize_to_tray: true,
+    theme: "system",
   };
-
-  let batchTotals = { count: 0, original: 0, compressed: 0 };
 
   const cmpState = {
     open: false,
@@ -209,6 +308,9 @@
     panOriginY: 0,
   };
 
+  const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+  // --- Helpers ---
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
     const units = ["B", "KB", "MB", "GB"];
@@ -226,14 +328,21 @@
       .replace(/'/g, "&#39;");
   }
 
+  function parentDirOf(filePath) {
+    if (!filePath) return null;
+    const norm = String(filePath);
+    const idx = Math.max(norm.lastIndexOf("\\"), norm.lastIndexOf("/"));
+    return idx > 0 ? norm.slice(0, idx) : null;
+  }
+
   function showToast(message, kind = "info") {
     const toast = document.createElement("div");
-    const colorMap = {
-      success: "border-emerald-500/40 bg-emerald-950/90 text-emerald-100",
-      error: "border-rose-500/40 bg-rose-950/90 text-rose-100",
-      info: "border-slate-700 bg-slate-900/95 text-slate-100",
+    const clsMap = {
+      success: "toast-success",
+      error: "toast-error",
+      info: "",
     };
-    toast.className = `toast-enter pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-xl text-xs backdrop-blur ${colorMap[kind] || colorMap.info}`;
+    toast.className = `toast-item toast-enter ${clsMap[kind] || ""}`;
     toast.textContent = message;
     els.toastContainer.appendChild(toast);
     setTimeout(() => {
@@ -252,15 +361,145 @@
     return unique.length > 0 ? unique : [480, 768, 1200];
   }
 
+  // --- Navigation & Views ---
+  function switchView(viewName) {
+    if (!VIEW_TITLES[viewName]) return;
+    activeView = viewName;
+    els.topbarViewTitle.textContent = VIEW_TITLES[viewName];
+
+    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.view === viewName);
+    });
+
+    Object.keys(VIEW_TITLES).forEach((name) => {
+      const panel = document.getElementById(`view-${name}`);
+      if (panel) panel.classList.toggle("hidden", name !== viewName);
+    });
+  }
+
+  // --- Theme Manager (System / Light / Dark) ---
+  function applyTheme(mode) {
+    const cleanMode = mode === "light" || mode === "dark" ? mode : "system";
+    currentConfig.theme = cleanMode;
+    try {
+      localStorage.setItem("rustpix_theme", cleanMode);
+    } catch (_) {}
+
+    const resolvedDark =
+      cleanMode === "dark" || (cleanMode === "system" && systemDarkQuery.matches);
+    document.documentElement.setAttribute("data-theme", resolvedDark ? "dark" : "light");
+
+    const metaMap = {
+      system: { icon: "🌓", label: "Hệ thống" },
+      light: { icon: "☀️", label: "Sáng" },
+      dark: { icon: "🌙", label: "Tối" },
+    };
+    els.themeCycleIcon.textContent = metaMap[cleanMode].icon;
+    els.themeCycleLabel.textContent = metaMap[cleanMode].label;
+
+    els.themeSegmented.querySelectorAll(".seg-btn[data-theme]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.theme === cleanMode);
+    });
+  }
+
+  function cycleTheme() {
+    const order = ["system", "light", "dark"];
+    const next = order[(order.indexOf(currentConfig.theme || "system") + 1) % order.length];
+    applyTheme(next);
+    scheduleSaveConfig(false);
+  }
+
+  systemDarkQuery.addEventListener("change", () => {
+    if ((currentConfig.theme || "system") === "system") {
+      applyTheme("system");
+    }
+  });
+
+  // --- Watermark Preview & Position Buttons ---
+  function setWatermarkPosition(pos) {
+    currentConfig.watermark.position = pos || "bottom-right";
+    els.wmPosGrid.querySelectorAll(".wm-pos-btn[data-pos]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.pos === currentConfig.watermark.position);
+    });
+    renderWatermarkPreview();
+  }
+
+  function renderWatermarkPreview() {
+    const stage = els.wmPreviewStage;
+    const stamp = els.wmPreviewStamp;
+    if (!stage || !stamp) return;
+
+    const wm = currentConfig.watermark;
+    const opacity = (Math.min(100, Math.max(1, parseInt(els.wmOpacity.value, 10) || 45))) / 100;
+    const scale = Math.min(50, Math.max(5, parseInt(els.wmScale.value, 10) || 18));
+    const marginPx = Math.min(200, Math.max(0, parseInt(els.wmMargin.value, 10) || 24));
+    const marginScaled = Math.round((marginPx / 200) * 24) + 6;
+
+    const text =
+      els.wmMode.value === "image"
+        ? `[Logo: ${els.wmImageLabel.textContent || "PNG"}]`
+        : els.wmText.value.trim() || "© RustPix";
+
+    const fontPx = Math.round(9 + (scale / 50) * 14);
+    const pos = wm.position || "bottom-right";
+
+    // Clear previous tile clones if any
+    stage.querySelectorAll(".wm-preview-tile").forEach((el) => el.remove());
+
+    if (pos === "tile") {
+      stamp.classList.add("hidden");
+      const tile = document.createElement("div");
+      tile.className = "wm-preview-tile";
+      tile.style.opacity = String(opacity);
+      tile.style.fontSize = `${Math.max(9, fontPx - 2)}px`;
+      for (let i = 0; i < 6; i += 1) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        tile.appendChild(span);
+      }
+      stage.appendChild(tile);
+      return;
+    }
+
+    stamp.classList.remove("hidden");
+    stamp.textContent = text;
+    stamp.style.opacity = String(opacity);
+    stamp.style.fontSize = `${fontPx}px`;
+    stamp.style.top = "";
+    stamp.style.bottom = "";
+    stamp.style.left = "";
+    stamp.style.right = "";
+    stamp.style.transform = "";
+
+    if (pos === "top-left") {
+      stamp.style.top = `${marginScaled}px`;
+      stamp.style.left = `${marginScaled}px`;
+    } else if (pos === "top-right") {
+      stamp.style.top = `${marginScaled}px`;
+      stamp.style.right = `${marginScaled}px`;
+    } else if (pos === "bottom-left") {
+      stamp.style.bottom = `${marginScaled}px`;
+      stamp.style.left = `${marginScaled}px`;
+    } else if (pos === "center") {
+      stamp.style.top = "50%";
+      stamp.style.left = "50%";
+      stamp.style.transform = "translate(-50%, -50%)";
+    } else {
+      stamp.style.bottom = `${marginScaled}px`;
+      stamp.style.right = `${marginScaled}px`;
+    }
+  }
+
+  // --- Conditional UI, Reminders & Save Mode ---
   function syncConditionalUi() {
     const dssimOn = Boolean(els.dssimEnabled.checked);
     els.qualityDssimHint.classList.toggle("hidden", !dssimOn);
     els.dssimTarget.disabled = !dssimOn;
-    els.dssimTarget.classList.toggle("opacity-50", !dssimOn);
+    els.dssimTarget.style.opacity = dssimOn ? "1" : "0.45";
 
     const srcsetOn = Boolean(els.srcsetEnabled.checked);
     els.srcsetWidths.disabled = !srcsetOn;
-    els.srcsetWidths.classList.toggle("opacity-50", !srcsetOn);
+    els.srcsetWidths.style.opacity = srcsetOn ? "1" : "0.5";
 
     const wmOn = Boolean(els.watermarkEnabled.checked);
     els.watermarkPanel.classList.toggle("hidden", !wmOn);
@@ -268,31 +507,55 @@
     const isImgMode = els.wmMode.value === "image";
     els.wmTextWrap.classList.toggle("hidden", isImgMode);
     els.wmImageWrap.classList.toggle("hidden", !isImgMode);
+
+    const saveMode = els.saveModeSelect.value;
+    els.customDirInline.classList.toggle("hidden", saveMode !== "custom");
+    els.overwriteWarningBox.classList.toggle("hidden", saveMode !== "overwrite");
+
+    const hasCustomDir = saveMode === "custom" && Boolean(currentConfig.output_dir);
+    els.customDirInlineLabel.textContent = currentConfig.output_dir || "Chưa chọn thư mục";
+    els.customDirInlineLabel.title = currentConfig.output_dir || "";
+    els.settingsOutputDir.textContent =
+      currentConfig.output_dir || "Mặc định: rustpix_output/ cạnh file gốc";
+    els.settingsOutputDir.title = currentConfig.output_dir || "";
+
+    // Topbar reminders & sidebar dots
+    els.remWatermark.classList.toggle("hidden", !wmOn);
+    els.remSrcset.classList.toggle("hidden", !srcsetOn);
+    els.remCustomDir.classList.toggle("hidden", !hasCustomDir);
+    els.remOverwrite.classList.toggle("hidden", saveMode !== "overwrite");
+    els.navDotTransform.classList.toggle("hidden", !wmOn && !srcsetOn);
+    els.navDotAutomation.classList.toggle("hidden", !watchRunning && !apiRunning);
+
+    renderWatermarkPreview();
   }
 
-  function updateActivePresetBadge() {
-    const active = (currentConfig.presets || []).find((p) => p.id === currentConfig.active_preset_id);
-    if (active) {
-      els.activePresetBadge.textContent = active.name;
-      els.activePresetBadge.classList.remove("hidden");
-    } else {
-      els.activePresetBadge.classList.add("hidden");
-    }
+  function updateApiSnippets(host, port) {
+    const base = `http://${host || "127.0.0.1"}:${port || 3845}`;
+    els.apiUrlDisplay.textContent = `${base}/optimize`;
+    els.apiCurlBinary.textContent = `curl -X POST "${base}/optimize?format=webp&quality=80" --data-binary "@photo.jpg" -o out.webp`;
+    els.apiCurlPaths.textContent = `curl -X POST "${base}/optimize-paths" -H "Content-Type: application/json" -d "{\\"paths\\":[\\"D:/images\\"]}"`;
   }
 
+  // --- Config Read / Apply / Save ---
   function readOptionsFromUi() {
     const rawMaxW = parseInt(els.maxWidth.value.trim(), 10);
     const rawDssim = parseFloat(els.dssimTarget.value);
+    const saveMode = els.saveModeSelect.value;
+
     return {
       output_format: els.outputFormat.value || "original",
       quality: Math.min(100, Math.max(1, parseInt(els.qualitySlider.value, 10) || 80)),
       max_width: Number.isFinite(rawMaxW) && rawMaxW > 0 ? rawMaxW : null,
-      overwrite_original: Boolean(els.overwriteOriginal.checked),
-      png_preset: currentConfig.png_preset ?? 2,
+      overwrite_original: saveMode === "overwrite",
+      output_dir: saveMode === "custom" ? currentConfig.output_dir || null : null,
+      png_preset: Math.min(6, Math.max(0, parseInt(els.pngPresetSlider.value, 10) || 2)),
       normalize_srgb: Boolean(els.normalizeSrgb.checked),
       preserve_copyright: Boolean(els.preserveCopyright.checked),
       dssim_enabled: Boolean(els.dssimEnabled.checked),
-      dssim_target: Number.isFinite(rawDssim) ? Math.min(0.05, Math.max(0.0005, rawDssim)) : 0.006,
+      dssim_target: Number.isFinite(rawDssim)
+        ? Math.min(0.05, Math.max(0.0005, rawDssim))
+        : 0.006,
       srcset_enabled: Boolean(els.srcsetEnabled.checked),
       srcset_widths: parseSrcsetWidths(els.srcsetWidths.value),
       watermark: {
@@ -300,10 +563,10 @@
         mode: els.wmMode.value === "image" ? "image" : "text",
         text: els.wmText.value || "© RustPix",
         image_path: currentConfig.watermark?.image_path || null,
-        position: els.wmPosition.value || "bottom-right",
+        position: currentConfig.watermark?.position || "bottom-right",
         opacity: Math.min(100, Math.max(1, parseInt(els.wmOpacity.value, 10) || 45)),
         scale_percent: Math.min(50, Math.max(5, parseInt(els.wmScale.value, 10) || 18)),
-        margin_px: currentConfig.watermark?.margin_px ?? 24,
+        margin_px: Math.min(200, Math.max(0, parseInt(els.wmMargin.value, 10) || 24)),
       },
       watch_folder: {
         enabled: Boolean(els.watchEnabled.checked),
@@ -311,15 +574,17 @@
         recursive: Boolean(els.watchRecursive.checked),
       },
       active_preset_id: currentConfig.active_preset_id || null,
-      presets: Array.isArray(currentConfig.presets) && currentConfig.presets.length > 0
-        ? currentConfig.presets
-        : structuredClone(DEFAULT_PRESETS),
+      presets:
+        Array.isArray(currentConfig.presets) && currentConfig.presets.length > 0
+          ? currentConfig.presets
+          : structuredClone(DEFAULT_PRESETS),
       http_api: {
         enabled: Boolean(els.apiEnabled.checked),
         host: currentConfig.http_api?.host || "127.0.0.1",
         port: Math.min(65535, Math.max(1024, parseInt(els.apiPort.value, 10) || 3845)),
       },
       minimize_to_tray: Boolean(els.minimizeToTray.checked),
+      theme: currentConfig.theme || "system",
     };
   }
 
@@ -330,7 +595,10 @@
       watermark: { ...currentConfig.watermark, ...(cfg?.watermark || {}) },
       watch_folder: { ...currentConfig.watch_folder, ...(cfg?.watch_folder || {}) },
       http_api: { ...currentConfig.http_api, ...(cfg?.http_api || {}) },
-      presets: Array.isArray(cfg?.presets) && cfg.presets.length > 0 ? cfg.presets : currentConfig.presets,
+      presets:
+        Array.isArray(cfg?.presets) && cfg.presets.length > 0
+          ? cfg.presets
+          : currentConfig.presets,
     };
 
     els.outputFormat.value = currentConfig.output_format || "original";
@@ -338,7 +606,18 @@
     els.qualitySlider.value = String(q);
     els.qualityValue.textContent = `${q}%`;
     els.maxWidth.value = currentConfig.max_width ? String(currentConfig.max_width) : "";
-    els.overwriteOriginal.checked = Boolean(currentConfig.overwrite_original);
+
+    if (currentConfig.overwrite_original) {
+      els.saveModeSelect.value = "overwrite";
+    } else if (currentConfig.output_dir) {
+      els.saveModeSelect.value = "custom";
+    } else {
+      els.saveModeSelect.value = "subdir";
+    }
+
+    const pngP = Math.min(6, Math.max(0, currentConfig.png_preset ?? 2));
+    els.pngPresetSlider.value = String(pngP);
+    els.pngPresetVal.textContent = `Mức ${pngP}`;
 
     els.normalizeSrgb.checked = currentConfig.normalize_srgb !== false;
     els.preserveCopyright.checked = Boolean(currentConfig.preserve_copyright);
@@ -352,11 +631,12 @@
     els.watermarkEnabled.checked = Boolean(wm.enabled);
     els.wmMode.value = wm.mode || "text";
     els.wmText.value = wm.text ?? "© RustPix";
-    els.wmPosition.value = wm.position || "bottom-right";
     els.wmOpacity.value = String(wm.opacity ?? 45);
     els.wmOpacityVal.textContent = `${wm.opacity ?? 45}%`;
     els.wmScale.value = String(wm.scale_percent ?? 18);
     els.wmScaleVal.textContent = `${wm.scale_percent ?? 18}%`;
+    els.wmMargin.value = String(wm.margin_px ?? 24);
+    els.wmMarginVal.textContent = `${wm.margin_px ?? 24}px`;
 
     if (wm.image_path) {
       const name = wm.image_path.split(/[\\/]/).pop();
@@ -366,6 +646,7 @@
       els.wmImageLabel.textContent = "Chưa chọn ảnh";
       els.wmImageLabel.title = "";
     }
+    setWatermarkPosition(wm.position || "bottom-right");
 
     const wf = currentConfig.watch_folder;
     els.watchEnabled.checked = Boolean(wf.enabled);
@@ -376,17 +657,18 @@
     const apiCfg = currentConfig.http_api;
     els.apiEnabled.checked = Boolean(apiCfg.enabled);
     els.apiPort.value = String(apiCfg.port ?? 3845);
-    els.apiUrlDisplay.textContent = `http://${apiCfg.host || "127.0.0.1"}:${apiCfg.port ?? 3845}/optimize`;
+    updateApiSnippets(apiCfg.host || "127.0.0.1", apiCfg.port ?? 3845);
 
+    applyTheme(currentConfig.theme || "system");
     syncConditionalUi();
-    updateActivePresetBadge();
+    renderQuickPresetStrip();
     renderPresetList();
   }
 
   function scheduleSaveConfig(clearActivePreset = false) {
     if (clearActivePreset) {
       currentConfig.active_preset_id = null;
-      updateActivePresetBadge();
+      renderQuickPresetStrip();
       renderPresetList();
     }
     syncConditionalUi();
@@ -409,24 +691,54 @@
     els.btnPickFiles.disabled = busy;
     els.btnPickFolder.disabled = busy;
     els.btnPasteClipboard.disabled = busy;
+    els.btnReoptimize.disabled = busy;
   }
 
-  function updateFooterTotals() {
-    if (batchTotals.count === 0) {
+  // --- Results Table (Filter, Sort, Re-optimize, Reveal Folder) ---
+  function updateResultCountersAndFooter() {
+    let okCount = 0;
+    let keptCount = 0;
+    let errCount = 0;
+    let totalOrig = 0;
+    let totalNew = 0;
+
+    for (const item of resultItems) {
+      const r = item.res;
+      if (r.status === "error") {
+        errCount += 1;
+      } else {
+        if (r.kept_original) keptCount += 1;
+        else okCount += 1;
+        totalOrig += Number(r.original_size || 0);
+        totalNew += Number(r.new_size || 0);
+      }
+    }
+
+    els.countAll.textContent = String(resultItems.length);
+    els.countOk.textContent = String(okCount);
+    els.countKept.textContent = String(keptCount);
+    els.countErr.textContent = String(errCount);
+
+    const hasReoptimizable = resultItems.some(
+      (x) => x.res.input_path && x.sourceTag !== "clipboard",
+    );
+    els.btnReoptimize.classList.toggle("hidden", !hasReoptimizable);
+
+    const hasValidOutput = resultItems.some((x) => x.res.status !== "error" && x.res.output_path);
+    els.btnOpenResultsDir.classList.toggle("hidden", !hasValidOutput);
+
+    if (okCount + keptCount === 0) {
       els.summaryFooter.classList.add("hidden");
-      els.summaryBadge.classList.add("hidden");
       return;
     }
 
-    const saved = batchTotals.original - batchTotals.compressed;
-    const pct = batchTotals.original > 0 ? (saved / batchTotals.original) * 100 : 0;
-
+    const saved = totalOrig - totalNew;
+    const pct = totalOrig > 0 ? (saved / totalOrig) * 100 : 0;
     els.summaryFooter.classList.remove("hidden");
-    els.summaryBadge.classList.remove("hidden");
-    els.summaryBadge.textContent = `${batchTotals.count} ảnh`;
     els.footerStats.innerHTML = `
-      <span>Tổng gốc: <strong class="text-slate-100">${formatBytes(batchTotals.original)}</strong></span>
-      <span>Tổng mới: <strong class="text-slate-100">${formatBytes(batchTotals.compressed)}</strong></span>
+      <span>Số ảnh: <strong>${okCount + keptCount}</strong></span>
+      <span>Tổng gốc: <strong>${formatBytes(totalOrig)}</strong></span>
+      <span>Tổng mới: <strong>${formatBytes(totalNew)}</strong></span>
     `;
     els.footerSaved.textContent = `Tiết kiệm ${formatBytes(Math.max(0, saved))} (${pct.toFixed(1)}%)`;
   }
@@ -434,189 +746,240 @@
   function buildMetaPills(res, sourceTag) {
     const pills = [];
     if (sourceTag === "clipboard") {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-medium">Clipboard</span>`);
+      pills.push(`<span class="badge badge-warn">Clipboard</span>`);
     } else if (sourceTag === "watch") {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-medium">Watch</span>`);
+      pills.push(`<span class="badge badge-success">Watch</span>`);
     }
     if (res.content_type && res.content_type !== "unknown") {
       const map = {
-        graphic: { label: "Graphic", cls: "bg-sky-500/15 text-sky-300" },
-        photo: { label: "Photo", cls: "bg-slate-800 text-slate-300" },
-        gif: { label: "GIF", cls: "bg-fuchsia-500/15 text-fuchsia-300" },
-        svg: { label: "SVG", cls: "bg-lime-500/15 text-lime-300" },
+        graphic: { label: "Graphic", cls: "badge-cyan" },
+        photo: { label: "Photo", cls: "badge-neutral" },
+        gif: { label: "GIF", cls: "badge-fuchsia" },
+        svg: { label: "SVG", cls: "badge-success" },
       };
       const meta = map[res.content_type] || map.photo;
-      pills.push(`<span class="px-1.5 py-0.5 rounded ${meta.cls} text-[10px]">${meta.label}</span>`);
+      pills.push(`<span class="badge ${meta.cls}">${meta.label}</span>`);
     }
     if (res.used_quality > 0 && !res.kept_original) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] tabular-nums">Q${res.used_quality}</span>`);
+      pills.push(`<span class="badge badge-neutral tabular-nums">Q${res.used_quality}</span>`);
     }
     if (typeof res.measured_dssim === "number") {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px] tabular-nums">DSSIM ${res.measured_dssim.toFixed(4)}</span>`);
+      pills.push(`<span class="badge badge-info tabular-nums">DSSIM ${res.measured_dssim.toFixed(4)}</span>`);
     }
-    if (res.exif_rotated) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 text-[10px]">EXIF</span>`);
-    }
-    if (res.srgb_converted) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[10px]">sRGB</span>`);
-    }
-    if (res.resized) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 text-[10px]">Resized</span>`);
-    }
-    if (res.watermark_applied) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">WM</span>`);
-    }
+    if (res.exif_rotated) pills.push(`<span class="badge badge-cyan">EXIF</span>`);
+    if (res.srgb_converted) pills.push(`<span class="badge badge-violet">sRGB</span>`);
+    if (res.resized) pills.push(`<span class="badge badge-info">Resized</span>`);
+    if (res.watermark_applied) pills.push(`<span class="badge badge-success">WM</span>`);
     if (Array.isArray(res.srcset_variants) && res.srcset_variants.length > 0) {
-      pills.push(`<span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] tabular-nums">srcset ×${res.srcset_variants.length}</span>`);
+      pills.push(`<span class="badge badge-cyan tabular-nums">srcset ×${res.srcset_variants.length}</span>`);
     }
     return pills.join("");
   }
 
-  function appendResultRow(res, { prepend = false, sourceTag = null } = {}) {
-    if (els.emptyRow && els.emptyRow.parentElement) {
-      els.emptyRow.remove();
+  function updateSortIndicators() {
+    const arrow = sortState.dir === "asc" ? "▲" : "▼";
+    els.sortIndName.textContent = sortState.key === "name" ? arrow : "";
+    els.sortIndOriginal.textContent = sortState.key === "original" ? arrow : "";
+    els.sortIndNew.textContent = sortState.key === "new" ? arrow : "";
+    els.sortIndSaved.textContent = sortState.key === "saved" ? arrow : "";
+  }
+
+  function renderResultsTable() {
+    updateSortIndicators();
+    updateResultCountersAndFooter();
+
+    const filtered = resultItems.filter((item) => {
+      if (activeFilter === "all") return true;
+      if (activeFilter === "ok") return item.res.status !== "error" && !item.res.kept_original;
+      if (activeFilter === "kept_original") return item.res.status !== "error" && Boolean(item.res.kept_original);
+      if (activeFilter === "error") return item.res.status === "error";
+      return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      const mul = sortState.dir === "asc" ? 1 : -1;
+      if (sortState.key === "name") {
+        return a.res.file_name.localeCompare(b.res.file_name) * mul;
+      }
+      if (sortState.key === "original") {
+        return ((a.res.original_size || 0) - (b.res.original_size || 0)) * mul;
+      }
+      if (sortState.key === "new") {
+        return ((a.res.new_size || 0) - (b.res.new_size || 0)) * mul;
+      }
+      if (sortState.key === "saved") {
+        return ((a.res.saved_percent || 0) - (b.res.saved_percent || 0)) * mul;
+      }
+      return (a.order - b.order) * mul;
+    });
+
+    els.resultsBody.innerHTML = "";
+    if (sorted.length === 0) {
+      els.resultsBody.appendChild(els.emptyRow);
+      return;
     }
 
-    const tr = document.createElement("tr");
-    const canCompare = res.status !== "error" && Boolean(res.output_path);
-    tr.className = `hover:bg-slate-800/40 transition-colors ${canCompare ? "cursor-pointer" : ""}`;
+    for (const item of sorted) {
+      const { res, sourceTag } = item;
+      const tr = document.createElement("tr");
+      const canCompare = res.status !== "error" && Boolean(res.output_path);
+      tr.className = canCompare ? "row-clickable" : "";
 
-    let badgeHtml = `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-medium">${escapeHtml(res.output_format)}</span>`;
-    let savedHtml = "";
+      let badgeHtml = `<span class="badge badge-neutral">${escapeHtml(res.output_format)}</span>`;
+      let savedHtml = "";
 
-    if (res.status === "error") {
-      badgeHtml = `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-medium">Lỗi</span>`;
-      savedHtml = `<span class="text-rose-400 text-xs">${escapeHtml(res.error || "Thất bại")}</span>`;
-    } else if (res.kept_original) {
-      badgeHtml = `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-medium">Giữ nguyên</span>`;
-      savedHtml = `<span class="text-amber-300 font-medium tabular-nums">0.0%</span>`;
-    } else {
-      const pct = Number(res.saved_percent || 0);
-      const colorClass = pct > 0 ? "text-emerald-400" : "text-slate-300";
-      savedHtml = `<span class="${colorClass} font-semibold tabular-nums">${pct.toFixed(1)}%</span>`;
-    }
+      if (res.status === "error") {
+        badgeHtml = `<span class="badge badge-danger">Lỗi</span>`;
+        savedHtml = `<span style="color:var(--danger-text);font-size:12px;">${escapeHtml(res.error || "Thất bại")}</span>`;
+      } else if (res.kept_original) {
+        badgeHtml = `<span class="badge badge-warn">Giữ nguyên</span>`;
+        savedHtml = `<span class="tabular-nums" style="color:var(--warning-text);font-weight:600;">0.0%</span>`;
+      } else {
+        const pct = Number(res.saved_percent || 0);
+        const color = pct > 0 ? "var(--success-text)" : "var(--text-secondary)";
+        savedHtml = `<span class="tabular-nums" style="color:${color};font-weight:700;">${pct.toFixed(1)}%</span>`;
+      }
 
-    const metaPills = res.status !== "error" ? buildMetaPills(res, sourceTag) : "";
-    const copyImgBtn = canCompare
-      ? `<button type="button" class="btn-copy-img px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] text-amber-200 font-medium transition-colors cursor-pointer" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
-      : "";
-    const revealBtn = canCompare
-      ? `<button type="button" class="btn-reveal px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 font-medium transition-colors cursor-pointer" title="Mở thư mục chứa file">Mở</button>`
-      : "";
-    const compareBtn = canCompare
-      ? `<button type="button" class="btn-compare px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-xs text-slate-200 font-medium transition-colors cursor-pointer">So sánh</button>`
-      : "";
-    const copySrcsetBtn = res.srcset_attr
-      ? `<button type="button" class="btn-copy-srcset px-2 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-[11px] text-cyan-300 font-medium transition-colors cursor-pointer" title="Copy thuộc tính HTML srcset">srcset</button>`
-      : "";
+      const metaPills = res.status !== "error" ? buildMetaPills(res, sourceTag) : "";
+      const copyImgBtn = canCompare
+        ? `<button type="button" class="btn btn-sm btn-copy-img" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
+        : "";
+      const revealBtn = canCompare
+        ? `<button type="button" class="btn btn-sm btn-reveal" title="Mở file trong Explorer">Mở</button>`
+        : "";
+      const compareBtn = canCompare
+        ? `<button type="button" class="btn btn-sm btn-primary btn-compare">So sánh</button>`
+        : "";
+      const copySrcsetBtn = res.srcset_attr
+        ? `<button type="button" class="btn btn-sm btn-copy-srcset" title="Copy thuộc tính HTML srcset">srcset</button>`
+        : "";
 
-    tr.innerHTML = `
-      <td class="py-2.5 px-4 max-w-xs sm:max-w-md">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="truncate font-medium text-slate-100" title="${escapeHtml(res.output_path || res.input_path)}">${escapeHtml(res.file_name)}</span>
-          ${badgeHtml}
-        </div>
-        ${metaPills ? `<div class="flex flex-wrap items-center gap-1 mt-1">${metaPills}</div>` : ""}
-      </td>
-      <td class="py-2.5 px-4 text-right text-slate-300 tabular-nums">${formatBytes(res.original_size)}</td>
-      <td class="py-2.5 px-4 text-right text-slate-100 font-medium tabular-nums">${res.status === "error" ? "—" : formatBytes(res.new_size)}</td>
-      <td class="py-2.5 px-4 text-right">${savedHtml}</td>
-      <td class="py-2.5 px-4 text-right">
-        <div class="inline-flex items-center gap-1.5">${copySrcsetBtn}${copyImgBtn}${revealBtn}${compareBtn}</div>
-      </td>
-    `;
+      tr.innerHTML = `
+        <td style="max-width:340px;">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+            <span class="truncate" style="font-weight:600;color:var(--text-primary);" title="${escapeHtml(res.output_path || res.input_path)}">${escapeHtml(res.file_name)}</span>
+            ${badgeHtml}
+          </div>
+          ${metaPills ? `<div class="meta-pills">${metaPills}</div>` : ""}
+        </td>
+        <td class="text-right tabular-nums" style="color:var(--text-secondary);">${formatBytes(res.original_size)}</td>
+        <td class="text-right tabular-nums" style="font-weight:600;color:var(--text-primary);">${res.status === "error" ? "—" : formatBytes(res.new_size)}</td>
+        <td class="text-right">${savedHtml}</td>
+        <td class="text-right">
+          <div class="inline-group" style="justify-content:flex-end;gap:6px;">${copySrcsetBtn}${copyImgBtn}${revealBtn}${compareBtn}</div>
+        </td>
+      `;
 
-    if (canCompare) {
-      tr.addEventListener("click", (e) => {
-        if (
-          e.target.closest(".btn-copy-srcset")
-          || e.target.closest(".btn-copy-img")
-          || e.target.closest(".btn-reveal")
-        ) return;
-        openCompareModal(res);
-      });
-    }
+      if (canCompare) {
+        tr.addEventListener("click", (e) => {
+          if (
+            e.target.closest(".btn-copy-srcset") ||
+            e.target.closest(".btn-copy-img") ||
+            e.target.closest(".btn-reveal")
+          ) {
+            return;
+          }
+          openCompareModal(res);
+        });
+      }
 
-    if (res.srcset_attr) {
-      const copyBtn = tr.querySelector(".btn-copy-srcset");
-      copyBtn?.addEventListener("click", async (e) => {
+      if (res.srcset_attr) {
+        const copyBtn = tr.querySelector(".btn-copy-srcset");
+        copyBtn?.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          try {
+            await navigator.clipboard.writeText(res.srcset_attr);
+            const old = copyBtn.textContent;
+            copyBtn.textContent = "Đã copy!";
+            setTimeout(() => { copyBtn.textContent = old; }, 1200);
+          } catch (err) {
+            console.error("Clipboard error:", err);
+          }
+        });
+      }
+
+      const copyImgBtnEl = tr.querySelector(".btn-copy-img");
+      copyImgBtnEl?.addEventListener("click", async (e) => {
         e.stopPropagation();
+        if (!invoke) return;
         try {
-          await navigator.clipboard.writeText(res.srcset_attr);
-          const old = copyBtn.textContent;
-          copyBtn.textContent = "Đã copy!";
-          setTimeout(() => { copyBtn.textContent = old; }, 1200);
+          await invoke("copy_image_to_clipboard", { path: res.output_path });
+          const old = copyImgBtnEl.textContent;
+          copyImgBtnEl.textContent = "Đã copy!";
+          showToast(`Đã copy "${res.file_name}" vào Clipboard.`, "success");
+          setTimeout(() => { copyImgBtnEl.textContent = old; }, 1200);
         } catch (err) {
-          console.error("Clipboard error:", err);
+          showToast(`Không thể copy ảnh: ${err}`, "error");
         }
       });
-    }
 
-    const copyImgBtnEl = tr.querySelector(".btn-copy-img");
-    copyImgBtnEl?.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      if (!invoke) return;
-      try {
-        await invoke("copy_image_to_clipboard", { path: res.output_path });
-        const old = copyImgBtnEl.textContent;
-        copyImgBtnEl.textContent = "Đã copy!";
-        showToast(`Đã copy "${res.file_name}" vào Clipboard.`, "success");
-        setTimeout(() => { copyImgBtnEl.textContent = old; }, 1200);
-      } catch (err) {
-        showToast(`Không thể copy ảnh: ${err}`, "error");
-      }
-    });
+      const revealBtnEl = tr.querySelector(".btn-reveal");
+      revealBtnEl?.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (!invoke) return;
+        try {
+          await invoke("reveal_in_explorer", { path: res.output_path });
+        } catch (err) {
+          showToast(`Không thể mở thư mục: ${err}`, "error");
+        }
+      });
 
-    const revealBtnEl = tr.querySelector(".btn-reveal");
-    revealBtnEl?.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      if (!invoke) return;
-      try {
-        await invoke("reveal_in_explorer", { path: res.output_path });
-      } catch (err) {
-        showToast(`Không thể mở thư mục: ${err}`, "error");
-      }
-    });
-
-    if (prepend && els.resultsBody.firstChild) {
-      els.resultsBody.insertBefore(tr, els.resultsBody.firstChild);
-    } else {
       els.resultsBody.appendChild(tr);
     }
+  }
 
-    if (res.status !== "error") {
-      batchTotals.count += 1;
-      batchTotals.original += Number(res.original_size || 0);
-      batchTotals.compressed += Number(res.new_size || 0);
-      updateFooterTotals();
-    }
+  function addResultItem(res, { sourceTag = null } = {}) {
+    const order = resultItems.length + 1;
+    resultItems.push({ res, sourceTag, order });
+    renderResultsTable();
   }
 
   function clearResults() {
-    batchTotals = { count: 0, original: 0, compressed: 0 };
-    els.resultsBody.innerHTML = "";
-    els.resultsBody.appendChild(els.emptyRow);
-    updateFooterTotals();
+    resultItems = [];
+    renderResultsTable();
   }
 
-  // --- Presets Drawer ---
-  function openPresetDrawer() {
-    presetDrawerOpen = true;
-    renderPresetList();
-    els.presetBackdrop.classList.remove("hidden");
-    requestAnimationFrame(() => {
-      els.presetDrawer.classList.remove("translate-x-full");
-    });
+  async function reoptimizeCurrentList() {
+    if (isProcessing) return;
+    const paths = Array.from(
+      new Set(
+        resultItems
+          .filter((x) => x.res.input_path && x.sourceTag !== "clipboard")
+          .map((x) => x.res.input_path),
+      ),
+    );
+    if (paths.length === 0) {
+      showToast("Không có danh sách ảnh hợp lệ để nén lại.", "info");
+      return;
+    }
+    clearResults();
+    await startOptimization(paths);
   }
 
-  function closePresetDrawer() {
-    presetDrawerOpen = false;
-    els.presetDrawer.classList.add("translate-x-full");
-    setTimeout(() => {
-      if (!presetDrawerOpen) els.presetBackdrop.classList.add("hidden");
-    }, 200);
+  async function openLatestResultsDir() {
+    if (!invoke) return;
+    let targetDir = currentConfig.output_dir || null;
+    if (!targetDir) {
+      for (let i = resultItems.length - 1; i >= 0; i -= 1) {
+        const out = resultItems[i].res?.output_path;
+        if (out) {
+          targetDir = parentDirOf(out);
+          if (targetDir) break;
+        }
+      }
+    }
+    if (!targetDir) {
+      showToast("Chưa có thư mục kết quả để mở.", "info");
+      return;
+    }
+    try {
+      await invoke("reveal_in_explorer", { path: targetDir });
+    } catch (err) {
+      showToast(`Không thể mở thư mục: ${err}`, "error");
+    }
   }
 
+  // --- Presets (Quick Strip + Full Card Grid) ---
   function summarizePresetSettings(s) {
     const tags = [];
     const fmtMap = { original: "Gốc", auto: "Tự động", jpeg: "JPEG", png: "PNG", webp: "WebP", avif: "AVIF" };
@@ -625,6 +988,7 @@
     if (s.max_width) tags.push(`Max ${s.max_width}px`);
     if (s.srcset_enabled && Array.isArray(s.srcset_widths)) tags.push(`srcset ×${s.srcset_widths.length}`);
     if (s.watermark?.enabled) tags.push("Watermark");
+    if (s.preserve_copyright) tags.push("Copyright");
     return tags;
   }
 
@@ -639,15 +1003,45 @@
     applyConfigToUi(next);
     scheduleSaveConfig(false);
     showToast(`Đã áp dụng Preset "${preset.name}".`, "success");
-    closePresetDrawer();
+  }
+
+  function renderQuickPresetStrip() {
+    if (!els.quickPresetStrip) return;
+    const list = currentConfig.presets || DEFAULT_PRESETS;
+    els.quickPresetStrip.innerHTML = "";
+    for (const preset of list.slice(0, 6)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `preset-chip ${currentConfig.active_preset_id === preset.id ? "active" : ""}`;
+      btn.textContent = preset.name;
+      btn.title = preset.description || preset.name;
+      btn.addEventListener("click", () => applyPreset(preset));
+      els.quickPresetStrip.appendChild(btn);
+    }
+  }
+
+  function duplicatePreset(preset) {
+    const id = `custom-${Date.now()}`;
+    const copy = {
+      id,
+      name: `${preset.name} (Bản sao)`,
+      description: preset.description || "Nhân bản từ Preset",
+      builtin: false,
+      settings: structuredClone(preset.settings || {}),
+    };
+    currentConfig.presets = [...(currentConfig.presets || DEFAULT_PRESETS), copy];
+    renderQuickPresetStrip();
+    renderPresetList();
+    scheduleSaveConfig(false);
+    showToast(`Đã nhân bản Preset "${preset.name}".`, "success");
   }
 
   function deleteCustomPreset(id) {
     currentConfig.presets = (currentConfig.presets || []).filter((p) => p.builtin || p.id !== id);
     if (currentConfig.active_preset_id === id) {
       currentConfig.active_preset_id = null;
-      updateActivePresetBadge();
     }
+    renderQuickPresetStrip();
     renderPresetList();
     scheduleSaveConfig(false);
     showToast("Đã xóa Preset tùy chỉnh.", "info");
@@ -661,44 +1055,45 @@
     for (const preset of list) {
       const isActive = currentConfig.active_preset_id === preset.id;
       const card = document.createElement("div");
-      card.className = `rounded-2xl border p-3.5 transition-all cursor-pointer ${
-        isActive
-          ? "border-emerald-500/70 bg-emerald-500/10 shadow-lg shadow-emerald-500/10"
-          : "border-slate-800 bg-slate-950/60 hover:border-slate-700 hover:bg-slate-800/40"
-      }`;
+      card.className = `preset-card ${isActive ? "active" : ""}`;
 
       const tagsHtml = summarizePresetSettings(preset.settings || {})
-        .map((t) => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] tabular-nums">${escapeHtml(t)}</span>`)
+        .map((t) => `<span class="badge badge-neutral tabular-nums">${escapeHtml(t)}</span>`)
         .join("");
 
-      const badge = preset.builtin
-        ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[10px]">Mặc định</span>`
-        : `<button type="button" class="btn-del-preset px-1.5 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] cursor-pointer">Xóa</button>`;
+      const originBadge = preset.builtin
+        ? `<span class="badge badge-info">Mặc định</span>`
+        : `<span class="badge badge-violet">Tùy chỉnh</span>`;
+
+      const delBtnHtml = preset.builtin
+        ? ""
+        : `<button type="button" class="btn btn-sm btn-danger-soft btn-del-preset">Xóa</button>`;
 
       card.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-semibold text-white">${escapeHtml(preset.name)}</span>
-              ${isActive ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-medium">Đang dùng</span>` : ""}
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:14px;color:var(--text-primary);">${escapeHtml(preset.name)}</strong>
+            <div class="inline-group" style="gap:4px;">
+              ${isActive ? `<span class="badge badge-success">Đang dùng</span>` : ""}
+              ${originBadge}
             </div>
-            <p class="text-xs text-slate-400 mt-1">${escapeHtml(preset.description || "Cấu hình tùy chỉnh")}</p>
           </div>
-          ${badge}
+          <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">${escapeHtml(preset.description || "Cấu hình tùy chỉnh")}</p>
+          <div class="meta-pills" style="margin-top:8px;">${tagsHtml}</div>
         </div>
-        <div class="flex flex-wrap gap-1.5 mt-2.5">${tagsHtml}</div>
+        <div class="inline-group" style="justify-content:flex-end;gap:6px;padding-top:4px;border-top:1px solid var(--border-subtle);">
+          <button type="button" class="btn btn-sm btn-dup-preset">Nhân bản</button>
+          ${delBtnHtml}
+          <button type="button" class="btn btn-sm btn-primary btn-apply-preset">Áp dụng</button>
+        </div>
       `;
 
-      card.addEventListener("click", (e) => {
-        if (e.target.closest(".btn-del-preset")) return;
+      card.querySelector(".btn-apply-preset")?.addEventListener("click", () => {
         applyPreset(preset);
+        switchView("optimize");
       });
-
-      const delBtn = card.querySelector(".btn-del-preset");
-      delBtn?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        deleteCustomPreset(preset.id);
-      });
+      card.querySelector(".btn-dup-preset")?.addEventListener("click", () => duplicatePreset(preset));
+      card.querySelector(".btn-del-preset")?.addEventListener("click", () => deleteCustomPreset(preset.id));
 
       els.presetList.appendChild(card);
     }
@@ -710,7 +1105,7 @@
       showToast("Vui lòng nhập tên Preset.", "error");
       return;
     }
-    const desc = els.newPresetDesc.value.trim() || "Cấu hình lưu từ bảng điều khiển";
+    const desc = els.newPresetDesc.value.trim() || "Cấu hình lưu từ RustPix";
     const opts = readOptionsFromUi();
     const id = `custom-${Date.now()}`;
     const newItem = {
@@ -738,7 +1133,7 @@
     currentConfig.active_preset_id = id;
     els.newPresetName.value = "";
     els.newPresetDesc.value = "";
-    updateActivePresetBadge();
+    renderQuickPresetStrip();
     renderPresetList();
     scheduleSaveConfig(false);
     showToast(`Đã lưu Preset "${name}".`, "success");
@@ -753,24 +1148,28 @@
     }
     els.watchEnabled.checked = Boolean(st.active);
     els.watchRecursive.checked = st.recursive !== false;
+    watchRunning = Boolean(st.active);
 
     if (st.error) {
-      els.headerWatchDot.className = "w-2 h-2 rounded-full bg-rose-400 shrink-0";
+      els.headerWatchDot.className = "dot dot-err";
       els.headerWatchText.textContent = "Watch: Lỗi";
-      els.watchStatusBadge.innerHTML = `<span class="text-rose-400">${escapeHtml(st.error)}</span>`;
+      els.watchStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
+      syncConditionalUi();
       return;
     }
 
     if (st.active) {
       const folderName = (st.folder_path || "").split(/[\\/]/).pop() || "Folder";
-      els.headerWatchDot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0";
+      els.headerWatchDot.className = "dot dot-ok";
       els.headerWatchText.textContent = `Watch: ${folderName} (${st.processed_count})`;
-      els.watchStatusBadge.innerHTML = `<span class="text-emerald-400 font-medium">Đang giám sát</span> &bull; Đã nén ${st.processed_count} ảnh`;
+      els.watchStatusBadge.innerHTML = `<span style="color:var(--success-text);font-weight:700;">Đang giám sát</span> &bull; Đã nén ${st.processed_count} ảnh`;
     } else {
-      els.headerWatchDot.className = "w-2 h-2 rounded-full bg-slate-500 shrink-0";
+      els.headerWatchDot.className = "dot dot-idle";
       els.headerWatchText.textContent = "Watch: Tắt";
-      els.watchStatusBadge.textContent = st.processed_count > 0 ? `Tạm dừng (${st.processed_count} ảnh)` : "Chờ kích hoạt";
+      els.watchStatusBadge.textContent =
+        st.processed_count > 0 ? `Tạm dừng (${st.processed_count} ảnh)` : "Chờ kích hoạt";
     }
+    syncConditionalUi();
   }
 
   async function syncWatchFolder(watchOverride = null) {
@@ -782,13 +1181,17 @@
     try {
       const status = await invoke("configure_watch_folder", { watch, options: opts });
       renderWatchStatus(status);
-      if (status.active) {
-        showToast("Đã bật Watch Folder chạy ngầm.", "success");
-      }
+      if (status.active) showToast("Đã bật Watch Folder chạy ngầm.", "success");
     } catch (err) {
       els.watchEnabled.checked = false;
       currentConfig.watch_folder.enabled = false;
-      renderWatchStatus({ active: false, folder_path: watch.folder_path, recursive: watch.recursive, processed_count: 0, error: String(err) });
+      renderWatchStatus({
+        active: false,
+        folder_path: watch.folder_path,
+        recursive: watch.recursive,
+        processed_count: 0,
+        error: String(err),
+      });
       showToast(`Watch Folder: ${err}`, "error");
     }
   }
@@ -798,24 +1201,27 @@
     if (!st) return;
     els.apiEnabled.checked = Boolean(st.active);
     if (st.port) els.apiPort.value = String(st.port);
-    if (st.url) els.apiUrlDisplay.textContent = `${st.url}/optimize`;
+    updateApiSnippets(st.host || "127.0.0.1", st.port || 3845);
+    apiRunning = Boolean(st.active);
 
     if (st.error) {
-      els.headerApiDot.className = "w-2 h-2 rounded-full bg-rose-400 shrink-0";
+      els.headerApiDot.className = "dot dot-err";
       els.headerApiText.textContent = "API: Lỗi";
-      els.apiStatusBadge.innerHTML = `<span class="text-rose-400">${escapeHtml(st.error)}</span>`;
+      els.apiStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
+      syncConditionalUi();
       return;
     }
 
     if (st.active) {
-      els.headerApiDot.className = "w-2 h-2 rounded-full bg-indigo-400 animate-pulse shrink-0";
+      els.headerApiDot.className = "dot dot-info";
       els.headerApiText.textContent = `API: :${st.port} (${st.request_count})`;
-      els.apiStatusBadge.innerHTML = `<span class="text-indigo-300 font-medium">Đang chạy</span> &bull; ${st.request_count} request`;
+      els.apiStatusBadge.innerHTML = `<span style="color:var(--info-text);font-weight:700;">Đang chạy</span> &bull; ${st.request_count} request`;
     } else {
-      els.headerApiDot.className = "w-2 h-2 rounded-full bg-slate-500 shrink-0";
+      els.headerApiDot.className = "dot dot-idle";
       els.headerApiText.textContent = "API: Tắt";
       els.apiStatusBadge.textContent = "Đang tắt";
     }
+    syncConditionalUi();
   }
 
   async function syncHttpApi() {
@@ -843,6 +1249,20 @@
     }
   }
 
+  async function testLocalApiHealth() {
+    const port = Math.min(65535, Math.max(1024, parseInt(els.apiPort.value, 10) || 3845));
+    const host = currentConfig.http_api?.host || "127.0.0.1";
+    const url = `http://${host}:${port}/health`;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      showToast(`API hoạt động bình thường (${data.app} v${data.version})`, "success");
+    } catch (err) {
+      showToast(`Không kết nối được ${url}: ${err}`, "error");
+    }
+  }
+
   // --- Clipboard Paste ---
   async function handleClipboardPaste() {
     if (!invoke) {
@@ -855,7 +1275,8 @@
     try {
       const options = readOptionsFromUi();
       const res = await invoke("optimize_clipboard", { options });
-      appendResultRow(res, { prepend: true, sourceTag: "clipboard" });
+      switchView("optimize");
+      addResultItem(res, { sourceTag: "clipboard" });
       showToast(
         `Đã nén ảnh Clipboard (${formatBytes(res.original_size)} → ${formatBytes(res.new_size)}, tiết kiệm ${res.saved_percent.toFixed(1)}%) & copy lại vào Clipboard!`,
         "success",
@@ -914,11 +1335,13 @@
 
     els.compareModal.classList.remove("hidden");
     els.cmpLoading.classList.remove("hidden");
+    els.cmpLoading.textContent = "Đang tải ảnh so sánh...";
     els.cmpCanvas.classList.add("hidden");
     els.cmpDivider.classList.add("hidden");
 
     els.cmpTitle.textContent = res.file_name;
-    const dssimTxt = typeof res.measured_dssim === "number" ? ` • DSSIM ${res.measured_dssim.toFixed(4)}` : "";
+    const dssimTxt =
+      typeof res.measured_dssim === "number" ? ` • DSSIM ${res.measured_dssim.toFixed(4)}` : "";
     els.cmpMeta.textContent = `${formatBytes(res.original_size)} → ${formatBytes(res.new_size)} (${res.saved_percent.toFixed(1)}%)${dssimTxt}`;
 
     try {
@@ -965,6 +1388,7 @@
   els.cmpClose.addEventListener("click", closeCompareModal);
   els.cmpZoomIn.addEventListener("click", () => setCompareZoom(cmpState.zoom * 1.25));
   els.cmpZoomOut.addEventListener("click", () => setCompareZoom(cmpState.zoom / 1.25));
+
   document.querySelectorAll(".cmp-preset").forEach((btn) => {
     btn.addEventListener("click", () => {
       const val = btn.dataset.zoom;
@@ -974,6 +1398,19 @@
       } else {
         setCompareZoom(parseFloat(val) || 1, true);
       }
+    });
+  });
+
+  els.cmpBgSwitcher.querySelectorAll(".cmp-bg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const bg = btn.dataset.bg;
+      els.cmpBgSwitcher.querySelectorAll(".cmp-bg-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      els.cmpStage.classList.remove("stage-checker", "stage-dark", "stage-light");
+      els.cmpStage.classList.add(
+        bg === "dark" ? "stage-dark" : bg === "light" ? "stage-light" : "stage-checker",
+      );
     });
   });
 
@@ -1013,44 +1450,16 @@
     cmpState.panning = false;
   });
 
-  els.cmpStage.addEventListener("wheel", (e) => {
-    if (!cmpState.open) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    setCompareZoom(cmpState.zoom * factor);
-  }, { passive: false });
-
-  window.addEventListener("keydown", (e) => {
-    if (cmpState.open) {
-      if (e.key === "Escape") closeCompareModal();
-      else if (e.key === "+" || e.key === "=") setCompareZoom(cmpState.zoom * 1.25);
-      else if (e.key === "-") setCompareZoom(cmpState.zoom / 1.25);
-      else if (e.key === "0") {
-        cmpState.fitZoom = computeFitZoom();
-        setCompareZoom(cmpState.fitZoom, true);
-      }
-      return;
-    }
-
-    if (presetDrawerOpen && e.key === "Escape") {
-      closePresetDrawer();
-      return;
-    }
-
-    const activeEl = document.activeElement;
-    const isEditingField =
-      activeEl &&
-      (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable);
-
-    if (!isEditingField && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+  els.cmpStage.addEventListener(
+    "wheel",
+    (e) => {
+      if (!cmpState.open) return;
       e.preventDefault();
-      handleClipboardPaste();
-    }
-  });
-
-  window.addEventListener("resize", () => {
-    if (cmpState.open) updateCompareTransform();
-  });
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      setCompareZoom(cmpState.zoom * factor);
+    },
+    { passive: false },
+  );
 
   // --- Batch Optimization Pipeline ---
   async function startOptimization(paths) {
@@ -1060,6 +1469,7 @@
     }
     if (!paths || paths.length === 0 || isProcessing) return;
 
+    switchView("optimize");
     setBusyState(true);
     const options = readOptionsFromUi();
 
@@ -1089,6 +1499,42 @@
     }
   }
 
+  async function pickCustomOutputDir() {
+    if (!invoke) return;
+    try {
+      const folder = await invoke("pick_folder");
+      if (folder) {
+        currentConfig.output_dir = folder;
+        els.saveModeSelect.value = "custom";
+        scheduleSaveConfig(false);
+        showToast(`Đã chọn thư mục đầu ra: ${folder}`, "success");
+      }
+    } catch (err) {
+      showToast(`Không thể chọn thư mục: ${err}`, "error");
+    }
+  }
+
+  async function pickImagesDialog() {
+    if (!invoke || isProcessing) return;
+    try {
+      const files = await invoke("pick_files");
+      if (files && files.length > 0) startOptimization(files);
+    } catch (err) {
+      console.error("pick_files error:", err);
+    }
+  }
+
+  async function pickFolderDialog() {
+    if (!invoke || isProcessing) return;
+    try {
+      const folder = await invoke("pick_folder");
+      if (folder) startOptimization([folder]);
+    } catch (err) {
+      console.error("pick_folder error:", err);
+    }
+  }
+
+  // --- Tauri Events ---
   async function initTauriEvents() {
     if (!listen || !getCurrentWebview) return;
 
@@ -1102,7 +1548,7 @@
 
     await listen("optimization-progress", (event) => {
       const { completed, total, result } = event.payload || {};
-      if (result) appendResultRow(result);
+      if (result) addResultItem(result);
       if (total > 0) {
         const pct = Math.min(100, Math.round((completed / total) * 100));
         els.progressCount.textContent = `${completed} / ${total}`;
@@ -1126,7 +1572,7 @@
     await listen("clipboard-tray-processed", (event) => {
       const res = event.payload;
       if (!res) return;
-      appendResultRow(res, { prepend: true, sourceTag: "clipboard" });
+      addResultItem(res, { sourceTag: "clipboard" });
       showToast(`Tray đã nén ảnh Clipboard (-${res.saved_percent.toFixed(1)}%) & copy lại!`, "success");
     });
 
@@ -1145,33 +1591,35 @@
     await listen("watch-file-processed", (event) => {
       const res = event.payload;
       if (!res) return;
-      appendResultRow(res, { prepend: true, sourceTag: "watch" });
+      addResultItem(res, { sourceTag: "watch" });
       if (res.status !== "error") {
-        showToast(`Watch Folder đã nén "${res.file_name}" (-${res.saved_percent.toFixed(1)}%).`, "success");
+        showToast(
+          `Watch Folder đã nén "${res.file_name}" (-${res.saved_percent.toFixed(1)}%).`,
+          "success",
+        );
       }
     });
 
     await getCurrentWebview().onDragDropEvent((event) => {
       const type = event.payload?.type;
       if (type === "enter" || type === "over") {
+        switchView("optimize");
         els.dropZone.classList.add("drag-active");
       } else if (type === "leave") {
         els.dropZone.classList.remove("drag-active");
       } else if (type === "drop") {
         els.dropZone.classList.remove("drag-active");
         const paths = event.payload?.paths || [];
-        if (paths.length > 0) {
-          startOptimization(paths);
-        }
+        if (paths.length > 0) startOptimization(paths);
       }
     });
   }
 
   async function loadConfig() {
     if (!invoke) {
-      els.configPath.textContent = "Preview mode (chạy qua cargo tauri dev)";
-      syncConditionalUi();
-      renderPresetList();
+      els.configPath.textContent = "Preview mode (cargo tauri dev)";
+      applyConfigToUi(currentConfig);
+      renderResultsTable();
       return;
     }
     try {
@@ -1182,37 +1630,70 @@
       renderWatchStatus(watchStatus);
       const apiStatus = await invoke("get_api_status");
       renderApiStatus(apiStatus);
+      renderResultsTable();
     } catch (err) {
       console.error("get_config failed:", err);
     }
   }
 
-  // Bind UI controls
+  // --- Event Bindings ---
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+  els.pillWatchNav.addEventListener("click", () => switchView("automation"));
+  els.pillApiNav.addEventListener("click", () => switchView("automation"));
+  els.remWatermark.addEventListener("click", () => switchView("transform"));
+  els.remSrcset.addEventListener("click", () => switchView("transform"));
+  els.remCustomDir.addEventListener("click", () => switchView("settings"));
+  els.remOverwrite.addEventListener("click", () => switchView("optimize"));
+
+  els.btnThemeCycle.addEventListener("click", cycleTheme);
+  els.themeSegmented.querySelectorAll(".seg-btn[data-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyTheme(btn.dataset.theme);
+      scheduleSaveConfig(false);
+    });
+  });
+
+  // Quick compression & save mode
   els.qualitySlider.addEventListener("input", () => {
     els.qualityValue.textContent = `${els.qualitySlider.value}%`;
     scheduleSaveConfig(true);
   });
   els.outputFormat.addEventListener("change", () => scheduleSaveConfig(true));
   els.maxWidth.addEventListener("input", () => scheduleSaveConfig(true));
-  els.overwriteOriginal.addEventListener("change", () => scheduleSaveConfig(true));
-  els.normalizeSrgb.addEventListener("change", () => scheduleSaveConfig(true));
-  els.preserveCopyright.addEventListener("change", () => scheduleSaveConfig(true));
-  els.minimizeToTray.addEventListener("change", () => scheduleSaveConfig(false));
-  els.btnCancelBatch.addEventListener("click", async () => {
-    if (!invoke) return;
-    els.btnCancelBatch.disabled = true;
-    els.progressLabel.textContent = "Đang hủy tác vụ...";
-    await invoke("cancel_optimization");
-  });
   els.dssimEnabled.addEventListener("change", () => scheduleSaveConfig(true));
   els.dssimTarget.addEventListener("input", () => scheduleSaveConfig(true));
-  els.srcsetEnabled.addEventListener("change", () => scheduleSaveConfig(true));
-  els.srcsetWidths.addEventListener("input", () => scheduleSaveConfig(true));
+  els.saveModeSelect.addEventListener("change", async () => {
+    if (els.saveModeSelect.value === "custom" && !currentConfig.output_dir && invoke) {
+      await pickCustomOutputDir();
+      if (!currentConfig.output_dir) {
+        els.saveModeSelect.value = "subdir";
+      }
+    }
+    scheduleSaveConfig(true);
+  });
+  els.btnPickOutputDirInline.addEventListener("click", pickCustomOutputDir);
+  els.btnPickOutputDir.addEventListener("click", pickCustomOutputDir);
+  els.btnClearOutputDir.addEventListener("click", () => {
+    currentConfig.output_dir = null;
+    if (els.saveModeSelect.value === "custom") {
+      els.saveModeSelect.value = "subdir";
+    }
+    scheduleSaveConfig(false);
+    showToast("Đã khôi phục lưu về rustpix_output/ mặc định.", "info");
+  });
+
+  // Transform & Quality
+  els.normalizeSrgb.addEventListener("change", () => scheduleSaveConfig(true));
+  els.preserveCopyright.addEventListener("change", () => scheduleSaveConfig(true));
+  els.pngPresetSlider.addEventListener("input", () => {
+    els.pngPresetVal.textContent = `Mức ${els.pngPresetSlider.value}`;
+    scheduleSaveConfig(true);
+  });
   els.watermarkEnabled.addEventListener("change", () => scheduleSaveConfig(true));
   els.wmMode.addEventListener("change", () => scheduleSaveConfig(true));
   els.wmText.addEventListener("input", () => scheduleSaveConfig(true));
-  els.wmPosition.addEventListener("change", () => scheduleSaveConfig(true));
-
   els.wmOpacity.addEventListener("input", () => {
     els.wmOpacityVal.textContent = `${els.wmOpacity.value}%`;
     scheduleSaveConfig(true);
@@ -1221,27 +1702,44 @@
     els.wmScaleVal.textContent = `${els.wmScale.value}%`;
     scheduleSaveConfig(true);
   });
-
-  // Watch Folder controls
-  els.watchEnabled.addEventListener("change", () => syncWatchFolder());
-
-  // Local HTTP API controls
-  els.apiEnabled.addEventListener("change", () => syncHttpApi());
-  els.apiPort.addEventListener("change", () => {
-    if (els.apiEnabled.checked) syncHttpApi();
-    else {
-      els.apiUrlDisplay.textContent = `http://${currentConfig.http_api?.host || "127.0.0.1"}:${els.apiPort.value || 3845}/optimize`;
-      scheduleSaveConfig(false);
-    }
+  els.wmMargin.addEventListener("input", () => {
+    els.wmMarginVal.textContent = `${els.wmMargin.value}px`;
+    scheduleSaveConfig(true);
   });
-  els.btnCopyApiUrl.addEventListener("click", async () => {
+  els.wmPosGrid.querySelectorAll(".wm-pos-btn[data-pos]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setWatermarkPosition(btn.dataset.pos);
+      scheduleSaveConfig(true);
+    });
+  });
+  els.btnPickWm.addEventListener("click", async () => {
+    if (!invoke) return;
     try {
-      await navigator.clipboard.writeText(els.apiUrlDisplay.textContent);
-      showToast("Đã copy URL Local HTTP API.", "success");
+      const path = await invoke("pick_watermark_image");
+      if (path) {
+        currentConfig.watermark.image_path = path;
+        const name = path.split(/[\\/]/).pop();
+        els.wmImageLabel.textContent = name || path;
+        els.wmImageLabel.title = path;
+        scheduleSaveConfig(true);
+      }
     } catch (err) {
-      console.error("Copy API URL error:", err);
+      console.error("pick_watermark_image error:", err);
     }
   });
+
+  els.srcsetEnabled.addEventListener("change", () => scheduleSaveConfig(true));
+  els.srcsetWidths.addEventListener("input", () => scheduleSaveConfig(true));
+  document.querySelectorAll(".srcset-quick-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      els.srcsetWidths.value = btn.dataset.widths || "480, 768, 1200";
+      els.srcsetEnabled.checked = true;
+      scheduleSaveConfig(true);
+    });
+  });
+
+  // Watch Folder & Local HTTP API
+  els.watchEnabled.addEventListener("change", () => syncWatchFolder());
   els.watchRecursive.addEventListener("change", () => {
     if (els.watchEnabled.checked) syncWatchFolder();
     else scheduleSaveConfig(false);
@@ -1266,51 +1764,137 @@
     }
   });
 
-  // Presets drawer controls
-  els.btnOpenPresets.addEventListener("click", openPresetDrawer);
-  els.btnClosePresets.addEventListener("click", closePresetDrawer);
-  els.presetBackdrop.addEventListener("click", closePresetDrawer);
-  els.btnSavePreset.addEventListener("click", saveNewCustomPreset);
+  els.apiEnabled.addEventListener("change", () => syncHttpApi());
+  els.apiPort.addEventListener("change", () => {
+    const port = Math.min(65535, Math.max(1024, parseInt(els.apiPort.value, 10) || 3845));
+    updateApiSnippets(currentConfig.http_api?.host || "127.0.0.1", port);
+    if (els.apiEnabled.checked) syncHttpApi();
+    else scheduleSaveConfig(false);
+  });
+  els.btnCopyApiUrl.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(els.apiUrlDisplay.textContent);
+      showToast("Đã copy URL Local HTTP API.", "success");
+    } catch (err) {
+      console.error("Copy API URL error:", err);
+    }
+  });
+  els.btnCopyCurlBinary.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(els.apiCurlBinary.textContent);
+      showToast("Đã copy lệnh curl.", "success");
+    } catch (err) {
+      console.error("Copy curl error:", err);
+    }
+  });
+  els.btnCopyCurlPaths.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(els.apiCurlPaths.textContent);
+      showToast("Đã copy lệnh curl.", "success");
+    } catch (err) {
+      console.error("Copy curl error:", err);
+    }
+  });
+  els.btnTestApi.addEventListener("click", testLocalApiHealth);
 
-  els.btnPickWm.addEventListener("click", async () => {
+  // Presets & Settings
+  els.btnSavePreset.addEventListener("click", saveNewCustomPreset);
+  els.minimizeToTray.addEventListener("change", () => scheduleSaveConfig(false));
+  els.btnOpenPortableDir.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const path = await invoke("pick_watermark_image");
-      if (path) {
-        currentConfig.watermark.image_path = path;
-        const name = path.split(/[\\/]/).pop();
-        els.wmImageLabel.textContent = name || path;
-        els.wmImageLabel.title = path;
-        scheduleSaveConfig(true);
+      await invoke("open_portable_dir");
+    } catch (err) {
+      showToast(`Không thể mở thư mục Portable: ${err}`, "error");
+    }
+  });
+  els.btnResetConfig.addEventListener("click", async () => {
+    if (!invoke) return;
+    try {
+      const resp = await invoke("reset_config");
+      if (resp?.config) applyConfigToUi(resp.config);
+      if (resp?.config_path) els.configPath.textContent = resp.config_path;
+      showToast("Đã khôi phục toàn bộ cài đặt về mặc định.", "success");
+    } catch (err) {
+      showToast(`Không thể đặt lại cấu hình: ${err}`, "error");
+    }
+  });
+
+  // Table Filters, Sort & Batch Actions
+  document.querySelectorAll(".filter-pill[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeFilter = btn.dataset.filter || "all";
+      document.querySelectorAll(".filter-pill[data-filter]").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      renderResultsTable();
+    });
+  });
+
+  document.querySelectorAll(".th-sort[data-sort]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (sortState.key === key) {
+        sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
+      } else {
+        sortState.key = key;
+        sortState.dir = key === "name" ? "asc" : "desc";
       }
-    } catch (err) {
-      console.error("pick_watermark_image error:", err);
-    }
+      renderResultsTable();
+    });
   });
 
+  els.btnCancelBatch.addEventListener("click", async () => {
+    if (!invoke) return;
+    els.btnCancelBatch.disabled = true;
+    els.progressLabel.textContent = "Đang hủy tác vụ...";
+    await invoke("cancel_optimization");
+  });
   els.btnPasteClipboard.addEventListener("click", handleClipboardPaste);
-
-  els.btnPickFiles.addEventListener("click", async () => {
-    if (!invoke || isProcessing) return;
-    try {
-      const files = await invoke("pick_files");
-      if (files && files.length > 0) startOptimization(files);
-    } catch (err) {
-      console.error("pick_files error:", err);
-    }
-  });
-
-  els.btnPickFolder.addEventListener("click", async () => {
-    if (!invoke || isProcessing) return;
-    try {
-      const folder = await invoke("pick_folder");
-      if (folder) startOptimization([folder]);
-    } catch (err) {
-      console.error("pick_folder error:", err);
-    }
-  });
-
+  els.btnPickFiles.addEventListener("click", pickImagesDialog);
+  els.btnPickFolder.addEventListener("click", pickFolderDialog);
+  els.btnReoptimize.addEventListener("click", reoptimizeCurrentList);
+  els.btnOpenResultsDir.addEventListener("click", openLatestResultsDir);
   els.btnClear.addEventListener("click", clearResults);
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (cmpState.open) {
+      if (e.key === "Escape") closeCompareModal();
+      else if (e.key === "+" || e.key === "=") setCompareZoom(cmpState.zoom * 1.25);
+      else if (e.key === "-") setCompareZoom(cmpState.zoom / 1.25);
+      else if (e.key === "0") {
+        cmpState.fitZoom = computeFitZoom();
+        setCompareZoom(cmpState.fitZoom, true);
+      }
+      return;
+    }
+
+    const activeEl = document.activeElement;
+    const isEditingField =
+      activeEl &&
+      (activeEl.tagName === "INPUT" ||
+        activeEl.tagName === "TEXTAREA" ||
+        activeEl.isContentEditable);
+
+    if (!isEditingField && (e.ctrlKey || e.metaKey)) {
+      const k = e.key.toLowerCase();
+      if (k === "v") {
+        e.preventDefault();
+        handleClipboardPaste();
+      } else if (k === "o" && e.shiftKey) {
+        e.preventDefault();
+        pickFolderDialog();
+      } else if (k === "o") {
+        e.preventDefault();
+        pickImagesDialog();
+      }
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (cmpState.open) updateCompareTransform();
+  });
 
   document.addEventListener("DOMContentLoaded", async () => {
     await loadConfig();

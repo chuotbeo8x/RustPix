@@ -17,6 +17,15 @@ pub enum OutputFormat {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
 pub enum WatermarkMode {
     #[default]
     Text,
@@ -323,6 +332,7 @@ pub struct AppConfig {
     pub quality: u8,
     pub max_width: Option<u32>,
     pub overwrite_original: bool,
+    pub output_dir: Option<String>,
     pub png_preset: u8,
     // Milestone 2 options
     pub normalize_srgb: bool,
@@ -338,8 +348,9 @@ pub struct AppConfig {
     pub presets: Vec<PresetItem>,
     // Milestone 4 options
     pub http_api: HttpApiConfig,
-    // Desktop behavior
+    // Desktop behavior & appearance
     pub minimize_to_tray: bool,
+    pub theme: ThemeMode,
 }
 
 impl Default for AppConfig {
@@ -349,6 +360,7 @@ impl Default for AppConfig {
             quality: 80,
             max_width: None,
             overwrite_original: false,
+            output_dir: None,
             png_preset: 2,
             normalize_srgb: true,
             preserve_copyright: false,
@@ -362,6 +374,7 @@ impl Default for AppConfig {
             presets: default_presets(),
             http_api: HttpApiConfig::default(),
             minimize_to_tray: true,
+            theme: ThemeMode::System,
         }
     }
 }
@@ -388,6 +401,11 @@ impl AppConfig {
             quality: self.quality.clamp(1, 100),
             max_width: self.max_width.filter(|&w| w > 0),
             overwrite_original: self.overwrite_original,
+            output_dir: self
+                .output_dir
+                .as_ref()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
             png_preset: self.png_preset.clamp(0, 6),
             normalize_srgb: self.normalize_srgb,
             preserve_copyright: self.preserve_copyright,
@@ -405,6 +423,7 @@ impl AppConfig {
             presets,
             http_api: self.http_api.sanitized(),
             minimize_to_tray: self.minimize_to_tray,
+            theme: self.theme,
         }
     }
 
@@ -522,5 +541,19 @@ mod tests {
         assert!(cfg.apply_preset_by_id("Lưu trữ"));
         assert!(cfg.preserve_copyright);
         assert!(!cfg.apply_preset_by_id("nonexistent"));
+    }
+
+    #[test]
+    fn theme_and_output_dir_roundtrip_and_sanitize() {
+        let mut cfg = AppConfig::default();
+        assert_eq!(cfg.theme, ThemeMode::System);
+        cfg.output_dir = Some("   ".to_string());
+        assert_eq!(cfg.sanitized().output_dir, None);
+
+        let raw = r#"{"theme":"light","output_dir":" D:\\out "}"#;
+        let parsed: AppConfig = serde_json::from_str(raw).unwrap();
+        let clean = parsed.sanitized();
+        assert_eq!(clean.theme, ThemeMode::Light);
+        assert_eq!(clean.output_dir.as_deref(), Some(r"D:\out"));
     }
 }

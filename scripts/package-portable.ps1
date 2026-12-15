@@ -60,6 +60,7 @@ try {
   "quality": 80,
   "max_width": null,
   "overwrite_original": false,
+  "output_dir": null,
   "png_preset": 2,
   "normalize_srgb": true,
   "preserve_copyright": false,
@@ -87,7 +88,8 @@ try {
     "host": "127.0.0.1",
     "port": 3845
   },
-  "minimize_to_tray": true
+  "minimize_to_tray": true,
+  "theme": "system"
 }
 '@
     Set-Content -Path (Join-Path $PortableDir "config.json") -Value $DefaultConfig -Encoding UTF8

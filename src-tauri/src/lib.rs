@@ -158,6 +158,8 @@ pub fn run() {
             commands::configure_http_api,
             commands::cancel_optimization,
             commands::reveal_in_explorer,
+            commands::open_portable_dir,
+            commands::reset_config,
             commands::optimize_images
         ])
         .run(tauri::generate_context!())

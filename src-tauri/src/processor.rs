@@ -895,13 +895,22 @@ pub fn optimize_bytes_in_memory(
     })
 }
 
-fn resolve_output_dir(input_path: &Path, overwrite_original: bool) -> Result<PathBuf, String> {
+fn resolve_output_dir(
+    input_path: &Path,
+    overwrite_original: bool,
+    custom_output_dir: Option<&str>,
+) -> Result<PathBuf, String> {
     let parent = input_path
         .parent()
         .ok_or_else(|| format!("Invalid file path (no parent): {}", input_path.display()))?;
 
     if overwrite_original {
         Ok(parent.to_path_buf())
+    } else if let Some(custom) = custom_output_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        let dir = PathBuf::from(custom);
+        fs::create_dir_all(&dir)
+            .map_err(|e| format!("Failed to create output directory {}: {e}", dir.display()))?;
+        Ok(dir)
     } else {
         let dir = parent.join(OUTPUT_SUBDIR);
         fs::create_dir_all(&dir)
@@ -935,7 +944,11 @@ pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProce
             fs::read(input_path).map_err(|e| format!("Failed to read file: {e}"))?;
         let original_size = original_bytes.len() as u64;
         let source_fmt = detect_source_format(&original_bytes, Some(input_path));
-        let out_dir = resolve_output_dir(input_path, clean_opts.overwrite_original)?;
+        let out_dir = resolve_output_dir(
+            input_path,
+            clean_opts.overwrite_original,
+            clean_opts.output_dir.as_deref(),
+        )?;
         let stem = input_path
             .file_stem()
             .and_then(|s| s.to_str())
