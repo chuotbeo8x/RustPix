@@ -1,0 +1,49 @@
+# Third-Party Licenses
+
+**RustPix** is distributed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** (see [LICENSE](LICENSE)).
+
+Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.toml](src-tauri/Cargo.toml) along with their transitive dependencies. Below is the summary of direct dependencies and their declared licenses on crates.io:
+
+## Strong Copyleft Dependencies
+
+| Crate | Version Spec | License | Notes |
+| ----- | ------------ | ------- | ----- |
+| `dssim-core` | `3` | `AGPL-3.0` | Perceptual structural similarity (DSSIM) |
+| `imagequant` | `4` | `GPL-3.0-or-later` | Lossy PNG palette quantization |
+
+## Permissive & Public-Domain Dependencies
+
+| Crate | Version Spec | License | Purpose |
+| ----- | ------------ | ------- | ------- |
+| `tauri` | `2` | `Apache-2.0 OR MIT` | Desktop application shell & tray |
+| `tauri-build` | `2` | `Apache-2.0 OR MIT` | Tauri build script support |
+| `tauri-plugin-dialog` | `2` | `Apache-2.0 OR MIT` | Native file & folder picker dialogs |
+| `serde` | `1` | `MIT OR Apache-2.0` | Serialization framework |
+| `serde_json` | `1` | `MIT OR Apache-2.0` | JSON config & preset parsing |
+| `rayon` | `1.10` | `MIT OR Apache-2.0` | Data-parallel batch processing |
+| `walkdir` | `2.5` | `Unlicense OR MIT` | Recursive directory traversal |
+| `image` | `0.25` | `MIT OR Apache-2.0` | Core image decoding & pixel buffers |
+| `fast_image_resize` | `5` | `MIT OR Apache-2.0` | SIMD-accelerated Lanczos3 resizing |
+| `mozjpeg` | `0.10` | `IJG` (with underlying BSD-3-Clause / Zlib C sources) | MozJPEG encoder (this software is based in part on the work of the Independent JPEG Group) |
+| `png` | `0.17` | `MIT OR Apache-2.0` | PNG encoder/decoder |
+| `oxipng` | `9` | `MIT` | Lossless PNG compression |
+| `webp` | `0.3` | `MIT OR Apache-2.0` | libwebp encoder bindings |
+| `kamadak-exif` | `0.6` | `BSD-2-Clause` | EXIF metadata & orientation parser |
+| `lcms2` | `6` | `MIT` | LittleCMS2 ICC color profile transforms |
+| `imgref` | `1` | `CC0-1.0 OR Apache-2.0` | Strided 2D pixel slice wrapper |
+| `rgb` | `0.8` | `MIT` | Typed RGB/RGBA pixel structs |
+| `ab_glyph` | `0.2` | `Apache-2.0` | Embedded font rasterization for watermarks |
+| `base64` | `0.22` | `MIT OR Apache-2.0` | Base64 data URI encoding |
+| `arboard` | `3` | `MIT OR Apache-2.0` | Cross-platform clipboard image read/write |
+| `notify` | `6` | `CC0-1.0` | Filesystem event watcher |
+| `gif` | `0.13` | `MIT OR Apache-2.0` | Animated GIF decoder & encoder |
+| `quick-xml` | `0.37` | `MIT` | Streaming XML parser/writer for SVG cleanup |
+| `clap` | `4` | `MIT OR Apache-2.0` | CLI argument parser |
+| `tiny_http` | `0.12` | `MIT OR Apache-2.0` | Embedded local loopback HTTP server |
+| `ravif` | `0.11` | `BSD-3-Clause` | Pure-Rust AVIF encoder (`rav1e`) |
+| `heif-oxide` | `0.2` | `MIT OR Apache-2.0` | Pure-Rust HEIC/HEIF image decoder |
+
+## Attribution Notices
+
+- **Independent JPEG Group (MozJPEG)**: This software is based in part on the work of the Independent JPEG Group.
+- **Text Watermark Fonts**: `src-tauri/src/watermark.rs` dynamically reads available OS system fonts (`Segoe UI`, `Arial`, `Calibri`, `Tahoma`, `DejaVu Sans`, `Liberation Sans`) at runtime and uses a built-in bitmap glyph fallback when no system font is present — no third-party font binary is bundled into the executable.

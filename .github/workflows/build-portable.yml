@@ -9,11 +9,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows-portable:
     runs-on: windows-latest
+    outputs:
+      unsigned_exe_artifact_id: ${{ steps.upload-unsigned-exe.outputs.artifact-id }}
 
     steps:
       - name: Checkout repository
@@ -33,6 +35,21 @@ jobs:
       - name: Build release binary (offline embedded UI)
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
+      - name: Stage unsigned executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/unsigned | Out-Null
+          Copy-Item -Path src-tauri/target/release/rustpix.exe -Destination dist/unsigned/RustPix.exe -Force
+
+      - name: Upload unsigned RustPix.exe artifact
+        id: upload-unsigned-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-rustpix-exe
+          path: dist/unsigned/RustPix.exe
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Package 100% Portable ZIP
         shell: pwsh
         run: .\scripts\package-portable.ps1 -SkipBuild
@@ -41,12 +58,83 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RustPix-Portable-win-x64
-          path: dist/RustPix-Portable-win-x64.zip
+          path: |
+            dist/RustPix-Portable-win-x64.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+  sign-and-release:
+    needs: build-windows-portable
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check SignPath configuration
+        id: check-signpath
+        shell: pwsh
+        env:
+          SP_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SP_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          $hasCreds = (-not [string]::IsNullOrWhiteSpace($env:SP_TOKEN)) -and (-not [string]::IsNullOrWhiteSpace($env:SP_ORG))
+          "can_sign=$($hasCreds.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Submit RustPix.exe to SignPath
+        if: steps.check-signpath.outputs.can_sign == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG || ''rustpix'' }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_POLICY_SLUG || ''release-signing'' }}'
+          github-artifact-id: '${{ needs.build-windows-portable.outputs.unsigned_exe_artifact_id }}'
+          wait-for-completion: true
+          output-artifact-directory: signed-exe
+
+      - name: Verify Authenticode signature
+        if: steps.check-signpath.outputs.can_sign == 'true'
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path signed-exe -Filter *.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "Signed executable not found in signed-exe/" }
+          $sig = Get-AuthenticodeSignature -FilePath $exe.FullName
+          $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+          if ($sig.Status -ne 'Valid') {
+            throw "Authenticode signature verification failed: $($sig.Status) - $($sig.StatusMessage)"
+          }
+
+      - name: Download unsigned binary (fallback when SignPath is not yet configured)
+        if: steps.check-signpath.outputs.can_sign != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-rustpix-exe
+          path: signed-exe
+
+      - name: Package Release ZIP & SHA256SUMS
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path signed-exe -Filter *.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "Release executable not found in signed-exe/" }
+          .\scripts\package-portable.ps1 -SkipBuild -BinaryPath $exe.FullName
+
+      - name: Upload Signed Release ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RustPix-Portable-win-x64-release
+          path: |
+            dist/RustPix-Portable-win-x64.zip
+            dist/SHA256SUMS.txt
           retention-days: 30
 
       - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/RustPix-Portable-win-x64.zip
+          files: |
+            dist/RustPix-Portable-win-x64.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true

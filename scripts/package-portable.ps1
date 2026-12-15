@@ -1,5 +1,6 @@
-﻿param(
-    [switch]$SkipBuild
+param(
+    [switch]$SkipBuild,
+    [string]$BinaryPath = ""
 )
 
 Set-StrictMode -Version Latest
@@ -36,7 +37,11 @@ try {
         }
     }
 
-    $ExeSource = Join-Path $RootDir "src-tauri\target\release\rustpix.exe"
+    if (-not [string]::IsNullOrWhiteSpace($BinaryPath)) {
+        $ExeSource = $BinaryPath
+    } else {
+        $ExeSource = Join-Path $RootDir "src-tauri\target\release\rustpix.exe"
+    }
     if (-not (Test-Path $ExeSource)) {
         throw "Khong tim thay file thuc thi tai: $ExeSource"
     }
@@ -67,6 +72,7 @@ try {
   "jpeg_bg_color": "#FFFFFF",
   "rename_pattern": "{name}",
   "preserve_folder_structure": true,
+  "output_mode": "dedicated",
   "overwrite_original": false,
   "output_dir": null,
   "png_preset": 2,
@@ -97,7 +103,8 @@ try {
     "port": 3845
   },
   "minimize_to_tray": true,
-  "theme": "system"
+  "theme": "system",
+  "language": "auto"
 }
 '@
     Set-Content -Path (Join-Path $PortableDir "config.json") -Value $DefaultConfig -Encoding UTF8
@@ -124,10 +131,25 @@ RustPix - 100% Portable Edition (Offline Ready)
 '@
     Set-Content -Path (Join-Path $PortableDir "README-PORTABLE.txt") -Value $PortableNotes -Encoding UTF8
 
+    foreach ($DocFile in @("LICENSE", "THIRD_PARTY_LICENSES.md", "CODE_SIGNING_POLICY.md")) {
+        $SrcDoc = Join-Path $RootDir $DocFile
+        if (Test-Path $SrcDoc) {
+            Copy-Item -Path $SrcDoc -Destination (Join-Path $PortableDir $DocFile) -Force
+        }
+    }
+
     if (Test-Path $ZipPath) {
         Remove-Item -Force $ZipPath
     }
     Compress-Archive -Path "$PortableDir\*" -DestinationPath $ZipPath -Force
+
+    $ShaFile = Join-Path $DistRoot "SHA256SUMS.txt"
+    $ExeHash = (Get-FileHash -Path $TargetExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $ZipHash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    @(
+        "$ExeHash  RustPix.exe"
+        "$ZipHash  RustPix-Portable-win-x64.zip"
+    ) | Set-Content -Path $ShaFile -Encoding UTF8
 
     $ExeSizeMb = [Math]::Round((Get-Item $TargetExe).Length / 1MB, 2)
     $ZipSizeMb = [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
@@ -136,6 +158,7 @@ RustPix - 100% Portable Edition (Offline Ready)
     Write-Host "Dong goi Portable thanh cong!" -ForegroundColor Green
     Write-Host "  Thu muc Portable : $PortableDir ($ExeSizeMb MB exe)"
     Write-Host "  Goi ZIP Portable : $ZipPath ($ZipSizeMb MB)"
+    Write-Host "  SHA-256 Checksums: $ShaFile"
 }
 finally {
     Pop-Location

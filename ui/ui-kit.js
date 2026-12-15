@@ -47,7 +47,10 @@
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "rp-toast-close";
-    closeBtn.setAttribute("aria-label", "Đóng thông báo");
+    closeBtn.setAttribute(
+      "aria-label",
+      window.RustPixI18n?.t("dlg.toastCloseAria") || "Đóng thông báo",
+    );
     closeBtn.textContent = "×";
 
     const bar = document.createElement("span");
@@ -349,11 +352,11 @@
   }
 
   function showDialog({
-    title = "Thông báo",
+    title = window.RustPixI18n?.t("dlg.defaultTitle") || "Thông báo",
     message = "",
     tone = "info",
-    confirmText = "Đồng ý",
-    cancelText = "Hủy",
+    confirmText = window.RustPixI18n?.t("dlg.ok") || "Đồng ý",
+    cancelText = window.RustPixI18n?.t("dlg.cancel") || "Hủy",
     showCancel = true,
   } = {}) {
     if (dialogResolver) resolveDialog(false);
@@ -393,11 +396,11 @@
   function confirm(opts) {
     const cfg = typeof opts === "string" ? { message: opts } : opts || {};
     return showDialog({
-      title: cfg.title || "Xác nhận thao tác",
+      title: cfg.title || window.RustPixI18n?.t("dlg.confirmTitle") || "Xác nhận thao tác",
       message: cfg.message || "",
       tone: cfg.tone || "warning",
-      confirmText: cfg.confirmText || "Xác nhận",
-      cancelText: cfg.cancelText || "Hủy",
+      confirmText: cfg.confirmText || window.RustPixI18n?.t("dlg.confirm") || "Xác nhận",
+      cancelText: cfg.cancelText || window.RustPixI18n?.t("dlg.cancel") || "Hủy",
       showCancel: true,
     });
   }
@@ -405,10 +408,10 @@
   function alert(opts) {
     const cfg = typeof opts === "string" ? { message: opts } : opts || {};
     return showDialog({
-      title: cfg.title || "Thông báo",
+      title: cfg.title || window.RustPixI18n?.t("dlg.defaultTitle") || "Thông báo",
       message: cfg.message || "",
       tone: cfg.tone || "info",
-      confirmText: cfg.confirmText || "Đã hiểu",
+      confirmText: cfg.confirmText || window.RustPixI18n?.t("dlg.understood") || "Đã hiểu",
       showCancel: false,
     });
   }

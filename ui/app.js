@@ -5,11 +5,24 @@
   const getCurrentWebview = tauri?.webview?.getCurrentWebview;
 
   const VIEW_TITLES = {
-    optimize: "Tối ưu ảnh",
-    transform: "Biến đổi & Dấu",
-    automation: "Tự động hóa",
-    presets: "Presets",
-    settings: "Cài đặt",
+    optimize: "optimize",
+    transform: "transform",
+    automation: "automation",
+    presets: "presets",
+    settings: "settings",
+  };
+  const t = (key, vars) => (window.RustPixI18n ? window.RustPixI18n.t(key, vars) : key);
+  const getPresetDisplayName = (preset) => {
+    if (preset?.builtin && preset.id && window.RustPixI18n?.hasKey(`pre.builtin.${preset.id}.name`)) {
+      return t(`pre.builtin.${preset.id}.name`);
+    }
+    return preset?.name || "";
+  };
+  const getPresetDisplayDesc = (preset) => {
+    if (preset?.builtin && preset.id && window.RustPixI18n?.hasKey(`pre.builtin.${preset.id}.desc`)) {
+      return t(`pre.builtin.${preset.id}.desc`);
+    }
+    return preset?.description || t("pre.customDescFallback");
   };
 
   const DEFAULT_PRESETS = [
@@ -270,6 +283,7 @@
 
     // View 5: Settings
     themeSegmented: document.getElementById("theme-segmented"),
+    langSegmented: document.getElementById("lang-segmented"),
     settingsOutputDir: document.getElementById("settings-output-dir"),
     btnPickOutputDir: document.getElementById("btn-pick-output-dir"),
     btnClearOutputDir: document.getElementById("btn-clear-output-dir"),
@@ -385,6 +399,7 @@
     },
     minimize_to_tray: true,
     theme: "system",
+    language: "auto",
     stats: {
       total_images: 0,
       total_original_bytes: 0,
@@ -495,7 +510,7 @@
   function switchView(viewName) {
     if (!VIEW_TITLES[viewName]) return;
     activeView = viewName;
-    els.topbarViewTitle.textContent = VIEW_TITLES[viewName];
+    els.topbarViewTitle.textContent = t(`nav.${viewName}`);
 
     document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === viewName);
@@ -520,9 +535,9 @@
     document.documentElement.setAttribute("data-theme", resolvedDark ? "dark" : "light");
 
     const metaMap = {
-      system: { icon: "🌓", label: "Hệ thống" },
-      light: { icon: "☀️", label: "Sáng" },
-      dark: { icon: "🌙", label: "Tối" },
+      system: { icon: "🌓", label: t("theme.system") },
+      light: { icon: "☀️", label: t("theme.light") },
+      dark: { icon: "🌙", label: t("theme.dark") },
     };
     els.themeCycleIcon.textContent = metaMap[cleanMode].icon;
     els.themeCycleLabel.textContent = metaMap[cleanMode].label;
@@ -620,10 +635,61 @@
     }
   }
 
+  function applyLanguage(mode) {
+    const clean = mode === "vi" || mode === "en" ? mode : "auto";
+    currentConfig.language = clean;
+    window.RustPixI18n?.setLanguage(clean);
+
+    document.querySelectorAll('input[name="lang-mode"]').forEach((inp) => {
+      inp.checked = inp.value === clean;
+    });
+
+    if (els.topbarViewTitle) {
+      els.topbarViewTitle.textContent = t(`nav.${activeView}`);
+    }
+    applyTheme(currentConfig.theme || "system");
+    renderUsageStats(currentConfig.stats);
+    syncConditionalUi();
+    if (els.pngPresetSlider && els.pngPresetVal) {
+      els.pngPresetVal.textContent = t("tf.png.val", { val: els.pngPresetSlider.value });
+    }
+    if (els.contextMenuStatus && els.contextMenuEnabled) {
+      els.contextMenuStatus.textContent = els.contextMenuEnabled.checked
+        ? t("set.port.ctxOn")
+        : t("set.port.ctxOff");
+    }
+    renderQuickPresetStrip();
+    renderPresetList();
+    renderResultsTable();
+
+    if (samplePreviewCache && els.samplePreviewStats) {
+      const pct = Number(samplePreviewCache.saved_percent || 0);
+      els.samplePreviewStats.textContent = samplePreviewCache.kept_original
+        ? t("sample.keptOriginal")
+        : t("sample.stats", {
+            orig: formatBytes(samplePreviewCache.original_size),
+            newSize: formatBytes(samplePreviewCache.new_size),
+            pct: pct.toFixed(1),
+            fmt: samplePreviewCache.output_format,
+            q: samplePreviewCache.used_quality,
+          });
+    }
+
+    if (invoke) {
+      if (typeof refreshWatchStatus === "function") refreshWatchStatus();
+      if (typeof refreshApiStatus === "function") refreshApiStatus();
+    } else {
+      if (els.headerWatchText) els.headerWatchText.textContent = t("auto.watch.pillOff");
+      if (els.watchStatusBadge) els.watchStatusBadge.textContent = t("auto.watch.waiting");
+      if (els.headerApiText) els.headerApiText.textContent = t("auto.api.pillOff");
+      if (els.apiStatusBadge) els.apiStatusBadge.textContent = t("auto.api.off");
+    }
+  }
+
   // --- Conditional UI, Reminders, Stats & Save Mode ---
   function renderUsageStats(stats) {
     const s = stats || currentConfig.stats || {};
-    els.statTotalImages.textContent = `${Number(s.total_images || 0)} ảnh`;
+    els.statTotalImages.textContent = t("set.stats.imgUnit", { count: Number(s.total_images || 0) });
     els.statTotalOrig.textContent = formatBytes(Number(s.total_original_bytes || 0));
     els.statTotalSaved.textContent = formatBytes(Number(s.total_saved_bytes || 0));
   }
@@ -654,15 +720,15 @@
     els.overwriteWarningBox.classList.toggle("hidden", saveMode !== "overwrite");
 
     const effectiveDedicated =
-      currentConfig.output_dir || defaultOutputDir || "RustPix_Output/ (cạnh RustPix.exe)";
+      currentConfig.output_dir || defaultOutputDir || t("opt.dedicatedDefaultShort");
     const hasCustomDir = saveMode === "dedicated" && Boolean(currentConfig.output_dir);
     els.customDirInlineLabel.textContent = effectiveDedicated;
     els.customDirInlineLabel.title = effectiveDedicated;
     els.settingsOutputDir.textContent = currentConfig.output_dir
       ? currentConfig.output_dir
       : defaultOutputDir
-        ? `${defaultOutputDir} (Mặc định)`
-        : "Mặc định: RustPix_Output/ cạnh RustPix.exe";
+        ? t("opt.dedicatedDefaultLabel", { dir: defaultOutputDir })
+        : t("opt.dedicatedDefaultFallback");
     els.settingsOutputDir.title = effectiveDedicated;
 
     // Topbar reminders & sidebar dots
@@ -756,6 +822,7 @@
       },
       minimize_to_tray: Boolean(els.minimizeToTray.checked),
       theme: currentConfig.theme || "system",
+      language: currentConfig.language || "auto",
       stats: currentConfig.stats || { total_images: 0, total_original_bytes: 0, total_saved_bytes: 0 },
     };
   }
@@ -800,7 +867,7 @@
 
     const pngP = Math.min(6, Math.max(0, currentConfig.png_preset ?? 2));
     els.pngPresetSlider.value = String(pngP);
-    els.pngPresetVal.textContent = `Mức ${pngP}`;
+    els.pngPresetVal.textContent = t("tf.png.val", { val: pngP });
 
     els.normalizeSrgb.checked = currentConfig.normalize_srgb !== false;
     els.preserveCopyright.checked = Boolean(currentConfig.preserve_copyright);
@@ -832,7 +899,7 @@
       els.wmImageLabel.textContent = name || wm.image_path;
       els.wmImageLabel.title = wm.image_path;
     } else {
-      els.wmImageLabel.textContent = "Chưa chọn ảnh";
+      els.wmImageLabel.textContent = t("tf.wm.noLogo");
       els.wmImageLabel.title = "";
     }
     setWatermarkPosition(wm.position || "bottom-right");
@@ -840,7 +907,7 @@
     const wf = currentConfig.watch_folder;
     els.watchEnabled.checked = Boolean(wf.enabled);
     els.watchRecursive.checked = wf.recursive !== false;
-    els.watchFolderPath.textContent = wf.folder_path || "Chưa chọn thư mục";
+    els.watchFolderPath.textContent = wf.folder_path || t("auto.watch.noFolder");
     els.watchFolderPath.title = wf.folder_path || "";
 
     const apiCfg = currentConfig.http_api;
@@ -848,6 +915,7 @@
     els.apiPort.value = String(apiCfg.port ?? 3845);
     updateApiSnippets(apiCfg.host || "127.0.0.1", apiCfg.port ?? 3845);
 
+    applyLanguage(currentConfig.language || "auto");
     applyTheme(currentConfig.theme || "system");
     renderUsageStats(currentConfig.stats);
     syncConditionalUi();
@@ -937,11 +1005,11 @@
     const pct = totalOrig > 0 ? (saved / totalOrig) * 100 : 0;
     els.summaryFooter.classList.remove("hidden");
     els.footerStats.innerHTML = `
-      <span>Số ảnh: <strong>${okCount + keptCount}</strong></span>
-      <span>Tổng gốc: <strong>${formatBytes(totalOrig)}</strong></span>
-      <span>Tổng mới: <strong>${formatBytes(totalNew)}</strong></span>
+      <span>${t("footer.count")} <strong>${okCount + keptCount}</strong></span>
+      <span>${t("footer.orig")} <strong>${formatBytes(totalOrig)}</strong></span>
+      <span>${t("footer.new")} <strong>${formatBytes(totalNew)}</strong></span>
     `;
-    els.footerSaved.textContent = `Tiết kiệm ${formatBytes(Math.max(0, saved))} (${pct.toFixed(1)}%)`;
+    els.footerSaved.textContent = t("footer.saved", { size: formatBytes(Math.max(0, saved)), pct: pct.toFixed(1) });
   }
 
   function buildMetaPills(res, sourceTag) {
@@ -1038,13 +1106,13 @@
       let savedHtml = "";
 
       if (isQueued) {
-        badgeHtml = `<span class="badge badge-info">Chờ nén</span>`;
-        savedHtml = `<span style="color:var(--text-muted);font-size:12px;">Chờ bạn bấm nén</span>`;
+        badgeHtml = `<span class="badge badge-info">${t("tbl.statusQueued")}</span>`;
+        savedHtml = `<span style="color:var(--text-muted);font-size:12px;">${t("tbl.awaitingConfirm")}</span>`;
       } else if (res.status === "error") {
-        badgeHtml = `<span class="badge badge-danger">Lỗi</span>`;
-        savedHtml = `<span style="color:var(--danger-text);font-size:12px;">${escapeHtml(res.error || "Thất bại")}</span>`;
+        badgeHtml = `<span class="badge badge-danger">${t("tbl.statusError")}</span>`;
+        savedHtml = `<span style="color:var(--danger-text);font-size:12px;">${escapeHtml(res.error || t("tbl.statusFailed"))}</span>`;
       } else if (res.kept_original) {
-        badgeHtml = `<span class="badge badge-warn">Giữ nguyên</span>`;
+        badgeHtml = `<span class="badge badge-warn">${t("tbl.statusKept")}</span>`;
         savedHtml = `<span class="tabular-nums" style="color:var(--warning-text);font-weight:600;">0.0%</span>`;
       } else {
         const pct = Number(res.saved_percent || 0);
@@ -1060,28 +1128,28 @@
             : "";
       const copyImgBtn =
         !isQueued && canCompare
-          ? `<button type="button" class="btn btn-sm btn-copy-img" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
+          ? `<button type="button" class="btn btn-sm btn-copy-img" title="${t("tbl.btnCopyTitle")}">${t("tbl.btnCopy")}</button>`
           : "";
       const copyB64Btn =
         !isQueued && canCompare
-          ? `<button type="button" class="btn btn-sm btn-copy-b64" title="Copy Data URI Base64">B64</button>`
+          ? `<button type="button" class="btn btn-sm btn-copy-b64" title="${t("tbl.btnB64Title")}">B64</button>`
           : "";
       const exifBtn = res.input_path
-        ? `<button type="button" class="btn btn-sm btn-exif" title="Soi EXIF / GPS ảnh gốc">EXIF</button>`
+        ? `<button type="button" class="btn btn-sm btn-exif" title="${t("tbl.btnExifTitle")}">EXIF</button>`
         : "";
       const revealBtn =
         !isQueued && canCompare
-          ? `<button type="button" class="btn btn-sm btn-reveal" title="Mở file trong Explorer">Mở</button>`
+          ? `<button type="button" class="btn btn-sm btn-reveal" title="${t("tbl.btnRevealTitle")}">${t("tbl.btnReveal")}</button>`
           : "";
       const compareBtn = canCompare
-        ? `<button type="button" class="btn btn-sm btn-primary btn-compare">${isQueued ? "Xem thử" : "So sánh"}</button>`
+        ? `<button type="button" class="btn btn-sm btn-primary btn-compare">${isQueued ? t("tbl.btnPreview") : t("tbl.btnCompare")}</button>`
         : "";
       const removeQueueBtn = isQueued
-        ? `<button type="button" class="btn btn-sm btn-danger-soft btn-remove-queue" title="Bỏ ảnh khỏi hàng đợi">×</button>`
+        ? `<button type="button" class="btn btn-sm btn-danger-soft btn-remove-queue" title="${t("tbl.btnRemoveQueueTitle")}">×</button>`
         : "";
       const copySrcsetBtn =
         !isQueued && res.srcset_attr
-          ? `<button type="button" class="btn btn-sm btn-copy-srcset" title="Copy thuộc tính HTML srcset">srcset</button>`
+          ? `<button type="button" class="btn btn-sm btn-copy-srcset" title="${t("tbl.btnCopySrcsetTitle")}">srcset</button>`
           : "";
 
       tr.innerHTML = `
@@ -1140,7 +1208,7 @@
           try {
             await navigator.clipboard.writeText(res.srcset_attr);
             const old = copyBtn.textContent;
-            copyBtn.textContent = "Đã copy!";
+            copyBtn.textContent = t("tbl.btnCopied");
             setTimeout(() => { copyBtn.textContent = old; }, 1200);
           } catch (err) {
             console.error("Clipboard error:", err);
@@ -1155,11 +1223,11 @@
         try {
           await invoke("copy_image_to_clipboard", { path: res.output_path });
           const old = copyImgBtnEl.textContent;
-          copyImgBtnEl.textContent = "Đã copy!";
-          showToast(`Đã copy "${res.file_name}" vào Clipboard.`, "success");
+          copyImgBtnEl.textContent = t("tbl.btnCopied");
+          showToast(t("toast.copyImg", { name: res.file_name }), "success");
           setTimeout(() => { copyImgBtnEl.textContent = old; }, 1200);
         } catch (err) {
-          showToast(`Không thể copy ảnh: ${err}`, "error");
+          showToast(t("toast.copyImgErr", { err }), "error");
         }
       });
 
@@ -1172,10 +1240,10 @@
           await navigator.clipboard.writeText(dataUri);
           const old = copyB64BtnEl.textContent;
           copyB64BtnEl.textContent = "OK!";
-          showToast(`Đã copy Base64 Data URI (${res.file_name}).`, "success");
+          showToast(t("toast.copyB64", { name: res.file_name }), "success");
           setTimeout(() => { copyB64BtnEl.textContent = old; }, 1200);
         } catch (err) {
-          showToast(`Không thể copy Base64: ${err}`, "error");
+          showToast(t("toast.copyB64Err", { err }), "error");
         }
       });
 
@@ -1192,7 +1260,7 @@
         try {
           await invoke("reveal_in_explorer", { path: res.output_path });
         } catch (err) {
-          showToast(`Không thể mở thư mục: ${err}`, "error");
+          showToast(t("toast.openDirErr", { err }), "error");
         }
       });
 
@@ -1243,13 +1311,13 @@
       }
     }
     if (queueItems.length === 0) {
-      showToast("Không có danh sách ảnh hợp lệ để nén lại.", "info");
+      showToast(t("toast.noReopt"), "info");
       return;
     }
     await startOptimization(
       queueItems.map((x) => x.input_path),
       queueItems,
-      { title: "Xác nhận nén lại toàn bộ", confirmText: "Nén lại tất cả" },
+      { title: t("dlg.reoptTitle"), confirmText: t("dlg.reoptConfirm") },
     );
   }
 
@@ -1267,20 +1335,27 @@
       targetDir = currentConfig.output_dir || defaultOutputDir || null;
     }
     if (!targetDir) {
-      showToast("Chưa có thư mục kết quả để mở.", "info");
+      showToast(t("toast.noResultDir"), "info");
       return;
     }
     try {
       await invoke("reveal_in_explorer", { path: targetDir });
     } catch (err) {
-      showToast(`Không thể mở thư mục: ${err}`, "error");
+      showToast(t("toast.openDirErr", { err }), "error");
     }
   }
 
   // --- Presets (Quick Strip + Full Card Grid) ---
   function summarizePresetSettings(s) {
     const tags = [];
-    const fmtMap = { original: "Gốc", auto: "Tự động", jpeg: "JPEG", png: "PNG", webp: "WebP", avif: "AVIF" };
+    const fmtMap = {
+      original: t("opt.fmtShort.original"),
+      auto: t("opt.fmtShort.auto"),
+      jpeg: "JPEG",
+      png: "PNG",
+      webp: "WebP",
+      avif: "AVIF",
+    };
     tags.push(fmtMap[s.output_format] || s.output_format);
     if (s.target_size_kb) tags.push(`≤${s.target_size_kb}KB`);
     else tags.push(s.dssim_enabled ? `DSSIM ${s.dssim_target}` : `Q${s.quality}`);
@@ -1309,7 +1384,7 @@
     }
     applyConfigToUi(next);
     scheduleSaveConfig(false);
-    showToast(`Đã áp dụng Preset "${preset.name}".`, "success");
+    showToast(t("toast.presetApplied", { name: getPresetDisplayName(preset) }), "success");
   }
 
   function renderQuickPresetStrip() {
@@ -1320,8 +1395,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `preset-chip ${currentConfig.active_preset_id === preset.id ? "active" : ""}`;
-      btn.textContent = preset.name;
-      btn.title = preset.description || preset.name;
+      btn.textContent = getPresetDisplayName(preset);
+      btn.title = getPresetDisplayDesc(preset) || getPresetDisplayName(preset);
       btn.addEventListener("click", () => applyPreset(preset));
       els.quickPresetStrip.appendChild(btn);
     }
@@ -1329,10 +1404,12 @@
 
   function duplicatePreset(preset) {
     const id = `custom-${Date.now()}`;
+    const displayName = getPresetDisplayName(preset);
+    const displayDesc = getPresetDisplayDesc(preset);
     const copy = {
       id,
-      name: `${preset.name} (Bản sao)`,
-      description: preset.description || "Nhân bản từ Preset",
+      name: `${displayName} ${t("pre.copySuffix")}`,
+      description: displayDesc || t("pre.dupDescFallback"),
       builtin: false,
       settings: structuredClone(preset.settings || {}),
     };
@@ -1340,16 +1417,16 @@
     renderQuickPresetStrip();
     renderPresetList();
     scheduleSaveConfig(false);
-    showToast(`Đã nhân bản Preset "${preset.name}".`, "success");
+    showToast(t("toast.presetDuplicated", { name: displayName }), "success");
   }
 
   async function deleteCustomPreset(id) {
     const preset = (currentConfig.presets || []).find((p) => p.id === id);
     const ok = await window.RustPixUI.confirm({
-      title: "Xóa Preset tùy chỉnh?",
-      message: `Bạn có chắc muốn xóa Preset "${preset?.name || id}" không?`,
+      title: t("dlg.delPresetTitle"),
+      message: t("dlg.delPresetMsg", { name: preset ? getPresetDisplayName(preset) : id }),
       tone: "danger",
-      confirmText: "Xóa Preset",
+      confirmText: t("dlg.delPresetBtn"),
     });
     if (!ok) return;
 
@@ -1360,7 +1437,7 @@
     renderQuickPresetStrip();
     renderPresetList();
     scheduleSaveConfig(false);
-    showToast("Đã xóa Preset tùy chỉnh.", "info");
+    showToast(t("toast.presetDeleted"), "info");
   }
 
   function renderPresetList() {
@@ -1374,33 +1451,33 @@
       card.className = `preset-card ${isActive ? "active" : ""}`;
 
       const tagsHtml = summarizePresetSettings(preset.settings || {})
-        .map((t) => `<span class="badge badge-neutral tabular-nums">${escapeHtml(t)}</span>`)
+        .map((tag) => `<span class="badge badge-neutral tabular-nums">${escapeHtml(tag)}</span>`)
         .join("");
 
       const originBadge = preset.builtin
-        ? `<span class="badge badge-info">Mặc định</span>`
-        : `<span class="badge badge-violet">Tùy chỉnh</span>`;
+        ? `<span class="badge badge-info">${t("pre.defaultBadge")}</span>`
+        : `<span class="badge badge-violet">${t("pre.customBadge")}</span>`;
 
       const delBtnHtml = preset.builtin
         ? ""
-        : `<button type="button" class="btn btn-sm btn-danger-soft btn-del-preset">Xóa</button>`;
+        : `<button type="button" class="btn btn-sm btn-danger-soft btn-del-preset">${t("pre.del")}</button>`;
 
       card.innerHTML = `
         <div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <strong style="font-size:14px;color:var(--text-primary);">${escapeHtml(preset.name)}</strong>
+            <strong style="font-size:14px;color:var(--text-primary);">${escapeHtml(getPresetDisplayName(preset))}</strong>
             <div class="inline-group" style="gap:4px;">
-              ${isActive ? `<span class="badge badge-success">Đang dùng</span>` : ""}
+              ${isActive ? `<span class="badge badge-success">${t("pre.inUse")}</span>` : ""}
               ${originBadge}
             </div>
           </div>
-          <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">${escapeHtml(preset.description || "Cấu hình tùy chỉnh")}</p>
+          <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);">${escapeHtml(getPresetDisplayDesc(preset))}</p>
           <div class="meta-pills" style="margin-top:8px;">${tagsHtml}</div>
         </div>
         <div class="inline-group" style="justify-content:flex-end;gap:6px;padding-top:4px;border-top:1px solid var(--border-subtle);">
-          <button type="button" class="btn btn-sm btn-dup-preset">Nhân bản</button>
+          <button type="button" class="btn btn-sm btn-dup-preset">${t("pre.dup")}</button>
           ${delBtnHtml}
-          <button type="button" class="btn btn-sm btn-primary btn-apply-preset">Áp dụng</button>
+          <button type="button" class="btn btn-sm btn-primary btn-apply-preset">${t("pre.apply")}</button>
         </div>
       `;
 
@@ -1418,10 +1495,10 @@
   function saveNewCustomPreset() {
     const name = els.newPresetName.value.trim();
     if (!name) {
-      showToast("Vui lòng nhập tên Preset.", "error");
+      showToast(t("toast.presetNeedName"), "error");
       return;
     }
-    const desc = els.newPresetDesc.value.trim() || "Cấu hình lưu từ RustPix";
+    const desc = els.newPresetDesc.value.trim() || t("pre.savedDescFallback");
     const opts = readOptionsFromUi();
     const id = `custom-${Date.now()}`;
     const newItem = {
@@ -1460,7 +1537,7 @@
     renderQuickPresetStrip();
     renderPresetList();
     scheduleSaveConfig(false);
-    showToast(`Đã lưu Preset "${name}".`, "success");
+    showToast(t("toast.presetSaved", { name }), "success");
   }
 
   // --- Watch Folder UI ---
@@ -1476,7 +1553,7 @@
 
     if (st.error) {
       els.headerWatchDot.className = "dot dot-err";
-      els.headerWatchText.textContent = "Watch: Lỗi";
+      els.headerWatchText.textContent = t("auto.watch.pillErr");
       els.pillWatchNav.title = els.headerWatchText.textContent;
       els.watchStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
       syncConditionalUi();
@@ -1486,15 +1563,15 @@
     if (st.active) {
       const folderName = (st.folder_path || "").split(/[\\/]/).pop() || "Folder";
       els.headerWatchDot.className = "dot dot-ok";
-      els.headerWatchText.textContent = `Watch: ${folderName} (${st.processed_count})`;
+      els.headerWatchText.textContent = t("auto.watch.pillActive", { name: folderName, count: st.processed_count });
       els.pillWatchNav.title = els.headerWatchText.textContent;
-      els.watchStatusBadge.innerHTML = `<span style="color:var(--success-text);font-weight:700;">Đang giám sát</span> &bull; Đã nén ${st.processed_count} ảnh`;
+      els.watchStatusBadge.innerHTML = `<span style="color:var(--success-text);font-weight:700;">${t("auto.watch.activeHtml")}</span> &bull; ${t("auto.watch.activeCount", { count: st.processed_count })}`;
     } else {
       els.headerWatchDot.className = "dot dot-idle";
-      els.headerWatchText.textContent = "Watch: Tắt";
+      els.headerWatchText.textContent = t("auto.watch.pillOff");
       els.pillWatchNav.title = els.headerWatchText.textContent;
       els.watchStatusBadge.textContent =
-        st.processed_count > 0 ? `Tạm dừng (${st.processed_count} ảnh)` : "Chờ kích hoạt";
+        st.processed_count > 0 ? t("auto.watch.paused", { count: st.processed_count }) : t("auto.watch.waiting");
     }
     syncConditionalUi();
   }
@@ -1508,7 +1585,7 @@
     try {
       const status = await invoke("configure_watch_folder", { watch, options: opts });
       renderWatchStatus(status);
-      if (status.active) showToast("Đã bật Watch Folder chạy ngầm.", "success");
+      if (status.active) showToast(t("toast.watchEnabled"), "success");
     } catch (err) {
       els.watchEnabled.checked = false;
       currentConfig.watch_folder.enabled = false;
@@ -1533,7 +1610,7 @@
 
     if (st.error) {
       els.headerApiDot.className = "dot dot-err";
-      els.headerApiText.textContent = "API: Lỗi";
+      els.headerApiText.textContent = t("auto.api.pillErr");
       els.pillApiNav.title = els.headerApiText.textContent;
       els.apiStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
       syncConditionalUi();
@@ -1542,14 +1619,14 @@
 
     if (st.active) {
       els.headerApiDot.className = "dot dot-info";
-      els.headerApiText.textContent = `API: :${st.port} (${st.request_count})`;
+      els.headerApiText.textContent = t("auto.api.pillActive", { port: st.port, count: st.request_count });
       els.pillApiNav.title = els.headerApiText.textContent;
-      els.apiStatusBadge.innerHTML = `<span style="color:var(--info-text);font-weight:700;">Đang chạy</span> &bull; ${st.request_count} request`;
+      els.apiStatusBadge.innerHTML = `<span style="color:var(--info-text);font-weight:700;">${t("auto.api.runningHtml")}</span> &bull; ${st.request_count} request`;
     } else {
       els.headerApiDot.className = "dot dot-idle";
-      els.headerApiText.textContent = "API: Tắt";
+      els.headerApiText.textContent = t("auto.api.pillOff");
       els.pillApiNav.title = els.headerApiText.textContent;
-      els.apiStatusBadge.textContent = "Đang tắt";
+      els.apiStatusBadge.textContent = t("auto.api.off");
     }
     syncConditionalUi();
   }
@@ -1562,7 +1639,7 @@
       const status = await invoke("configure_http_api", { api: opts.http_api, options: opts });
       renderApiStatus(status);
       if (status.active) {
-        showToast(`Local HTTP API đang lắng nghe tại ${status.url}`, "success");
+        showToast(t("toast.apiListening", { url: status.url }), "success");
       }
     } catch (err) {
       els.apiEnabled.checked = false;
@@ -1587,16 +1664,16 @@
       const resp = await fetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      showToast(`API hoạt động bình thường (${data.app} v${data.version})`, "success");
+      showToast(t("toast.apiHealthy", { app: data.app, ver: data.version }), "success");
     } catch (err) {
-      showToast(`Không kết nối được ${url}: ${err}`, "error");
+      showToast(t("toast.apiConnectErr", { url, err }), "error");
     }
   }
 
   // --- Clipboard Paste ---
   async function handleClipboardPaste() {
     if (!invoke) {
-      showToast("Chức năng Clipboard cần chạy trong cửa sổ Tauri.", "error");
+      showToast(t("toast.clipNeedTauri"), "error");
       return;
     }
     if (isProcessing) return;
@@ -1608,7 +1685,11 @@
       switchView("optimize");
       addResultItem(res, { sourceTag: "clipboard" });
       showToast(
-        `Đã nén ảnh Clipboard (${formatBytes(res.original_size)} → ${formatBytes(res.new_size)}, tiết kiệm ${res.saved_percent.toFixed(1)}%) & copy lại vào Clipboard!`,
+        t("toast.clipDone", {
+          orig: formatBytes(res.original_size),
+          newSize: formatBytes(res.new_size),
+          pct: res.saved_percent.toFixed(1),
+        }),
         "success",
       );
     } catch (err) {
@@ -1675,14 +1756,14 @@
 
     els.compareModal.classList.remove("hidden");
     els.cmpLoading.classList.remove("hidden");
-    els.cmpLoading.textContent = "Đang tải ảnh so sánh...";
+    els.cmpLoading.textContent = t("cmp.loading");
     els.cmpCanvas.classList.add("hidden");
     els.cmpDivider.classList.add("hidden");
 
     els.cmpTitle.textContent = res.file_name;
     if (res.status === "queued") {
-      els.cmpMeta.textContent = `${formatBytes(res.original_size)} • Xem thử tạm trên RAM`;
-      els.cmpLiveResult.textContent = "Đang nén thử tạm...";
+      els.cmpMeta.textContent = `${formatBytes(res.original_size)} • ${t("cmp.liveTempRam")}`;
+      els.cmpLiveResult.textContent = t("cmp.liveCalculating");
     } else {
       const dssimTxt =
         typeof res.measured_dssim === "number" ? ` • DSSIM ${res.measured_dssim.toFixed(4)}` : "";
@@ -1705,7 +1786,7 @@
           typeof preview.measured_dssim === "number"
             ? ` • DSSIM ${preview.measured_dssim.toFixed(4)}`
             : "";
-        els.cmpMeta.textContent = `${formatBytes(preview.original_size)} → ${formatBytes(preview.new_size)} (${preview.saved_percent.toFixed(1)}%)${dssimTxt} [Xem thử tạm]`;
+        els.cmpMeta.textContent = `${formatBytes(preview.original_size)} → ${formatBytes(preview.new_size)} (${preview.saved_percent.toFixed(1)}%)${dssimTxt} [${t("cmp.tempTag")}]`;
         els.cmpLiveResult.textContent = `${preview.output_format} Q${preview.used_quality} → ${formatBytes(preview.new_size)} (${preview.saved_percent.toFixed(1)}%)`;
         if (preview.used_quality > 0) {
           els.cmpLiveQuality.value = String(preview.used_quality);
@@ -1741,14 +1822,14 @@
       cmpState.fitZoom = computeFitZoom();
       setCompareZoom(cmpState.fitZoom, true);
     } catch (err) {
-      els.cmpLoading.textContent = `Không thể tải ảnh so sánh: ${err}`;
+      els.cmpLoading.textContent = t("cmp.loadErr", { err });
     }
   }
 
   function scheduleLivePreview() {
     if (!invoke || !cmpState.open || !cmpState.currentRes?.input_path) return;
     clearTimeout(livePreviewTimer);
-    els.cmpLiveResult.textContent = "Đang nén thử...";
+    els.cmpLiveResult.textContent = t("cmp.liveCalculating");
     livePreviewTimer = setTimeout(async () => {
       try {
         const opts = readOptionsFromUi();
@@ -1767,7 +1848,7 @@
         els.cmpLiveResult.textContent = `${live.output_format} Q${live.used_quality} → ${formatBytes(live.new_size)} (${live.saved_percent.toFixed(1)}%)`;
         els.cmpMeta.textContent = `${formatBytes(live.original_size)} → ${formatBytes(live.new_size)} (${live.saved_percent.toFixed(1)}%) [Live]`;
       } catch (err) {
-        els.cmpLiveResult.textContent = `Lỗi preview: ${err}`;
+        els.cmpLiveResult.textContent = t("cmp.liveErr", { err });
       }
     }, 180);
   }
@@ -1787,23 +1868,23 @@
   async function openExifModal(res) {
     if (!invoke || !res?.input_path) return;
     els.exifModal.classList.remove("hidden");
-    els.exifTitle.textContent = `Metadata: ${res.file_name}`;
+    els.exifTitle.textContent = t("exif.titleFile", { name: res.file_name });
     els.exifGpsAlert.classList.add("hidden");
-    els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span>Đang đọc metadata...</span></div>`;
+    els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span>${t("exif.loading")}</span></div>`;
     els.exifTagsBody.innerHTML = "";
 
     try {
       const info = await invoke("inspect_image_metadata", { path: res.input_path });
       els.exifGpsAlert.classList.toggle("hidden", !info.has_gps);
       const summaryItems = [
-        ["Định dạng", `${info.format} (${info.width}×${info.height})`],
-        ["Dung lượng gốc", formatBytes(info.file_size)],
-        ["ICC Profile", info.has_icc ? `Có (${formatBytes(info.icc_size)})` : "Không"],
-        ["Xoay EXIF", info.orientation ? `Orientation ${info.orientation}` : "Chuẩn (1)"],
-        ["Máy ảnh", [info.camera_make, info.camera_model].filter(Boolean).join(" ") || "Không có"],
-        ["Ngày chụp", info.date_taken || "Không có"],
-        ["Tác giả", info.artist || "Không có"],
-        ["Bản quyền", info.copyright || "Không có"],
+        [t("exif.kFormat"), `${info.format} (${info.width}×${info.height})`],
+        [t("exif.kSize"), formatBytes(info.file_size)],
+        [t("exif.kIcc"), info.has_icc ? t("exif.vYes", { size: formatBytes(info.icc_size) }) : t("exif.vNo")],
+        [t("exif.kOrient"), info.orientation ? `Orientation ${info.orientation}` : t("exif.vOrientStd")],
+        [t("exif.kCam"), [info.camera_make, info.camera_model].filter(Boolean).join(" ") || t("exif.vEmpty")],
+        [t("exif.kDate"), info.date_taken || t("exif.vEmpty")],
+        [t("exif.kAuthor"), info.artist || t("exif.vEmpty")],
+        [t("exif.kCopy"), info.copyright || t("exif.vEmpty")],
       ];
       els.exifSummaryGrid.innerHTML = summaryItems
         .map(([k, v]) => `<div class="shortcut-item"><span style="color:var(--text-muted);">${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`)
@@ -1811,10 +1892,10 @@
 
       if (info.tags && info.tags.length > 0) {
         els.exifTagsBody.innerHTML = info.tags
-          .map((t) => `<tr><td style="font-weight:600;width:36%;">${escapeHtml(t.tag)}</td><td style="word-break:break-word;">${escapeHtml(t.value)}</td></tr>`)
+          .map((tag) => `<tr><td style="font-weight:600;width:36%;">${escapeHtml(tag.tag)}</td><td style="word-break:break-word;">${escapeHtml(tag.value)}</td></tr>`)
           .join("");
       } else {
-        els.exifTagsBody.innerHTML = `<tr><td colspan="2" class="empty-cell" style="padding:18px !important;">Không có thẻ EXIF bổ sung trong ảnh này.</td></tr>`;
+        els.exifTagsBody.innerHTML = `<tr><td colspan="2" class="empty-cell" style="padding:18px !important;">${t("exif.none")}</td></tr>`;
       }
     } catch (err) {
       els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span style="color:var(--danger-text);">${escapeHtml(String(err))}</span></div>`;
@@ -1855,8 +1936,8 @@
     const hasQueued = resultItems.some((x) => x.res.status === "queued");
     showToast(
       hasQueued
-        ? "Đã áp dụng cấu hình Live Tuning. Nhấn \"Bắt đầu nén\" khi bạn sẵn sàng."
-        : "Đã áp dụng cấu hình Live Tuning vào bảng điều khiển.",
+        ? t("toast.liveAppliedQueued")
+        : t("toast.liveApplied"),
       "success",
     );
   });
@@ -1945,7 +2026,7 @@
       return;
     }
     els.samplePreviewCard.classList.remove("hidden");
-    els.btnStartBatch.textContent = `Bắt đầu nén (${queuedCount} ảnh)`;
+    els.btnStartBatch.textContent = t("sample.startCount", { count: queuedCount });
     els.btnStartBatch.disabled = isProcessing;
   }
 
@@ -1977,7 +2058,7 @@
     els.samplePreviewCard.classList.remove("hidden");
     els.samplePreviewName.textContent = fallbackItem.res.file_name;
     els.samplePreviewName.title = targetPath;
-    els.samplePreviewStats.textContent = `Đang tạo bản xem thử tạm trên RAM cho ${fallbackItem.res.file_name}...`;
+    els.samplePreviewStats.textContent = t("sample.loadingFile", { name: fallbackItem.res.file_name });
 
     try {
       const live = await invoke("preview_live_comparison", {
@@ -1989,20 +2070,26 @@
       els.samplePreviewThumb.src = live.after_data_url || live.before_data_url;
       const pct = Number(live.saved_percent || 0);
       const statusTxt = live.kept_original
-        ? "File gốc đã nhỏ tối ưu — sẽ giữ nguyên"
-        : `${formatBytes(live.original_size)} → ${formatBytes(live.new_size)} (tiết kiệm ${pct.toFixed(1)}%) • ${live.output_format} Q${live.used_quality}`;
+        ? t("sample.keptOriginal")
+        : t("sample.stats", {
+            orig: formatBytes(live.original_size),
+            newSize: formatBytes(live.new_size),
+            pct: pct.toFixed(1),
+            fmt: live.output_format,
+            q: live.used_quality,
+          });
       els.samplePreviewStats.textContent = statusTxt;
     } catch (err) {
       if (samplePreviewPath !== targetPath) return;
-      els.samplePreviewStats.textContent = `Không thể tạo bản xem thử: ${err}`;
+      els.samplePreviewStats.textContent = t("sample.error", { err });
     }
   }
 
   async function enqueueInputPaths(paths) {
     if (!invoke) {
       await window.RustPixUI.alert({
-        title: "Chế độ xem trước UI",
-        message: "Tính năng quét và xem thử ảnh cần chạy bên trong cửa sổ ứng dụng Desktop Tauri (RustPix.exe hoặc cargo tauri dev).",
+        title: t("dlg.previewModeTitle"),
+        message: t("dlg.previewModeScanMsg"),
         tone: "info",
       });
       return;
@@ -2016,7 +2103,7 @@
         options: readOptionsFromUi(),
       });
       if (!Array.isArray(scanned) || scanned.length === 0) {
-        showToast("Không tìm thấy ảnh hợp lệ (hoặc ảnh nằm trong thư mục đầu ra).", "info");
+        showToast(t("toast.scanNone"), "info");
         return;
       }
 
@@ -2074,15 +2161,15 @@
         }
         refreshSamplePreview(samplePreviewPath);
         showToast(
-          `Đã đưa ${addedCount} ảnh vào hàng đợi và tạo xem thử 1 ảnh (chưa lưu ra đĩa).`,
+          t("toast.enqueued", { count: addedCount }),
           "info",
         );
       } else {
-        showToast("Các ảnh này đã có sẵn trong hàng đợi.", "info");
+        showToast(t("toast.alreadyQueued"), "info");
       }
     } catch (err) {
       console.error("scan_input_paths failed:", err);
-      showToast(`Không thể quét đường dẫn: ${err}`, "error");
+      showToast(t("toast.scanErr", { err }), "error");
     }
   }
 
@@ -2102,31 +2189,31 @@
       }
     }
     if (queuedItems.length === 0) {
-      showToast("Chưa có ảnh nào đang chờ nén.", "info");
+      showToast(t("toast.noQueued"), "info");
       return;
     }
     await startOptimization(
       queuedItems.map((x) => x.input_path),
       queuedItems,
-      { title: "Xác nhận nén hàng loạt", confirmText: "Bắt đầu nén" },
+      { title: t("dlg.batchTitle"), confirmText: t("dlg.batchConfirm") },
     );
   }
 
   function describeOutputDestination(opts) {
     if (opts.overwrite_original || opts.output_mode === "overwrite") {
-      return "Ghi đè trực tiếp file gốc (thay thế file ban đầu)";
+      return t("dlg.destOverwrite");
     }
     if (opts.output_mode === "sibling") {
-      return "Thư mục ngang cấp (<tên>_optimized/ hoặc rustpix_output/)";
+      return t("dlg.destSibling");
     }
-    const dir = opts.output_dir || defaultOutputDir || "RustPix_Output/ (cạnh RustPix.exe)";
-    return `Thư mục riêng: ${dir}`;
+    const dir = opts.output_dir || defaultOutputDir || t("opt.dedicatedDefaultShort");
+    return t("dlg.destDedicated", { dir });
   }
 
   function describeCompressionSummary(opts) {
     const fmtMap = {
-      original: "Giữ định dạng gốc",
-      auto: "Tự động (Photo→JPG / Graphic→PNG)",
+      original: t("opt.fmt.original"),
+      auto: t("opt.fmt.auto"),
       jpeg: "JPEG",
       png: "PNG",
       webp: "WebP",
@@ -2148,34 +2235,34 @@
 
   async function confirmBatchRun({
     count,
-    title = "Xác nhận nén hàng loạt",
-    confirmText = "Bắt đầu nén",
+    title = t("dlg.batchTitle"),
+    confirmText = t("dlg.batchConfirm"),
     opts,
   }) {
     if (!window.RustPixUI?.confirm) return true;
     const isOverwrite = Boolean(opts.overwrite_original || opts.output_mode === "overwrite");
     const lines = [
-      `• Số lượng: ${count} ảnh`,
-      `• Cấu hình: ${describeCompressionSummary(opts)}`,
-      `• Đầu ra: ${describeOutputDestination(opts)}`,
+      t("dlg.lineCount", { count }),
+      t("dlg.lineConfig", { summary: describeCompressionSummary(opts) }),
+      t("dlg.lineDest", { dest: describeOutputDestination(opts) }),
     ];
     if (isOverwrite) {
-      lines.push("⚠️ Cảnh báo: File gốc ban đầu sẽ bị thay thế trực tiếp sau khi nén.");
+      lines.push(t("dlg.overwriteDangerNote"));
     }
     return window.RustPixUI.confirm({
       title,
       message: lines.join("\n"),
       tone: isOverwrite ? "danger" : "info",
-      confirmText: isOverwrite ? `${confirmText} (Ghi đè)` : confirmText,
-      cancelText: "Hủy",
+      confirmText: isOverwrite ? t("dlg.batchConfirmOverwrite", { btn: confirmText }) : confirmText,
+      cancelText: t("dlg.cancel"),
     });
   }
 
   async function startOptimization(paths, queueItems = null, confirmMeta = {}) {
     if (!invoke) {
       await window.RustPixUI.alert({
-        title: "Chế độ xem trước UI",
-        message: "Tính năng nén ảnh cần chạy bên trong cửa sổ ứng dụng Desktop Tauri (RustPix.exe hoặc cargo tauri dev).",
+        title: t("dlg.previewModeTitle"),
+        message: t("dlg.previewModeOptMsg"),
         tone: "info",
       });
       return;
@@ -2193,8 +2280,8 @@
           : 0;
     const confirmed = await confirmBatchRun({
       count,
-      title: confirmMeta.title || "Xác nhận nén hàng loạt",
-      confirmText: confirmMeta.confirmText || "Bắt đầu nén",
+      title: confirmMeta.title || t("dlg.batchTitle"),
+      confirmText: confirmMeta.confirmText || t("dlg.batchConfirm"),
       opts: options,
     });
     if (!confirmed) return;
@@ -2204,7 +2291,7 @@
     els.progressPanel.classList.remove("hidden");
     els.btnCancelBatch.classList.remove("hidden");
     els.btnCancelBatch.disabled = false;
-    els.progressLabel.textContent = "Đang quét ảnh...";
+    els.progressLabel.textContent = t("prog.scanning");
     els.progressCount.textContent = "0 / 0";
     els.progressBar.style.width = "0%";
 
@@ -2215,16 +2302,19 @@
         options,
       });
       if (summary && summary.total_files === 0) {
-        els.progressLabel.textContent = "Không tìm thấy ảnh hợp lệ trong đường dẫn đã chọn.";
+        els.progressLabel.textContent = t("prog.noValid");
       } else if (summary?.cancelled) {
-        els.progressLabel.textContent = `Đã hủy tác vụ (${summary.succeeded + summary.kept_original}/${summary.total_files} ảnh)`;
+        els.progressLabel.textContent = t("prog.cancelled", {
+          done: summary.succeeded + summary.kept_original,
+          total: summary.total_files,
+        });
       } else if (summary) {
-        els.progressLabel.textContent = `Hoàn tất trong ${(summary.elapsed_ms / 1000).toFixed(2)}s`;
+        els.progressLabel.textContent = t("prog.done", { sec: (summary.elapsed_ms / 1000).toFixed(2) });
         els.progressBar.style.width = "100%";
       }
     } catch (err) {
       console.error("optimize_images failed:", err);
-      els.progressLabel.textContent = `Lỗi: ${err}`;
+      els.progressLabel.textContent = t("prog.error", { err });
     } finally {
       els.btnCancelBatch.classList.add("hidden");
       setBusyState(false);
@@ -2241,10 +2331,10 @@
         els.saveModeSelect.value = "dedicated";
         window.RustPixUI?.syncSelect(els.saveModeSelect);
         scheduleSaveConfig(false);
-        showToast(`Đã chọn thư mục đầu ra riêng: ${folder}`, "success");
+        showToast(t("toast.pickDir", { dir: folder }), "success");
       }
     } catch (err) {
-      showToast(`Không thể chọn thư mục: ${err}`, "error");
+      showToast(t("toast.pickDirErr", { err }), "error");
     }
   }
 
@@ -2275,7 +2365,7 @@
     await listen("optimization-started", (event) => {
       const total = event.payload?.total ?? 0;
       els.progressPanel.classList.remove("hidden");
-      els.progressLabel.textContent = total > 0 ? "Đang tối ưu song song..." : "Không có ảnh nào.";
+      els.progressLabel.textContent = total > 0 ? t("prog.parallel") : t("prog.none");
       els.progressCount.textContent = `0 / ${total}`;
       els.progressBar.style.width = "0%";
     });
@@ -2295,9 +2385,15 @@
       els.btnCancelBatch.classList.add("hidden");
       if (summary && summary.total_files > 0) {
         if (summary.cancelled) {
-          els.progressLabel.textContent = `Đã hủy (${summary.succeeded + summary.kept_original}/${summary.total_files} ảnh)`;
+          els.progressLabel.textContent = t("prog.cancelled", {
+            done: summary.succeeded + summary.kept_original,
+            total: summary.total_files,
+          });
         } else {
-          els.progressLabel.textContent = `Hoàn tất ${summary.total_files} ảnh trong ${(summary.elapsed_ms / 1000).toFixed(2)}s`;
+          els.progressLabel.textContent = t("prog.doneSummary", {
+            total: summary.total_files,
+            sec: (summary.elapsed_ms / 1000).toFixed(2),
+          });
           els.progressBar.style.width = "100%";
         }
       }
@@ -2307,11 +2403,11 @@
       const res = event.payload;
       if (!res) return;
       addResultItem(res, { sourceTag: "clipboard" });
-      showToast(`Tray đã nén ảnh Clipboard (-${res.saved_percent.toFixed(1)}%) & copy lại!`, "success");
+      showToast(t("toast.trayClipDone", { pct: res.saved_percent.toFixed(1) }), "success");
     });
 
     await listen("clipboard-tray-error", (event) => {
-      showToast(`Clipboard Tray: ${event.payload}`, "error");
+      showToast(t("toast.trayClipErr", { err: event.payload }), "error");
     });
 
     await listen("watch-status", (event) => {
@@ -2335,7 +2431,7 @@
       addResultItem(res, { sourceTag: "watch" });
       if (res.status !== "error") {
         showToast(
-          `Watch Folder đã nén "${res.file_name}" (-${res.saved_percent.toFixed(1)}%).`,
+          t("toast.watchProcessed", { name: res.file_name, pct: res.saved_percent.toFixed(1) }),
           "success",
         );
       }
@@ -2375,7 +2471,7 @@
       try {
         const ctxInstalled = await invoke("get_context_menu_status");
         els.contextMenuEnabled.checked = Boolean(ctxInstalled);
-        els.contextMenuStatus.textContent = ctxInstalled ? "Đã bật" : "Chưa bật";
+        els.contextMenuStatus.textContent = ctxInstalled ? t("set.port.ctxOn") : t("set.port.ctxOff");
       } catch (_) {}
       try {
         const ver = await invoke("get_app_version");
@@ -2418,10 +2514,10 @@
   async function handleSaveModeChange(nextMode) {
     if (nextMode === "overwrite" && lastSaveMode !== "overwrite") {
       const ok = await window.RustPixUI.confirm({
-        title: "Bật chế độ Ghi đè file gốc?",
-        message: "Ảnh sau khi tối ưu sẽ thay thế an toàn trực tiếp file gốc ban đầu thay vì lưu vào thư mục riêng.",
+        title: t("dlg.overwriteModeTitle"),
+        message: t("dlg.overwriteModeMsg"),
         tone: "warning",
-        confirmText: "Bật ghi đè",
+        confirmText: t("dlg.overwriteModeBtn"),
       });
       if (!ok) {
         els.saveModeSelect.value = lastSaveMode;
@@ -2479,20 +2575,20 @@
     if (!invoke) return;
     const dir = currentConfig.output_dir || defaultOutputDir;
     if (!dir) {
-      showToast("Chưa xác định được thư mục đầu ra.", "info");
+      showToast(t("toast.noOutDir"), "info");
       return;
     }
     try {
       await invoke("reveal_in_explorer", { path: dir });
     } catch (err) {
-      showToast(`Không thể mở thư mục: ${err}`, "error");
+      showToast(t("toast.openDirErr", { err }), "error");
     }
   });
   els.btnPickOutputDir.addEventListener("click", pickCustomOutputDir);
   els.btnClearOutputDir.addEventListener("click", () => {
     currentConfig.output_dir = null;
     scheduleSaveConfig(false);
-    showToast("Đã khôi phục thư mục đầu ra riêng mặc định (RustPix_Output/).", "info");
+    showToast(t("toast.resetDir"), "info");
   });
 
   // Transform & Quality
@@ -2529,7 +2625,7 @@
   els.normalizeSrgb.addEventListener("change", () => scheduleSaveConfig(true));
   els.preserveCopyright.addEventListener("change", () => scheduleSaveConfig(true));
   els.pngPresetSlider.addEventListener("input", () => {
-    els.pngPresetVal.textContent = `Mức ${els.pngPresetSlider.value}`;
+    els.pngPresetVal.textContent = t("tf.png.val", { val: els.pngPresetSlider.value });
     scheduleSaveConfig(true);
   });
   els.watermarkEnabled.addEventListener("change", () => scheduleSaveConfig(true));
@@ -2595,39 +2691,35 @@
       const destPreview = `${targetBase || parentDirOf(srcPath) || "."}/rustpix_favicons`;
 
       const ok = await window.RustPixUI.confirm({
-        title: "Xác nhận tạo bộ Favicon?",
-        message: [
-          `• Ảnh nguồn: ${srcName}`,
-          "• Sẽ xuất: 7 file (favicon.ico, 16/32/48/180/192/512px PNG & site.webmanifest)",
-          `• Thư mục xuất: ${destPreview}`,
-        ].join("\n"),
+        title: t("dlg.favTitle"),
+        message: t("dlg.favMsg", { name: srcName, dest: destPreview }),
         tone: "info",
-        confirmText: "Tạo bộ Favicon",
+        confirmText: t("dlg.favBtn"),
       });
       if (!ok) return;
 
       els.btnGenFavicon.disabled = true;
-      els.btnGenFavicon.textContent = "Đang tạo bộ Favicon...";
+      els.btnGenFavicon.textContent = t("tf.fav.generating");
       const res = await invoke("generate_favicon_bundle", {
         inputPath: srcPath,
         outputDir: targetBase,
       });
       lastFaviconDir = res.output_dir;
       els.faviconResult.classList.remove("hidden");
-      els.faviconFilesList.textContent = `Đã tạo ${res.files.length} file tại ${res.output_dir}`;
+      els.faviconFilesList.textContent = t("tf.fav.doneText", { count: res.files.length, dir: res.output_dir });
       els.faviconHtmlSnippet.textContent = res.html_snippet;
-      showToast(`Đã tạo xong bộ Favicon (${res.files.length} file)!`, "success");
+      showToast(t("toast.favDone", { count: res.files.length }), "success");
     } catch (err) {
-      showToast(`Lỗi tạo Favicon: ${err}`, "error");
+      showToast(t("toast.favErr", { err }), "error");
     } finally {
       els.btnGenFavicon.disabled = false;
-      els.btnGenFavicon.textContent = "Chọn ảnh & Tạo Favicon";
+      els.btnGenFavicon.textContent = t("tf.fav.btn");
     }
   });
   els.btnCopyFaviconHtml.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(els.faviconHtmlSnippet.textContent);
-      showToast("Đã copy đoạn HTML <head> Favicon.", "success");
+      showToast(t("toast.favCopyHtml"), "success");
     } catch (err) {
       console.error("Copy favicon HTML error:", err);
     }
@@ -2637,7 +2729,7 @@
     try {
       await invoke("reveal_in_explorer", { path: lastFaviconDir });
     } catch (err) {
-      showToast(`Không thể mở thư mục Favicon: ${err}`, "error");
+      showToast(t("toast.favOpenErr", { err }), "error");
     }
   });
 
@@ -2650,20 +2742,19 @@
     const folder = currentConfig.watch_folder?.folder_path;
     if (!folder) {
       els.watchEnabled.checked = false;
-      showToast("Vui lòng chọn thư mục giám sát trước khi kích hoạt Watch Folder.", "warning");
+      showToast(t("toast.watchNeedFolder"), "warning");
       return;
     }
     const opts = readOptionsFromUi();
     const ok = await window.RustPixUI.confirm({
-      title: "Xác nhận bật Watch Folder tự động?",
-      message: [
-        `• Thư mục giám sát: ${folder}`,
-        `• Cấu hình nén: ${describeCompressionSummary(opts)}`,
-        `• Đầu ra: ${describeOutputDestination(opts)}`,
-        "Mọi ảnh mới thêm vào thư mục này sẽ được tự động nén khi app đang chạy.",
-      ].join("\n"),
+      title: t("dlg.watchTitle"),
+      message: t("dlg.watchMsg", {
+        folder,
+        summary: describeCompressionSummary(opts),
+        dest: describeOutputDestination(opts),
+      }),
       tone: opts.overwrite_original ? "danger" : "warning",
-      confirmText: "Kích hoạt Watch Folder",
+      confirmText: t("dlg.watchBtn"),
     });
     if (!ok) {
       els.watchEnabled.checked = false;
@@ -2691,11 +2782,11 @@
           });
         } else {
           scheduleSaveConfig(false);
-          showToast("Đã chọn thư mục giám sát. Bật công tắc \"Kích hoạt Watch Folder\" khi bạn sẵn sàng.", "info");
+          showToast(t("toast.watchPicked"), "info");
         }
       }
     } catch (err) {
-      showToast(`Không thể chọn thư mục: ${err}`, "error");
+      showToast(t("toast.pickDirErr", { err }), "error");
     }
   });
 
@@ -2708,14 +2799,13 @@
     const port = opts.http_api?.port || 3845;
     const host = opts.http_api?.host || "127.0.0.1";
     const ok = await window.RustPixUI.confirm({
-      title: "Xác nhận mở Local HTTP API?",
-      message: [
-        `• Địa chỉ: http://${host}:${port}`,
-        `• Đầu ra khi gọi /optimize-paths: ${describeOutputDestination(opts)}`,
-        "Các script hoặc công cụ cục bộ có thể gửi yêu cầu nén ảnh tự động.",
-      ].join("\n"),
+      title: t("dlg.apiTitle"),
+      message: t("dlg.apiMsg", {
+        url: `http://${host}:${port}`,
+        dest: describeOutputDestination(opts),
+      }),
       tone: opts.overwrite_original ? "danger" : "info",
-      confirmText: "Mở HTTP API",
+      confirmText: t("dlg.apiBtn"),
     });
     if (!ok) {
       els.apiEnabled.checked = false;
@@ -2732,7 +2822,7 @@
   els.btnCopyApiUrl.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(els.apiUrlDisplay.textContent);
-      showToast("Đã copy URL Local HTTP API.", "success");
+      showToast(t("toast.apiCopyUrl"), "success");
     } catch (err) {
       console.error("Copy API URL error:", err);
     }
@@ -2740,7 +2830,7 @@
   els.btnCopyCurlBinary.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(els.apiCurlBinary.textContent);
-      showToast("Đã copy lệnh curl.", "success");
+      showToast(t("toast.copyCurl"), "success");
     } catch (err) {
       console.error("Copy curl error:", err);
     }
@@ -2748,7 +2838,7 @@
   els.btnCopyCurlPaths.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(els.apiCurlPaths.textContent);
-      showToast("Đã copy lệnh curl.", "success");
+      showToast(t("toast.copyCurl"), "success");
     } catch (err) {
       console.error("Copy curl error:", err);
     }
@@ -2771,7 +2861,7 @@
     a.download = "rustpix-presets.json";
     a.click();
     URL.revokeObjectURL(url);
-    showToast("Đã xuất file rustpix-presets.json.", "success");
+    showToast(t("toast.presetsExported"), "success");
   });
   els.btnImportPresets.addEventListener("click", () => els.importPresetsFile.click());
   els.importPresetsFile.addEventListener("change", async (e) => {
@@ -2780,7 +2870,7 @@
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed)) throw new Error("File JSON phải là mảng các Preset.");
+      if (!Array.isArray(parsed)) throw new Error(t("toast.presetsInvalidJson"));
       let added = 0;
       const existingIds = new Set((currentConfig.presets || []).map((p) => p.id));
       const next = [...(currentConfig.presets || DEFAULT_PRESETS)];
@@ -2791,7 +2881,7 @@
         next.push({
           id,
           name: String(item.name),
-          description: String(item.description || "Preset nhập từ JSON"),
+          description: String(item.description || t("pre.importDescFallback")),
           builtin: false,
           settings: item.settings,
         });
@@ -2801,9 +2891,9 @@
       renderQuickPresetStrip();
       renderPresetList();
       scheduleSaveConfig(false);
-      showToast(`Đã nhập ${added} Preset mới.`, "success");
+      showToast(t("toast.presetsImported", { count: added }), "success");
     } catch (err) {
-      showToast(`Lỗi nhập Presets: ${err}`, "error");
+      showToast(t("toast.presetsImportErr", { err }), "error");
     } finally {
       e.target.value = "";
     }
@@ -2812,19 +2902,19 @@
   els.btnResetStats.addEventListener("click", async () => {
     if (!invoke) return;
     const ok = await window.RustPixUI.confirm({
-      title: "Đặt lại thống kê?",
-      message: "Bộ đếm tổng số ảnh và dung lượng đã tiết kiệm sẽ được đưa về 0.",
+      title: t("dlg.resetStatsTitle"),
+      message: t("dlg.resetStatsMsg"),
       tone: "warning",
-      confirmText: "Đặt lại",
+      confirmText: t("dlg.resetStatsBtn"),
     });
     if (!ok) return;
     try {
       const stats = await invoke("reset_usage_stats");
       currentConfig.stats = stats;
       renderUsageStats(stats);
-      showToast("Đã đặt lại thống kê tích lũy.", "info");
+      showToast(t("toast.statsReset"), "info");
     } catch (err) {
-      showToast(`Lỗi đặt lại thống kê: ${err}`, "error");
+      showToast(t("toast.statsResetErr", { err }), "error");
     }
   });
 
@@ -2834,11 +2924,11 @@
     try {
       const actual = await invoke("set_context_menu_enabled", { enabled: target });
       els.contextMenuEnabled.checked = Boolean(actual);
-      els.contextMenuStatus.textContent = actual ? "Đã bật" : "Chưa bật";
+      els.contextMenuStatus.textContent = actual ? t("set.port.ctxOn") : t("set.port.ctxOff");
       showToast(
         actual
-          ? 'Đã thêm "Tối ưu bằng RustPix" vào menu chuột phải Explorer.'
-          : "Đã gỡ menu chuột phải khỏi Explorer.",
+          ? t("toast.ctxOn")
+          : t("toast.ctxOff"),
         "success",
       );
     } catch (err) {
@@ -2849,13 +2939,13 @@
 
   els.btnCheckUpdate.addEventListener("click", async () => {
     els.btnCheckUpdate.disabled = true;
-    els.updateStatusText.textContent = "Đang kiểm tra GitHub Releases...";
+    els.updateStatusText.textContent = t("set.upd.checking");
     try {
       const resp = await fetch("https://api.github.com/repos/chuotbeo8x/RustPix/releases/latest", {
         headers: { Accept: "application/vnd.github+json" },
       });
       if (resp.status === 404) {
-        els.updateStatusText.textContent = "Chưa có GitHub Release nào được phát hành (bạn đang dùng bản mới nhất từ main).";
+        els.updateStatusText.textContent = t("set.upd.none");
         return;
       }
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -2863,14 +2953,14 @@
       const latestTag = String(rel.tag_name || "").replace(/^v/i, "");
       const currVer = els.appVersionLabel.textContent.replace(/^v/i, "");
       if (latestTag && latestTag !== currVer) {
-        els.updateStatusText.textContent = `Đã có bản mới v${latestTag}! Xem tại GitHub Releases (${rel.html_url}).`;
-        showToast(`Có bản cập nhật mới v${latestTag}!`, "success");
+        els.updateStatusText.textContent = t("set.upd.available", { ver: latestTag, url: rel.html_url });
+        showToast(t("toast.updateAvail", { ver: latestTag }), "success");
       } else {
-        els.updateStatusText.textContent = `Bạn đang dùng phiên bản mới nhất (v${currVer}).`;
-        showToast("RustPix đang ở phiên bản mới nhất.", "success");
+        els.updateStatusText.textContent = t("set.upd.latest", { ver: currVer });
+        showToast(t("toast.updateLatest"), "success");
       }
     } catch (err) {
-      els.updateStatusText.textContent = `Không thể kiểm tra trực tuyến: ${err}`;
+      els.updateStatusText.textContent = t("set.upd.err", { err });
     } finally {
       els.btnCheckUpdate.disabled = false;
     }
@@ -2882,16 +2972,16 @@
     try {
       await invoke("open_portable_dir");
     } catch (err) {
-      showToast(`Không thể mở thư mục Portable: ${err}`, "error");
+      showToast(t("toast.portableOpenErr", { err }), "error");
     }
   });
   els.btnResetConfig.addEventListener("click", async () => {
     if (!invoke) return;
     const ok = await window.RustPixUI.confirm({
-      title: "Khôi phục cài đặt mặc định?",
-      message: "Toàn bộ tùy chọn nén, Watermark, Watch Folder, HTTP API và Preset tùy chỉnh sẽ quay về mặc định ban đầu.",
+      title: t("dlg.resetCfgTitle"),
+      message: t("dlg.resetCfgMsg"),
       tone: "danger",
-      confirmText: "Khôi phục mặc định",
+      confirmText: t("dlg.resetCfgBtn"),
     });
     if (!ok) return;
     try {
@@ -2899,9 +2989,9 @@
       if (resp?.default_output_dir) defaultOutputDir = resp.default_output_dir;
       if (resp?.config) applyConfigToUi(resp.config);
       if (resp?.config_path) els.configPath.textContent = resp.config_path;
-      showToast("Đã khôi phục toàn bộ cài đặt về mặc định.", "success");
+      showToast(t("toast.cfgReset"), "success");
     } catch (err) {
-      showToast(`Không thể đặt lại cấu hình: ${err}`, "error");
+      showToast(t("toast.cfgResetErr", { err }), "error");
     }
   });
 
@@ -2932,7 +3022,7 @@
   els.btnCancelBatch.addEventListener("click", async () => {
     if (!invoke) return;
     els.btnCancelBatch.disabled = true;
-    els.progressLabel.textContent = "Đang hủy tác vụ...";
+    els.progressLabel.textContent = t("prog.cancelling");
     await invoke("cancel_optimization");
   });
   els.btnPasteClipboard.addEventListener("click", handleClipboardPaste);
@@ -2994,8 +3084,17 @@
     if (cmpState.open) updateCompareTransform();
   });
 
+  document.querySelectorAll('input[name="lang-mode"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!radio.checked) return;
+      applyLanguage(radio.value);
+      scheduleSaveConfig(false);
+    });
+  });
+
   document.addEventListener("DOMContentLoaded", async () => {
     window.RustPixUI?.enhanceSelects();
+    applyLanguage(localStorage.getItem("rustpix_lang") || "auto");
     syncSidebarResponsive();
     await loadConfig();
     await initTauriEvents();

@@ -3,6 +3,12 @@ name = "rustpix"
 version = "0.1.0"
 edition = "2021"
 description = "100% Portable Desktop Image Optimizer"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/chuotbeo8x/RustPix"
+homepage = "https://github.com/chuotbeo8x/RustPix"
+readme = "../README.md"
+keywords = ["image", "optimizer", "tauri", "webp", "avif"]
+categories = ["multimedia::images", "command-line-utilities"]
 default-run = "rustpix"
 
 [lib]

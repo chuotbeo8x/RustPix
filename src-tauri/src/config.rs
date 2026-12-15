@@ -36,6 +36,15 @@ pub enum ThemeMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LanguageMode {
+    #[default]
+    Auto,
+    Vi,
+    En,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum ResizeMode {
     #[default]
@@ -427,6 +436,7 @@ pub struct AppConfig {
     // Desktop behavior, appearance & lifetime usage stats
     pub minimize_to_tray: bool,
     pub theme: ThemeMode,
+    pub language: LanguageMode,
     pub stats: UsageStats,
 }
 
@@ -461,6 +471,7 @@ impl Default for AppConfig {
             http_api: HttpApiConfig::default(),
             minimize_to_tray: true,
             theme: ThemeMode::System,
+            language: LanguageMode::Auto,
             stats: UsageStats::default(),
         }
     }
@@ -527,6 +538,7 @@ impl AppConfig {
             http_api: self.http_api.sanitized(),
             minimize_to_tray: self.minimize_to_tray,
             theme: self.theme,
+            language: self.language,
             stats: self.stats.clone(),
         }
     }
@@ -705,13 +717,15 @@ mod tests {
     fn theme_and_output_dir_roundtrip_and_sanitize() {
         let mut cfg = AppConfig::default();
         assert_eq!(cfg.theme, ThemeMode::System);
+        assert_eq!(cfg.language, LanguageMode::Auto);
         cfg.output_dir = Some("   ".to_string());
         assert_eq!(cfg.sanitized().output_dir, None);
 
-        let raw = r#"{"theme":"light","output_dir":" D:\\out ","crop_aspect":"16:9","jpeg_bg_color":"ff00aa","target_size_kb":0}"#;
+        let raw = r#"{"theme":"light","language":"en","output_dir":" D:\\out ","crop_aspect":"16:9","jpeg_bg_color":"ff00aa","target_size_kb":0}"#;
         let parsed: AppConfig = serde_json::from_str(raw).unwrap();
         let clean = parsed.sanitized();
         assert_eq!(clean.theme, ThemeMode::Light);
+        assert_eq!(clean.language, LanguageMode::En);
         assert_eq!(clean.output_dir.as_deref(), Some(r"D:\out"));
         assert_eq!(clean.crop_aspect.as_deref(), Some("16:9"));
         assert_eq!(clean.jpeg_bg_color, "#FF00AA");
