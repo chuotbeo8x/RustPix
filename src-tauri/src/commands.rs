@@ -1,20 +1,22 @@
 use crate::api::{ApiManager, ApiStatus};
 use crate::clipboard;
 use crate::config::{
-    load_or_init_config, portable_app_dir, record_usage_stats, reset_usage_stats_on_disk,
-    save_config_to_disk, AppConfig, HttpApiConfig, UsageStats, WatchFolderConfig,
+    default_dedicated_output_dir, effective_dedicated_output_dir, load_or_init_config,
+    portable_app_dir, record_usage_stats, reset_usage_stats_on_disk, save_config_to_disk,
+    AppConfig, HttpApiConfig, OutputMode, UsageStats, WatchFolderConfig,
 };
 use crate::favicon::{self, FaviconBundleResult};
 use crate::processor::{
-    build_comparison_preview, bytes_to_data_url, collect_image_files_with_roots,
-    file_to_data_url, inspect_image_metadata as inspect_meta_impl, optimize_bytes_in_memory,
-    process_single_image_with_rel, ComparisonPreview, FileProcessResult, ImageMetadataInfo,
+    build_comparison_preview, build_live_comparison_preview, bytes_to_data_url,
+    collect_scanned_images, file_to_data_url, inspect_image_metadata as inspect_meta_impl,
+    optimize_bytes_in_memory, process_single_image_with_context, ComparisonPreview,
+    FileProcessResult, ImageMetadataInfo, LiveComparisonPreview, ScannedImageItem,
 };
 use crate::shell_ext;
 use crate::watcher::{WatchManager, WatchStatus};
 use rayon::prelude::*;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -37,6 +39,7 @@ impl CancelManager {
 pub struct ConfigResponse {
     pub config: AppConfig,
     pub config_path: String,
+    pub default_output_dir: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -71,6 +74,7 @@ pub fn get_config() -> Result<ConfigResponse, String> {
     Ok(ConfigResponse {
         config,
         config_path: path.to_string_lossy().to_string(),
+        default_output_dir: default_dedicated_output_dir().to_string_lossy().to_string(),
     })
 }
 
@@ -301,6 +305,7 @@ pub fn reset_config(
     Ok(ConfigResponse {
         config: default_cfg,
         config_path: path.to_string_lossy().to_string(),
+        default_output_dir: default_dedicated_output_dir().to_string_lossy().to_string(),
     })
 }
 
@@ -323,6 +328,36 @@ pub fn take_startup_paths(state: tauri::State<'_, StartupPaths>) -> Vec<String> 
     } else {
         Vec::new()
     }
+}
+
+#[tauri::command]
+pub async fn scan_input_paths(
+    paths: Vec<String>,
+    options: AppConfig,
+) -> Result<Vec<ScannedImageItem>, String> {
+    let clean = options.sanitized();
+    tauri::async_runtime::spawn_blocking(move || {
+        let exclude_dir = if clean.output_mode == OutputMode::Dedicated {
+            Some(effective_dedicated_output_dir(&clean))
+        } else {
+            None
+        };
+        Ok(collect_scanned_images(&paths, exclude_dir.as_deref()))
+    })
+    .await
+    .map_err(|e| format!("Scan task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn preview_live_comparison(
+    input_path: String,
+    options: AppConfig,
+) -> Result<LiveComparisonPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        build_live_comparison_preview(&PathBuf::from(input_path), &options)
+    })
+    .await
+    .map_err(|e| format!("Live comparison preview failed: {e}"))?
 }
 
 #[tauri::command]
@@ -414,6 +449,7 @@ pub async fn optimize_images(
     api_state: tauri::State<'_, ApiManager>,
     cancel_state: tauri::State<'_, CancelManager>,
     paths: Vec<String>,
+    queue_items: Option<Vec<ScannedImageItem>>,
     options: AppConfig,
 ) -> Result<BatchSummary, String> {
     let clean_options = options.sanitized();
@@ -425,7 +461,17 @@ pub async fn optimize_images(
 
     tauri::async_runtime::spawn_blocking(move || {
         let started = Instant::now();
-        let files = collect_image_files_with_roots(&paths);
+        let files = match queue_items {
+            Some(items) if !items.is_empty() => items,
+            _ => {
+                let exclude_dir = if clean_options.output_mode == OutputMode::Dedicated {
+                    Some(effective_dedicated_output_dir(&clean_options))
+                } else {
+                    None
+                };
+                collect_scanned_images(&paths, exclude_dir.as_deref())
+            }
+        };
         let total = files.len();
 
         let _ = app.emit("optimization-started", OptimizationStartedEvent { total });
@@ -451,13 +497,14 @@ pub async fn optimize_images(
 
         let results: Vec<Option<FileProcessResult>> = files
             .par_iter()
-            .map(|(file_path, rel_dir)| {
+            .map(|item| {
                 if cancel_flag.load(Ordering::Relaxed) {
                     return None;
                 }
-                let res = process_single_image_with_rel(
-                    file_path,
-                    rel_dir.as_deref(),
+                let res = process_single_image_with_context(
+                    &PathBuf::from(&item.input_path),
+                    item.rel_dir.as_deref().map(Path::new),
+                    item.source_root.as_deref().map(Path::new),
                     &clean_options,
                 );
                 let completed = completed_counter.fetch_add(1, Ordering::SeqCst) + 1;

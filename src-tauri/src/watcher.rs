@@ -1,5 +1,7 @@
 use crate::clipboard::CLIPBOARD_SUBDIR;
-use crate::config::{AppConfig, WatchFolderConfig};
+use crate::config::{
+    effective_dedicated_output_dir, AppConfig, WatchFolderConfig, DEFAULT_DEDICATED_OUTPUT_DIR_NAME,
+};
 use crate::processor::{self, OUTPUT_SUBDIR};
 use notify::{recommended_watcher, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
@@ -213,11 +215,22 @@ impl WatchManager {
     }
 }
 
-fn should_skip_path(path: &Path) -> bool {
-    path.components().any(|comp| {
+fn should_skip_path(path: &Path, exclude_dir: Option<&Path>) -> bool {
+    if path.components().any(|comp| {
         let name = comp.as_os_str().to_string_lossy();
-        name == OUTPUT_SUBDIR || name == CLIPBOARD_SUBDIR
-    })
+        name == OUTPUT_SUBDIR
+            || name == CLIPBOARD_SUBDIR
+            || name == DEFAULT_DEDICATED_OUTPUT_DIR_NAME
+            || name == "rustpix_favicons"
+    }) {
+        return true;
+    }
+    if let Some(ex) = exclude_dir {
+        if path.starts_with(ex) {
+            return true;
+        }
+    }
+    false
 }
 
 fn wait_until_file_stable(path: &Path) -> bool {
@@ -268,7 +281,12 @@ fn run_watch_loop(
                     if stop_flag.load(Ordering::Relaxed) {
                         break;
                     }
-                    if should_skip_path(&path)
+                    let cfg = live_config
+                        .read()
+                        .map(|g| g.clone())
+                        .unwrap_or_default();
+                    let ex_dir = effective_dedicated_output_dir(&cfg);
+                    if should_skip_path(&path, Some(ex_dir.as_path()))
                         || !processor::is_supported_image(&path)
                         || !path.is_file()
                     {
@@ -287,10 +305,6 @@ fn run_watch_loop(
                     recently_processed.insert(key, Instant::now());
                     recently_processed.insert(path.clone(), Instant::now());
 
-                    let cfg = live_config
-                        .read()
-                        .map(|g| g.clone())
-                        .unwrap_or_default();
                     let result = processor::process_single_image(&path, &cfg);
 
                     if !result.output_path.is_empty() {

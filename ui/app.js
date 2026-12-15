@@ -164,12 +164,20 @@
     customDirInline: document.getElementById("custom-dir-inline"),
     customDirInlineLabel: document.getElementById("custom-dir-inline-label"),
     btnPickOutputDirInline: document.getElementById("btn-pick-output-dir-inline"),
+    btnOpenOutputDirInline: document.getElementById("btn-open-output-dir-inline"),
     overwriteWarningBox: document.getElementById("overwrite-warning-box"),
 
     dropZone: document.getElementById("drop-zone"),
     btnPasteClipboard: document.getElementById("btn-paste-clipboard"),
     btnPickFiles: document.getElementById("btn-pick-files"),
     btnPickFolder: document.getElementById("btn-pick-folder"),
+
+    samplePreviewCard: document.getElementById("sample-preview-card"),
+    samplePreviewThumb: document.getElementById("sample-preview-thumb"),
+    samplePreviewName: document.getElementById("sample-preview-name"),
+    samplePreviewStats: document.getElementById("sample-preview-stats"),
+    btnSampleCompare: document.getElementById("btn-sample-compare"),
+    btnStartBatch: document.getElementById("btn-start-batch"),
 
     progressPanel: document.getElementById("progress-panel"),
     progressLabel: document.getElementById("progress-label"),
@@ -178,6 +186,7 @@
     progressBar: document.getElementById("progress-bar"),
 
     countAll: document.getElementById("count-all"),
+    countQueued: document.getElementById("count-queued"),
     countOk: document.getElementById("count-ok"),
     countKept: document.getElementById("count-kept"),
     countErr: document.getElementById("count-err"),
@@ -315,15 +324,20 @@
   let activeView = "optimize";
   let isProcessing = false;
   let saveTimer = null;
-  let resultItems = []; // { res, sourceTag, order }
-  let activeFilter = "all"; // all | ok | kept_original | error
+  let resultItems = []; // { res, sourceTag, relDir, sourceRoot, order }
+  let orderCounter = 0;
+  let activeFilter = "all"; // all | queued | ok | kept_original | error
   let sortState = { key: "order", dir: "desc" };
   let watchRunning = false;
   let apiRunning = false;
   let lastFaviconDir = null;
   let livePreviewTimer = null;
-  let lastSaveMode = "subdir";
+  let lastSaveMode = "dedicated";
   let sidebarUserToggled = false;
+  let defaultOutputDir = "";
+  let samplePreviewPath = null;
+  let samplePreviewCache = null;
+  let samplePreviewTimer = null;
 
   let currentConfig = {
     output_format: "original",
@@ -337,6 +351,7 @@
     jpeg_bg_color: "#FFFFFF",
     rename_pattern: "{name}",
     preserve_folder_structure: true,
+    output_mode: "dedicated",
     overwrite_original: false,
     output_dir: null,
     png_preset: 2,
@@ -635,15 +650,20 @@
     document.querySelectorAll('input[name="settings-save-mode"]').forEach((inp) => {
       inp.checked = inp.value === saveMode;
     });
-    els.customDirInline.classList.toggle("hidden", saveMode !== "custom");
+    els.customDirInline.classList.toggle("hidden", saveMode !== "dedicated");
     els.overwriteWarningBox.classList.toggle("hidden", saveMode !== "overwrite");
 
-    const hasCustomDir = saveMode === "custom" && Boolean(currentConfig.output_dir);
-    els.customDirInlineLabel.textContent = currentConfig.output_dir || "Chưa chọn thư mục";
-    els.customDirInlineLabel.title = currentConfig.output_dir || "";
-    els.settingsOutputDir.textContent =
-      currentConfig.output_dir || "Mặc định: rustpix_output/ cạnh file gốc";
-    els.settingsOutputDir.title = currentConfig.output_dir || "";
+    const effectiveDedicated =
+      currentConfig.output_dir || defaultOutputDir || "RustPix_Output/ (cạnh RustPix.exe)";
+    const hasCustomDir = saveMode === "dedicated" && Boolean(currentConfig.output_dir);
+    els.customDirInlineLabel.textContent = effectiveDedicated;
+    els.customDirInlineLabel.title = effectiveDedicated;
+    els.settingsOutputDir.textContent = currentConfig.output_dir
+      ? currentConfig.output_dir
+      : defaultOutputDir
+        ? `${defaultOutputDir} (Mặc định)`
+        : "Mặc định: RustPix_Output/ cạnh RustPix.exe";
+    els.settingsOutputDir.title = effectiveDedicated;
 
     // Topbar reminders & sidebar dots
     els.remWatermark.classList.toggle("hidden", !wmOn);
@@ -697,8 +717,9 @@
       jpeg_bg_color: normalizeHexInput(els.jpegBgColor.value),
       rename_pattern: els.renamePattern.value.trim() || "{name}",
       preserve_folder_structure: Boolean(els.preserveFolderStructure.checked),
+      output_mode: saveMode,
       overwrite_original: saveMode === "overwrite",
-      output_dir: saveMode === "custom" ? currentConfig.output_dir || null : null,
+      output_dir: currentConfig.output_dir || null,
       png_preset: Math.min(6, Math.max(0, parseInt(els.pngPresetSlider.value, 10) || 2)),
       normalize_srgb: Boolean(els.normalizeSrgb.checked),
       preserve_copyright: Boolean(els.preserveCopyright.checked),
@@ -769,12 +790,12 @@
     els.renamePattern.value = currentConfig.rename_pattern || "{name}";
     els.preserveFolderStructure.checked = currentConfig.preserve_folder_structure !== false;
 
-    if (currentConfig.overwrite_original) {
+    if (currentConfig.overwrite_original || currentConfig.output_mode === "overwrite") {
       els.saveModeSelect.value = "overwrite";
-    } else if (currentConfig.output_dir) {
-      els.saveModeSelect.value = "custom";
+    } else if (currentConfig.output_mode === "sibling") {
+      els.saveModeSelect.value = "sibling";
     } else {
-      els.saveModeSelect.value = "subdir";
+      els.saveModeSelect.value = "dedicated";
     }
 
     const pngP = Math.min(6, Math.max(0, currentConfig.png_preset ?? 2));
@@ -842,6 +863,7 @@
       renderPresetList();
     }
     syncConditionalUi();
+    scheduleSamplePreviewRefresh();
     if (!invoke) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
@@ -862,10 +884,12 @@
     els.btnPickFolder.disabled = busy;
     els.btnPasteClipboard.disabled = busy;
     els.btnReoptimize.disabled = busy;
+    if (els.btnStartBatch) els.btnStartBatch.disabled = busy;
   }
 
   // --- Results Table (Filter, Sort, Re-optimize, Reveal Folder) ---
   function updateResultCountersAndFooter() {
+    let queuedCount = 0;
     let okCount = 0;
     let keptCount = 0;
     let errCount = 0;
@@ -874,7 +898,9 @@
 
     for (const item of resultItems) {
       const r = item.res;
-      if (r.status === "error") {
+      if (r.status === "queued") {
+        queuedCount += 1;
+      } else if (r.status === "error") {
         errCount += 1;
       } else {
         if (r.kept_original) keptCount += 1;
@@ -885,17 +911,22 @@
     }
 
     els.countAll.textContent = String(resultItems.length);
+    if (els.countQueued) els.countQueued.textContent = String(queuedCount);
     els.countOk.textContent = String(okCount);
     els.countKept.textContent = String(keptCount);
     els.countErr.textContent = String(errCount);
 
     const hasReoptimizable = resultItems.some(
-      (x) => x.res.input_path && x.sourceTag !== "clipboard",
+      (x) => x.res.status !== "queued" && x.res.input_path && x.sourceTag !== "clipboard",
     );
     els.btnReoptimize.classList.toggle("hidden", !hasReoptimizable);
 
-    const hasValidOutput = resultItems.some((x) => x.res.status !== "error" && x.res.output_path);
+    const hasValidOutput = resultItems.some(
+      (x) => x.res.status !== "queued" && x.res.status !== "error" && x.res.output_path,
+    );
     els.btnOpenResultsDir.classList.toggle("hidden", !hasValidOutput);
+
+    updateSamplePreviewBanner(queuedCount);
 
     if (okCount + keptCount === 0) {
       els.summaryFooter.classList.add("hidden");
@@ -962,8 +993,13 @@
 
     const filtered = resultItems.filter((item) => {
       if (activeFilter === "all") return true;
-      if (activeFilter === "ok") return item.res.status !== "error" && !item.res.kept_original;
-      if (activeFilter === "kept_original") return item.res.status !== "error" && Boolean(item.res.kept_original);
+      if (activeFilter === "queued") return item.res.status === "queued";
+      if (activeFilter === "ok") {
+        return item.res.status !== "queued" && item.res.status !== "error" && !item.res.kept_original;
+      }
+      if (activeFilter === "kept_original") {
+        return item.res.status !== "queued" && item.res.status !== "error" && Boolean(item.res.kept_original);
+      }
       if (activeFilter === "error") return item.res.status === "error";
       return true;
     });
@@ -994,13 +1030,17 @@
     for (const item of sorted) {
       const { res, sourceTag } = item;
       const tr = document.createElement("tr");
-      const canCompare = res.status !== "error" && Boolean(res.output_path);
+      const isQueued = res.status === "queued";
+      const canCompare = isQueued || (res.status !== "error" && Boolean(res.output_path));
       tr.className = canCompare ? "row-clickable" : "";
 
       let badgeHtml = `<span class="badge badge-neutral">${escapeHtml(res.output_format)}</span>`;
       let savedHtml = "";
 
-      if (res.status === "error") {
+      if (isQueued) {
+        badgeHtml = `<span class="badge badge-info">Chờ nén</span>`;
+        savedHtml = `<span style="color:var(--text-muted);font-size:12px;">Chờ bạn bấm nén</span>`;
+      } else if (res.status === "error") {
         badgeHtml = `<span class="badge badge-danger">Lỗi</span>`;
         savedHtml = `<span style="color:var(--danger-text);font-size:12px;">${escapeHtml(res.error || "Thất bại")}</span>`;
       } else if (res.kept_original) {
@@ -1012,25 +1052,37 @@
         savedHtml = `<span class="tabular-nums" style="color:${color};font-weight:700;">${pct.toFixed(1)}%</span>`;
       }
 
-      const metaPills = res.status !== "error" ? buildMetaPills(res, sourceTag) : "";
-      const copyImgBtn = canCompare
-        ? `<button type="button" class="btn btn-sm btn-copy-img" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
-        : "";
-      const copyB64Btn = canCompare
-        ? `<button type="button" class="btn btn-sm btn-copy-b64" title="Copy Data URI Base64">B64</button>`
-        : "";
+      const metaPills =
+        isQueued && res.original_format
+          ? `<span class="badge badge-neutral">${escapeHtml(res.original_format)}</span>`
+          : res.status !== "error"
+            ? buildMetaPills(res, sourceTag)
+            : "";
+      const copyImgBtn =
+        !isQueued && canCompare
+          ? `<button type="button" class="btn btn-sm btn-copy-img" title="Copy ảnh kết quả vào Clipboard">Copy</button>`
+          : "";
+      const copyB64Btn =
+        !isQueued && canCompare
+          ? `<button type="button" class="btn btn-sm btn-copy-b64" title="Copy Data URI Base64">B64</button>`
+          : "";
       const exifBtn = res.input_path
         ? `<button type="button" class="btn btn-sm btn-exif" title="Soi EXIF / GPS ảnh gốc">EXIF</button>`
         : "";
-      const revealBtn = canCompare
-        ? `<button type="button" class="btn btn-sm btn-reveal" title="Mở file trong Explorer">Mở</button>`
-        : "";
+      const revealBtn =
+        !isQueued && canCompare
+          ? `<button type="button" class="btn btn-sm btn-reveal" title="Mở file trong Explorer">Mở</button>`
+          : "";
       const compareBtn = canCompare
-        ? `<button type="button" class="btn btn-sm btn-primary btn-compare">So sánh</button>`
+        ? `<button type="button" class="btn btn-sm btn-primary btn-compare">${isQueued ? "Xem thử" : "So sánh"}</button>`
         : "";
-      const copySrcsetBtn = res.srcset_attr
-        ? `<button type="button" class="btn btn-sm btn-copy-srcset" title="Copy thuộc tính HTML srcset">srcset</button>`
+      const removeQueueBtn = isQueued
+        ? `<button type="button" class="btn btn-sm btn-danger-soft btn-remove-queue" title="Bỏ ảnh khỏi hàng đợi">×</button>`
         : "";
+      const copySrcsetBtn =
+        !isQueued && res.srcset_attr
+          ? `<button type="button" class="btn btn-sm btn-copy-srcset" title="Copy thuộc tính HTML srcset">srcset</button>`
+          : "";
 
       tr.innerHTML = `
         <td style="max-width:340px;">
@@ -1041,10 +1093,10 @@
           ${metaPills ? `<div class="meta-pills">${metaPills}</div>` : ""}
         </td>
         <td class="text-right tabular-nums" style="color:var(--text-secondary);">${formatBytes(res.original_size)}</td>
-        <td class="text-right tabular-nums" style="font-weight:600;color:var(--text-primary);">${res.status === "error" ? "—" : formatBytes(res.new_size)}</td>
+        <td class="text-right tabular-nums" style="font-weight:600;color:var(--text-primary);">${res.status === "error" || isQueued ? "—" : formatBytes(res.new_size)}</td>
         <td class="text-right">${savedHtml}</td>
         <td class="text-right">
-          <div class="inline-group" style="justify-content:flex-end;gap:5px;">${copySrcsetBtn}${copyImgBtn}${copyB64Btn}${exifBtn}${revealBtn}${compareBtn}</div>
+          <div class="inline-group" style="justify-content:flex-end;gap:5px;">${copySrcsetBtn}${copyImgBtn}${copyB64Btn}${exifBtn}${revealBtn}${compareBtn}${removeQueueBtn}</div>
         </td>
       `;
 
@@ -1055,13 +1107,31 @@
             e.target.closest(".btn-copy-img") ||
             e.target.closest(".btn-copy-b64") ||
             e.target.closest(".btn-exif") ||
-            e.target.closest(".btn-reveal")
+            e.target.closest(".btn-reveal") ||
+            e.target.closest(".btn-remove-queue")
           ) {
             return;
+          }
+          if (isQueued && res.input_path) {
+            samplePreviewPath = res.input_path;
+            refreshSamplePreview(res.input_path);
           }
           openCompareModal(res);
         });
       }
+
+      const removeBtnEl = tr.querySelector(".btn-remove-queue");
+      removeBtnEl?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        resultItems = resultItems.filter((x) => x !== item);
+        if (samplePreviewPath === res.input_path) {
+          const nextQueued = resultItems.find((x) => x.res.status === "queued" && x.res.input_path);
+          samplePreviewPath = nextQueued ? nextQueued.res.input_path : null;
+          samplePreviewCache = null;
+          if (samplePreviewPath) refreshSamplePreview(samplePreviewPath);
+        }
+        renderResultsTable();
+      });
 
       if (res.srcset_attr) {
         const copyBtn = tr.querySelector(".btn-copy-srcset");
@@ -1131,44 +1201,70 @@
   }
 
   function addResultItem(res, { sourceTag = null } = {}) {
-    const order = resultItems.length + 1;
-    resultItems.push({ res, sourceTag, order });
+    if (sourceTag !== "clipboard" && sourceTag !== "watch" && res.input_path) {
+      const existing = resultItems.find(
+        (x) => x.res.input_path === res.input_path && x.sourceTag !== "clipboard",
+      );
+      if (existing) {
+        existing.res = res;
+        existing.sourceTag = sourceTag;
+        renderResultsTable();
+        return;
+      }
+    }
+    orderCounter += 1;
+    resultItems.push({ res, sourceTag, relDir: null, sourceRoot: null, order: orderCounter });
     renderResultsTable();
   }
 
   function clearResults() {
     resultItems = [];
+    samplePreviewPath = null;
+    samplePreviewCache = null;
+    clearTimeout(samplePreviewTimer);
     renderResultsTable();
   }
 
   async function reoptimizeCurrentList() {
     if (isProcessing) return;
-    const paths = Array.from(
-      new Set(
-        resultItems
-          .filter((x) => x.res.input_path && x.sourceTag !== "clipboard")
-          .map((x) => x.res.input_path),
-      ),
-    );
-    if (paths.length === 0) {
+    const queueItems = [];
+    const seen = new Set();
+    for (const item of resultItems) {
+      if (item.res.input_path && item.sourceTag !== "clipboard" && !seen.has(item.res.input_path)) {
+        seen.add(item.res.input_path);
+        queueItems.push({
+          file_name: item.res.file_name,
+          input_path: item.res.input_path,
+          original_size: item.res.original_size || 0,
+          original_format: item.res.original_format || "IMAGE",
+          rel_dir: item.relDir || null,
+          source_root: item.sourceRoot || null,
+        });
+      }
+    }
+    if (queueItems.length === 0) {
       showToast("Không có danh sách ảnh hợp lệ để nén lại.", "info");
       return;
     }
-    clearResults();
-    await startOptimization(paths);
+    await startOptimization(
+      queueItems.map((x) => x.input_path),
+      queueItems,
+      { title: "Xác nhận nén lại toàn bộ", confirmText: "Nén lại tất cả" },
+    );
   }
 
   async function openLatestResultsDir() {
     if (!invoke) return;
-    let targetDir = currentConfig.output_dir || null;
-    if (!targetDir) {
-      for (let i = resultItems.length - 1; i >= 0; i -= 1) {
-        const out = resultItems[i].res?.output_path;
-        if (out) {
-          targetDir = parentDirOf(out);
-          if (targetDir) break;
-        }
+    let targetDir = null;
+    for (let i = resultItems.length - 1; i >= 0; i -= 1) {
+      const out = resultItems[i].res?.output_path;
+      if (out) {
+        targetDir = parentDirOf(out);
+        if (targetDir) break;
       }
+    }
+    if (!targetDir && els.saveModeSelect.value === "dedicated") {
+      targetDir = currentConfig.output_dir || defaultOutputDir || null;
     }
     if (!targetDir) {
       showToast("Chưa có thư mục kết quả để mở.", "info");
@@ -1199,12 +1295,18 @@
 
   function applyPreset(preset) {
     const s = preset.settings || {};
+    const base = readOptionsFromUi();
     const next = {
-      ...readOptionsFromUi(),
+      ...base,
       ...s,
       watermark: { ...currentConfig.watermark, ...(s.watermark || {}) },
       active_preset_id: preset.id,
     };
+    if (next.overwrite_original) {
+      next.output_mode = "overwrite";
+    } else if (next.output_mode === "overwrite") {
+      next.output_mode = "dedicated";
+    }
     applyConfigToUi(next);
     scheduleSaveConfig(false);
     showToast(`Đã áp dụng Preset "${preset.name}".`, "success");
@@ -1578,15 +1680,44 @@
     els.cmpDivider.classList.add("hidden");
 
     els.cmpTitle.textContent = res.file_name;
-    const dssimTxt =
-      typeof res.measured_dssim === "number" ? ` • DSSIM ${res.measured_dssim.toFixed(4)}` : "";
-    els.cmpMeta.textContent = `${formatBytes(res.original_size)} → ${formatBytes(res.new_size)} (${res.saved_percent.toFixed(1)}%)${dssimTxt}`;
+    if (res.status === "queued") {
+      els.cmpMeta.textContent = `${formatBytes(res.original_size)} • Xem thử tạm trên RAM`;
+      els.cmpLiveResult.textContent = "Đang nén thử tạm...";
+    } else {
+      const dssimTxt =
+        typeof res.measured_dssim === "number" ? ` • DSSIM ${res.measured_dssim.toFixed(4)}` : "";
+      els.cmpMeta.textContent = `${formatBytes(res.original_size)} → ${formatBytes(res.new_size)} (${res.saved_percent.toFixed(1)}%)${dssimTxt}`;
+    }
 
     try {
-      const preview = await invoke("get_comparison_preview", {
-        inputPath: res.input_path,
-        outputPath: res.output_path,
-      });
+      let preview;
+      if (res.status === "queued") {
+        if (samplePreviewCache && samplePreviewCache.input_path === res.input_path) {
+          preview = samplePreviewCache;
+        } else {
+          preview = await invoke("preview_live_comparison", {
+            inputPath: res.input_path,
+            options: readOptionsFromUi(),
+          });
+          samplePreviewCache = { ...preview, input_path: res.input_path };
+        }
+        const dssimTxt =
+          typeof preview.measured_dssim === "number"
+            ? ` • DSSIM ${preview.measured_dssim.toFixed(4)}`
+            : "";
+        els.cmpMeta.textContent = `${formatBytes(preview.original_size)} → ${formatBytes(preview.new_size)} (${preview.saved_percent.toFixed(1)}%)${dssimTxt} [Xem thử tạm]`;
+        els.cmpLiveResult.textContent = `${preview.output_format} Q${preview.used_quality} → ${formatBytes(preview.new_size)} (${preview.saved_percent.toFixed(1)}%)`;
+        if (preview.used_quality > 0) {
+          els.cmpLiveQuality.value = String(preview.used_quality);
+          els.cmpLiveQval.textContent = `${preview.used_quality}%`;
+          updateSliderFill(els.cmpLiveQuality);
+        }
+      } else {
+        preview = await invoke("get_comparison_preview", {
+          inputPath: res.input_path,
+          outputPath: res.output_path,
+        });
+      }
 
       if (!cmpState.open) return;
 
@@ -1721,7 +1852,13 @@
     window.RustPixUI?.syncAllSelects();
     scheduleSaveConfig(true);
     closeCompareModal();
-    showToast("Đã áp dụng cấu hình Live Tuning vào bảng điều khiển.", "success");
+    const hasQueued = resultItems.some((x) => x.res.status === "queued");
+    showToast(
+      hasQueued
+        ? "Đã áp dụng cấu hình Live Tuning. Nhấn \"Bắt đầu nén\" khi bạn sẵn sàng."
+        : "Đã áp dụng cấu hình Live Tuning vào bảng điều khiển.",
+      "success",
+    );
   });
 
   els.cmpClose.addEventListener("click", closeCompareModal);
@@ -1800,8 +1937,241 @@
     { passive: false },
   );
 
-  // --- Batch Optimization Pipeline ---
-  async function startOptimization(paths) {
+  // --- Staging Queue, Temporary Sample Preview & Batch Optimization Pipeline ---
+  function updateSamplePreviewBanner(queuedCount) {
+    if (!els.samplePreviewCard) return;
+    if (queuedCount === 0) {
+      els.samplePreviewCard.classList.add("hidden");
+      return;
+    }
+    els.samplePreviewCard.classList.remove("hidden");
+    els.btnStartBatch.textContent = `Bắt đầu nén (${queuedCount} ảnh)`;
+    els.btnStartBatch.disabled = isProcessing;
+  }
+
+  function scheduleSamplePreviewRefresh() {
+    if (!invoke || isProcessing) return;
+    const hasQueued = resultItems.some((x) => x.res.status === "queued" && x.res.input_path);
+    if (!hasQueued) return;
+    clearTimeout(samplePreviewTimer);
+    samplePreviewTimer = setTimeout(() => {
+      refreshSamplePreview(samplePreviewPath);
+    }, 260);
+  }
+
+  async function refreshSamplePreview(pathOverride = null) {
+    if (!invoke) return;
+    const queuedItem = pathOverride
+      ? resultItems.find((x) => x.res.input_path === pathOverride)
+      : resultItems.find((x) => x.res.status === "queued" && x.res.input_path);
+    const fallbackItem = queuedItem || resultItems.find((x) => x.res.status === "queued" && x.res.input_path);
+    if (!fallbackItem) {
+      samplePreviewPath = null;
+      samplePreviewCache = null;
+      els.samplePreviewCard.classList.add("hidden");
+      return;
+    }
+
+    const targetPath = fallbackItem.res.input_path;
+    samplePreviewPath = targetPath;
+    els.samplePreviewCard.classList.remove("hidden");
+    els.samplePreviewName.textContent = fallbackItem.res.file_name;
+    els.samplePreviewName.title = targetPath;
+    els.samplePreviewStats.textContent = `Đang tạo bản xem thử tạm trên RAM cho ${fallbackItem.res.file_name}...`;
+
+    try {
+      const live = await invoke("preview_live_comparison", {
+        inputPath: targetPath,
+        options: readOptionsFromUi(),
+      });
+      if (samplePreviewPath !== targetPath) return;
+      samplePreviewCache = { ...live, input_path: targetPath };
+      els.samplePreviewThumb.src = live.after_data_url || live.before_data_url;
+      const pct = Number(live.saved_percent || 0);
+      const statusTxt = live.kept_original
+        ? "File gốc đã nhỏ tối ưu — sẽ giữ nguyên"
+        : `${formatBytes(live.original_size)} → ${formatBytes(live.new_size)} (tiết kiệm ${pct.toFixed(1)}%) • ${live.output_format} Q${live.used_quality}`;
+      els.samplePreviewStats.textContent = statusTxt;
+    } catch (err) {
+      if (samplePreviewPath !== targetPath) return;
+      els.samplePreviewStats.textContent = `Không thể tạo bản xem thử: ${err}`;
+    }
+  }
+
+  async function enqueueInputPaths(paths) {
+    if (!invoke) {
+      await window.RustPixUI.alert({
+        title: "Chế độ xem trước UI",
+        message: "Tính năng quét và xem thử ảnh cần chạy bên trong cửa sổ ứng dụng Desktop Tauri (RustPix.exe hoặc cargo tauri dev).",
+        tone: "info",
+      });
+      return;
+    }
+    if (!paths || paths.length === 0 || isProcessing) return;
+
+    switchView("optimize");
+    try {
+      const scanned = await invoke("scan_input_paths", {
+        paths,
+        options: readOptionsFromUi(),
+      });
+      if (!Array.isArray(scanned) || scanned.length === 0) {
+        showToast("Không tìm thấy ảnh hợp lệ (hoặc ảnh nằm trong thư mục đầu ra).", "info");
+        return;
+      }
+
+      let addedCount = 0;
+      let firstNewPath = null;
+      for (const item of scanned) {
+        if (!item.input_path) continue;
+        const alreadyInList = resultItems.some(
+          (x) => x.res.input_path === item.input_path && x.res.status === "queued",
+        );
+        if (alreadyInList) continue;
+
+        if (!firstNewPath) firstNewPath = item.input_path;
+        addedCount += 1;
+        orderCounter += 1;
+        resultItems.push({
+          res: {
+            file_name: item.file_name,
+            input_path: item.input_path,
+            output_path: "",
+            original_size: item.original_size || 0,
+            new_size: 0,
+            saved_bytes: 0,
+            saved_percent: 0,
+            original_format: item.original_format || "IMAGE",
+            output_format: "",
+            kept_original: false,
+            resized: false,
+            cropped: false,
+            trimmed: false,
+            exif_rotated: false,
+            srgb_converted: false,
+            content_type: "unknown",
+            used_quality: 0,
+            measured_dssim: null,
+            watermark_applied: false,
+            srcset_variants: [],
+            srcset_attr: null,
+            status: "queued",
+            error: null,
+            duration_ms: 0,
+          },
+          sourceTag: "queue",
+          relDir: item.rel_dir || null,
+          sourceRoot: item.source_root || null,
+          order: orderCounter,
+        });
+      }
+
+      renderResultsTable();
+
+      if (addedCount > 0) {
+        if (!samplePreviewPath) {
+          samplePreviewPath = firstNewPath;
+        }
+        refreshSamplePreview(samplePreviewPath);
+        showToast(
+          `Đã đưa ${addedCount} ảnh vào hàng đợi và tạo xem thử 1 ảnh (chưa lưu ra đĩa).`,
+          "info",
+        );
+      } else {
+        showToast("Các ảnh này đã có sẵn trong hàng đợi.", "info");
+      }
+    } catch (err) {
+      console.error("scan_input_paths failed:", err);
+      showToast(`Không thể quét đường dẫn: ${err}`, "error");
+    }
+  }
+
+  async function startQueuedBatch() {
+    if (isProcessing) return;
+    const queuedItems = [];
+    for (const item of resultItems) {
+      if (item.res.status === "queued" && item.res.input_path) {
+        queuedItems.push({
+          file_name: item.res.file_name,
+          input_path: item.res.input_path,
+          original_size: item.res.original_size || 0,
+          original_format: item.res.original_format || "IMAGE",
+          rel_dir: item.relDir || null,
+          source_root: item.sourceRoot || null,
+        });
+      }
+    }
+    if (queuedItems.length === 0) {
+      showToast("Chưa có ảnh nào đang chờ nén.", "info");
+      return;
+    }
+    await startOptimization(
+      queuedItems.map((x) => x.input_path),
+      queuedItems,
+      { title: "Xác nhận nén hàng loạt", confirmText: "Bắt đầu nén" },
+    );
+  }
+
+  function describeOutputDestination(opts) {
+    if (opts.overwrite_original || opts.output_mode === "overwrite") {
+      return "Ghi đè trực tiếp file gốc (thay thế file ban đầu)";
+    }
+    if (opts.output_mode === "sibling") {
+      return "Thư mục ngang cấp (<tên>_optimized/ hoặc rustpix_output/)";
+    }
+    const dir = opts.output_dir || defaultOutputDir || "RustPix_Output/ (cạnh RustPix.exe)";
+    return `Thư mục riêng: ${dir}`;
+  }
+
+  function describeCompressionSummary(opts) {
+    const fmtMap = {
+      original: "Giữ định dạng gốc",
+      auto: "Tự động (Photo→JPG / Graphic→PNG)",
+      jpeg: "JPEG",
+      png: "PNG",
+      webp: "WebP",
+      avif: "AVIF",
+    };
+    const parts = [fmtMap[opts.output_format] || String(opts.output_format || "original").toUpperCase()];
+    if (opts.target_size_kb) parts.push(`Max ${opts.target_size_kb} KB`);
+    else if (opts.dssim_enabled) parts.push(`DSSIM ${opts.dssim_target}`);
+    else parts.push(`Quality ${opts.quality}%`);
+    if (opts.max_width || opts.max_height) {
+      parts.push(`Resize ${opts.max_width || "∞"}×${opts.max_height || "∞"}`);
+    }
+    if (opts.crop_aspect) parts.push(`Crop ${opts.crop_aspect}`);
+    if (opts.auto_trim) parts.push("Auto-Trim");
+    if (opts.watermark?.enabled) parts.push("Watermark");
+    if (opts.srcset_enabled) parts.push("srcset");
+    return parts.join(" • ");
+  }
+
+  async function confirmBatchRun({
+    count,
+    title = "Xác nhận nén hàng loạt",
+    confirmText = "Bắt đầu nén",
+    opts,
+  }) {
+    if (!window.RustPixUI?.confirm) return true;
+    const isOverwrite = Boolean(opts.overwrite_original || opts.output_mode === "overwrite");
+    const lines = [
+      `• Số lượng: ${count} ảnh`,
+      `• Cấu hình: ${describeCompressionSummary(opts)}`,
+      `• Đầu ra: ${describeOutputDestination(opts)}`,
+    ];
+    if (isOverwrite) {
+      lines.push("⚠️ Cảnh báo: File gốc ban đầu sẽ bị thay thế trực tiếp sau khi nén.");
+    }
+    return window.RustPixUI.confirm({
+      title,
+      message: lines.join("\n"),
+      tone: isOverwrite ? "danger" : "info",
+      confirmText: isOverwrite ? `${confirmText} (Ghi đè)` : confirmText,
+      cancelText: "Hủy",
+    });
+  }
+
+  async function startOptimization(paths, queueItems = null, confirmMeta = {}) {
     if (!invoke) {
       await window.RustPixUI.alert({
         title: "Chế độ xem trước UI",
@@ -1810,11 +2180,26 @@
       });
       return;
     }
-    if (!paths || paths.length === 0 || isProcessing) return;
+    if ((!paths || paths.length === 0) && (!queueItems || queueItems.length === 0)) return;
+    if (isProcessing) return;
 
     switchView("optimize");
-    setBusyState(true);
     const options = readOptionsFromUi();
+    const count =
+      Array.isArray(queueItems) && queueItems.length > 0
+        ? queueItems.length
+        : Array.isArray(paths)
+          ? paths.length
+          : 0;
+    const confirmed = await confirmBatchRun({
+      count,
+      title: confirmMeta.title || "Xác nhận nén hàng loạt",
+      confirmText: confirmMeta.confirmText || "Bắt đầu nén",
+      opts: options,
+    });
+    if (!confirmed) return;
+
+    setBusyState(true);
 
     els.progressPanel.classList.remove("hidden");
     els.btnCancelBatch.classList.remove("hidden");
@@ -1824,7 +2209,11 @@
     els.progressBar.style.width = "0%";
 
     try {
-      const summary = await invoke("optimize_images", { paths, options });
+      const summary = await invoke("optimize_images", {
+        paths: paths || [],
+        queueItems,
+        options,
+      });
       if (summary && summary.total_files === 0) {
         els.progressLabel.textContent = "Không tìm thấy ảnh hợp lệ trong đường dẫn đã chọn.";
       } else if (summary?.cancelled) {
@@ -1839,6 +2228,7 @@
     } finally {
       els.btnCancelBatch.classList.add("hidden");
       setBusyState(false);
+      updateResultCountersAndFooter();
     }
   }
 
@@ -1848,9 +2238,10 @@
       const folder = await invoke("pick_folder");
       if (folder) {
         currentConfig.output_dir = folder;
-        els.saveModeSelect.value = "custom";
+        els.saveModeSelect.value = "dedicated";
+        window.RustPixUI?.syncSelect(els.saveModeSelect);
         scheduleSaveConfig(false);
-        showToast(`Đã chọn thư mục đầu ra: ${folder}`, "success");
+        showToast(`Đã chọn thư mục đầu ra riêng: ${folder}`, "success");
       }
     } catch (err) {
       showToast(`Không thể chọn thư mục: ${err}`, "error");
@@ -1861,7 +2252,7 @@
     if (!invoke || isProcessing) return;
     try {
       const files = await invoke("pick_files");
-      if (files && files.length > 0) startOptimization(files);
+      if (files && files.length > 0) enqueueInputPaths(files);
     } catch (err) {
       console.error("pick_files error:", err);
     }
@@ -1871,7 +2262,7 @@
     if (!invoke || isProcessing) return;
     try {
       const folder = await invoke("pick_folder");
-      if (folder) startOptimization([folder]);
+      if (folder) enqueueInputPaths([folder]);
     } catch (err) {
       console.error("pick_folder error:", err);
     }
@@ -1960,7 +2351,7 @@
       } else if (type === "drop") {
         els.dropZone.classList.remove("drag-active");
         const paths = event.payload?.paths || [];
-        if (paths.length > 0) startOptimization(paths);
+        if (paths.length > 0) enqueueInputPaths(paths);
       }
     });
   }
@@ -1974,6 +2365,7 @@
     }
     try {
       const resp = await invoke("get_config");
+      if (resp?.default_output_dir) defaultOutputDir = resp.default_output_dir;
       if (resp?.config) applyConfigToUi(resp.config);
       if (resp?.config_path) els.configPath.textContent = resp.config_path;
       const watchStatus = await invoke("get_watch_status");
@@ -2027,22 +2419,12 @@
     if (nextMode === "overwrite" && lastSaveMode !== "overwrite") {
       const ok = await window.RustPixUI.confirm({
         title: "Bật chế độ Ghi đè file gốc?",
-        message: "Ảnh sau khi tối ưu sẽ thay thế trực tiếp file gốc ban đầu thay vì lưu vào rustpix_output/.",
+        message: "Ảnh sau khi tối ưu sẽ thay thế an toàn trực tiếp file gốc ban đầu thay vì lưu vào thư mục riêng.",
         tone: "warning",
         confirmText: "Bật ghi đè",
       });
       if (!ok) {
         els.saveModeSelect.value = lastSaveMode;
-        window.RustPixUI?.syncSelect(els.saveModeSelect);
-        syncConditionalUi();
-        return;
-      }
-    }
-
-    if (nextMode === "custom" && !currentConfig.output_dir && invoke) {
-      await pickCustomOutputDir();
-      if (!currentConfig.output_dir) {
-        els.saveModeSelect.value = "subdir";
         window.RustPixUI?.syncSelect(els.saveModeSelect);
         syncConditionalUi();
         return;
@@ -2093,14 +2475,24 @@
     });
   });
   els.btnPickOutputDirInline.addEventListener("click", pickCustomOutputDir);
+  els.btnOpenOutputDirInline.addEventListener("click", async () => {
+    if (!invoke) return;
+    const dir = currentConfig.output_dir || defaultOutputDir;
+    if (!dir) {
+      showToast("Chưa xác định được thư mục đầu ra.", "info");
+      return;
+    }
+    try {
+      await invoke("reveal_in_explorer", { path: dir });
+    } catch (err) {
+      showToast(`Không thể mở thư mục: ${err}`, "error");
+    }
+  });
   els.btnPickOutputDir.addEventListener("click", pickCustomOutputDir);
   els.btnClearOutputDir.addEventListener("click", () => {
     currentConfig.output_dir = null;
-    if (els.saveModeSelect.value === "custom") {
-      els.saveModeSelect.value = "subdir";
-    }
     scheduleSaveConfig(false);
-    showToast("Đã khôi phục lưu về rustpix_output/ mặc định.", "info");
+    showToast("Đã khôi phục thư mục đầu ra riêng mặc định (RustPix_Output/).", "info");
   });
 
   // Transform & Quality
@@ -2193,11 +2585,32 @@
     try {
       const files = await invoke("pick_files");
       if (!files || files.length === 0) return;
+
+      const srcPath = files[0];
+      const srcName = srcPath.split(/[\\/]/).pop() || srcPath;
+      const targetBase =
+        els.saveModeSelect.value === "dedicated"
+          ? currentConfig.output_dir || defaultOutputDir || null
+          : null;
+      const destPreview = `${targetBase || parentDirOf(srcPath) || "."}/rustpix_favicons`;
+
+      const ok = await window.RustPixUI.confirm({
+        title: "Xác nhận tạo bộ Favicon?",
+        message: [
+          `• Ảnh nguồn: ${srcName}`,
+          "• Sẽ xuất: 7 file (favicon.ico, 16/32/48/180/192/512px PNG & site.webmanifest)",
+          `• Thư mục xuất: ${destPreview}`,
+        ].join("\n"),
+        tone: "info",
+        confirmText: "Tạo bộ Favicon",
+      });
+      if (!ok) return;
+
       els.btnGenFavicon.disabled = true;
       els.btnGenFavicon.textContent = "Đang tạo bộ Favicon...";
       const res = await invoke("generate_favicon_bundle", {
-        inputPath: files[0],
-        outputDir: currentConfig.output_dir || null,
+        inputPath: srcPath,
+        outputDir: targetBase,
       });
       lastFaviconDir = res.output_dir;
       els.faviconResult.classList.remove("hidden");
@@ -2229,7 +2642,35 @@
   });
 
   // Watch Folder & Local HTTP API
-  els.watchEnabled.addEventListener("change", () => syncWatchFolder());
+  els.watchEnabled.addEventListener("change", async () => {
+    if (!els.watchEnabled.checked) {
+      await syncWatchFolder();
+      return;
+    }
+    const folder = currentConfig.watch_folder?.folder_path;
+    if (!folder) {
+      els.watchEnabled.checked = false;
+      showToast("Vui lòng chọn thư mục giám sát trước khi kích hoạt Watch Folder.", "warning");
+      return;
+    }
+    const opts = readOptionsFromUi();
+    const ok = await window.RustPixUI.confirm({
+      title: "Xác nhận bật Watch Folder tự động?",
+      message: [
+        `• Thư mục giám sát: ${folder}`,
+        `• Cấu hình nén: ${describeCompressionSummary(opts)}`,
+        `• Đầu ra: ${describeOutputDestination(opts)}`,
+        "Mọi ảnh mới thêm vào thư mục này sẽ được tự động nén khi app đang chạy.",
+      ].join("\n"),
+      tone: opts.overwrite_original ? "danger" : "warning",
+      confirmText: "Kích hoạt Watch Folder",
+    });
+    if (!ok) {
+      els.watchEnabled.checked = false;
+      return;
+    }
+    await syncWatchFolder();
+  });
   els.watchRecursive.addEventListener("change", () => {
     if (els.watchEnabled.checked) syncWatchFolder();
     else scheduleSaveConfig(false);
@@ -2242,19 +2683,46 @@
         currentConfig.watch_folder.folder_path = folder;
         els.watchFolderPath.textContent = folder;
         els.watchFolderPath.title = folder;
-        els.watchEnabled.checked = true;
-        await syncWatchFolder({
-          enabled: true,
-          folder_path: folder,
-          recursive: Boolean(els.watchRecursive.checked),
-        });
+        if (els.watchEnabled.checked) {
+          await syncWatchFolder({
+            enabled: true,
+            folder_path: folder,
+            recursive: Boolean(els.watchRecursive.checked),
+          });
+        } else {
+          scheduleSaveConfig(false);
+          showToast("Đã chọn thư mục giám sát. Bật công tắc \"Kích hoạt Watch Folder\" khi bạn sẵn sàng.", "info");
+        }
       }
     } catch (err) {
       showToast(`Không thể chọn thư mục: ${err}`, "error");
     }
   });
 
-  els.apiEnabled.addEventListener("change", () => syncHttpApi());
+  els.apiEnabled.addEventListener("change", async () => {
+    if (!els.apiEnabled.checked) {
+      await syncHttpApi();
+      return;
+    }
+    const opts = readOptionsFromUi();
+    const port = opts.http_api?.port || 3845;
+    const host = opts.http_api?.host || "127.0.0.1";
+    const ok = await window.RustPixUI.confirm({
+      title: "Xác nhận mở Local HTTP API?",
+      message: [
+        `• Địa chỉ: http://${host}:${port}`,
+        `• Đầu ra khi gọi /optimize-paths: ${describeOutputDestination(opts)}`,
+        "Các script hoặc công cụ cục bộ có thể gửi yêu cầu nén ảnh tự động.",
+      ].join("\n"),
+      tone: opts.overwrite_original ? "danger" : "info",
+      confirmText: "Mở HTTP API",
+    });
+    if (!ok) {
+      els.apiEnabled.checked = false;
+      return;
+    }
+    await syncHttpApi();
+  });
   els.apiPort.addEventListener("change", () => {
     const port = Math.min(65535, Math.max(1024, parseInt(els.apiPort.value, 10) || 3845));
     updateApiSnippets(currentConfig.http_api?.host || "127.0.0.1", port);
@@ -2428,6 +2896,7 @@
     if (!ok) return;
     try {
       const resp = await invoke("reset_config");
+      if (resp?.default_output_dir) defaultOutputDir = resp.default_output_dir;
       if (resp?.config) applyConfigToUi(resp.config);
       if (resp?.config_path) els.configPath.textContent = resp.config_path;
       showToast("Đã khôi phục toàn bộ cài đặt về mặc định.", "success");
@@ -2469,6 +2938,13 @@
   els.btnPasteClipboard.addEventListener("click", handleClipboardPaste);
   els.btnPickFiles.addEventListener("click", pickImagesDialog);
   els.btnPickFolder.addEventListener("click", pickFolderDialog);
+  els.btnSampleCompare.addEventListener("click", () => {
+    const item =
+      resultItems.find((x) => x.res.input_path === samplePreviewPath) ||
+      resultItems.find((x) => x.res.status === "queued" && x.res.input_path);
+    if (item) openCompareModal(item.res);
+  });
+  els.btnStartBatch.addEventListener("click", startQueuedBatch);
   els.btnReoptimize.addEventListener("click", reoptimizeCurrentList);
   els.btnOpenResultsDir.addEventListener("click", openLatestResultsDir);
   els.btnClear.addEventListener("click", clearResults);
@@ -2528,7 +3004,7 @@
       try {
         const startupPaths = await invoke("take_startup_paths");
         if (Array.isArray(startupPaths) && startupPaths.length > 0) {
-          startOptimization(startupPaths);
+          enqueueInputPaths(startupPaths);
         }
       } catch (err) {
         console.error("take_startup_paths error:", err);

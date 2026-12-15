@@ -2,6 +2,17 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
+pub const DEFAULT_DEDICATED_OUTPUT_DIR_NAME: &str = "RustPix_Output";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputMode {
+    #[default]
+    Dedicated,
+    Sibling,
+    Overwrite,
+}
+
 /// Target output format chosen by the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -395,6 +406,7 @@ pub struct AppConfig {
     pub jpeg_bg_color: String,
     pub rename_pattern: String,
     pub preserve_folder_structure: bool,
+    pub output_mode: OutputMode,
     pub overwrite_original: bool,
     pub output_dir: Option<String>,
     pub png_preset: u8,
@@ -432,6 +444,7 @@ impl Default for AppConfig {
             jpeg_bg_color: "#FFFFFF".to_string(),
             rename_pattern: "{name}".to_string(),
             preserve_folder_structure: true,
+            output_mode: OutputMode::Dedicated,
             overwrite_original: false,
             output_dir: None,
             png_preset: 2,
@@ -470,6 +483,13 @@ impl AppConfig {
             }
         }
 
+        let (output_mode, overwrite_original) =
+            if self.output_mode == OutputMode::Overwrite || self.overwrite_original {
+                (OutputMode::Overwrite, true)
+            } else {
+                (self.output_mode, false)
+            };
+
         Self {
             output_format: self.output_format,
             quality: self.quality.clamp(1, 100),
@@ -482,7 +502,8 @@ impl AppConfig {
             jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
             rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
             preserve_folder_structure: self.preserve_folder_structure,
-            overwrite_original: self.overwrite_original,
+            output_mode,
+            overwrite_original,
             output_dir: self
                 .output_dir
                 .as_ref()
@@ -533,6 +554,11 @@ impl AppConfig {
         self.rename_pattern = s.rename_pattern;
         self.preserve_folder_structure = s.preserve_folder_structure;
         self.overwrite_original = s.overwrite_original;
+        if s.overwrite_original {
+            self.output_mode = OutputMode::Overwrite;
+        } else if self.output_mode == OutputMode::Overwrite {
+            self.output_mode = OutputMode::Dedicated;
+        }
         self.png_preset = s.png_preset;
         self.normalize_srgb = s.normalize_srgb;
         self.preserve_copyright = s.preserve_copyright;
@@ -559,6 +585,23 @@ pub fn portable_app_dir() -> Result<PathBuf, String> {
 /// Resolves the portable `config.json` path inside the executable's directory.
 pub fn portable_config_path() -> Result<PathBuf, String> {
     Ok(portable_app_dir()?.join("config.json"))
+}
+
+/// Resolves the default separated output directory next to `RustPix.exe`.
+pub fn default_dedicated_output_dir() -> PathBuf {
+    portable_app_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(DEFAULT_DEDICATED_OUTPUT_DIR_NAME)
+}
+
+/// Resolves the effective dedicated output directory (custom path if set, else `<portable_dir>/RustPix_Output`).
+pub fn effective_dedicated_output_dir(cfg: &AppConfig) -> PathBuf {
+    cfg.output_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(default_dedicated_output_dir)
 }
 
 /// Loads `config.json` from the executable directory, or initializes it with defaults.

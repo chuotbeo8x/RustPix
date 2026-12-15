@@ -1,5 +1,8 @@
 use crate::color;
-use crate::config::{AppConfig, OutputFormat, ResizeMode};
+use crate::config::{
+    effective_dedicated_output_dir, AppConfig, OutputFormat, OutputMode, ResizeMode,
+    DEFAULT_DEDICATED_OUTPUT_DIR_NAME,
+};
 use crate::gif_opt;
 use crate::svg_opt;
 use crate::visual::{self, ImageContentType};
@@ -11,7 +14,7 @@ use fast_image_resize::images::Image as FirImage;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageFormat, RgbImage, RgbaImage};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
 use std::io::Cursor;
@@ -160,6 +163,34 @@ pub struct ComparisonPreview {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct LiveComparisonPreview {
+    pub before_data_url: String,
+    pub after_data_url: String,
+    pub before_width: u32,
+    pub before_height: u32,
+    pub after_width: u32,
+    pub after_height: u32,
+    pub original_size: u64,
+    pub new_size: u64,
+    pub saved_percent: f64,
+    pub output_format: String,
+    pub used_quality: u8,
+    pub measured_dssim: Option<f64>,
+    pub kept_original: bool,
+    pub content_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScannedImageItem {
+    pub file_name: String,
+    pub input_path: String,
+    pub original_size: u64,
+    pub original_format: String,
+    pub rel_dir: Option<String>,
+    pub source_root: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct ExifTagEntry {
     pub tag: String,
     pub value: String,
@@ -236,25 +267,135 @@ pub fn is_supported_image(path: &Path) -> bool {
     )
 }
 
-/// Expands input file and directory paths recursively into `(file_path, relative_subdir_from_root)`.
-pub fn collect_image_files_with_roots(input_paths: &[String]) -> Vec<(PathBuf, Option<PathBuf>)> {
+fn guess_format_label_from_ext(path: &Path) -> String {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("jpg" | "jpeg") => "JPEG".to_string(),
+        Some("png") => "PNG".to_string(),
+        Some("webp") => "WEBP".to_string(),
+        Some("avif") => "AVIF".to_string(),
+        Some("heic" | "heif") => "HEIC".to_string(),
+        Some("gif") => "GIF".to_string(),
+        Some("svg") => "SVG".to_string(),
+        Some("bmp") => "BMP".to_string(),
+        Some("tif" | "tiff") => "TIFF".to_string(),
+        _ => "IMAGE".to_string(),
+    }
+}
+
+fn normalize_compare_path(path: &Path) -> PathBuf {
+    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let raw = resolved.to_string_lossy();
+    if let Some(stripped) = raw.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{stripped}"))
+    } else if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+        PathBuf::from(stripped)
+    } else {
+        resolved
+    }
+}
+
+fn paths_refer_same(a: &Path, b: &Path) -> bool {
+    let pa = normalize_compare_path(a);
+    let pb = normalize_compare_path(b);
+    #[cfg(windows)]
+    {
+        pa.to_string_lossy()
+            .eq_ignore_ascii_case(&pb.to_string_lossy())
+    }
+    #[cfg(not(windows))]
+    {
+        pa == pb
+    }
+}
+
+fn is_same_or_inside(path: &Path, dir: &Path) -> bool {
+    let p = normalize_compare_path(path);
+    let d = normalize_compare_path(dir);
+    #[cfg(windows)]
+    {
+        let ps = p.to_string_lossy().to_ascii_lowercase();
+        let ds = d.to_string_lossy().to_ascii_lowercase();
+        let ds_trimmed = ds.trim_end_matches(['\\', '/']);
+        if ps == ds_trimmed {
+            return true;
+        }
+        ps.starts_with(&format!("{ds_trimmed}\\")) || ps.starts_with(&format!("{ds_trimmed}/"))
+    }
+    #[cfg(not(windows))]
+    {
+        p == d || p.starts_with(&d)
+    }
+}
+
+/// Scans files and folders recursively without writing anything to disk.
+/// Excludes `rustpix_output`, `rustpix_favicons`, `RustPix_Output`, and any active `exclude_dir`.
+pub fn collect_scanned_images(
+    input_paths: &[String],
+    exclude_dir: Option<&Path>,
+) -> Vec<ScannedImageItem> {
     let mut seen = HashSet::new();
-    let mut files = Vec::new();
+    let mut items = Vec::new();
 
     for raw in input_paths {
         let path = PathBuf::from(raw);
         if path.is_file() {
-            if is_supported_image(&path) && seen.insert(path.clone()) {
-                files.push((path, None));
+            if let Some(ex) = exclude_dir {
+                if is_same_or_inside(&path, ex) {
+                    continue;
+                }
+            }
+            if is_supported_image(&path) && seen.insert(normalize_compare_path(&path)) {
+                let file_name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("image")
+                    .to_string();
+                let original_size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                items.push(ScannedImageItem {
+                    file_name,
+                    input_path: path.to_string_lossy().to_string(),
+                    original_size,
+                    original_format: guess_format_label_from_ext(&path),
+                    rel_dir: None,
+                    source_root: None,
+                });
             }
         } else if path.is_dir() {
+            if let Some(ex) = exclude_dir {
+                if is_same_or_inside(&path, ex) {
+                    continue;
+                }
+            }
+            let root_name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+            let root_str = path.to_string_lossy().to_string();
+
             let walker = WalkDir::new(&path)
                 .follow_links(false)
                 .into_iter()
                 .filter_entry(|entry| {
                     if entry.file_type().is_dir() {
                         let name = entry.file_name().to_string_lossy();
-                        name != OUTPUT_SUBDIR && name != "rustpix_favicons"
+                        if name == OUTPUT_SUBDIR
+                            || name == "rustpix_favicons"
+                            || name == DEFAULT_DEDICATED_OUTPUT_DIR_NAME
+                        {
+                            return false;
+                        }
+                        if let Some(ex) = exclude_dir {
+                            if is_same_or_inside(entry.path(), ex) {
+                                return false;
+                            }
+                        }
+                        true
                     } else {
                         true
                     }
@@ -263,29 +404,48 @@ pub fn collect_image_files_with_roots(input_paths: &[String]) -> Vec<(PathBuf, O
             for entry in walker.flatten() {
                 let p = entry.path();
                 if entry.file_type().is_file() && is_supported_image(p) {
-                    let owned = p.to_path_buf();
-                    if seen.insert(owned.clone()) {
-                        let rel = p
+                    let key = normalize_compare_path(p);
+                    if seen.insert(key) {
+                        let sub_rel = p
                             .parent()
                             .and_then(|par| par.strip_prefix(&path).ok())
                             .filter(|r| !r.as_os_str().is_empty())
                             .map(|r| r.to_path_buf());
-                        files.push((owned, rel));
+                        let combined_rel = match (&root_name, &sub_rel) {
+                            (Some(rn), Some(sr)) => Some(rn.join(sr)),
+                            (Some(rn), None) => Some(rn.clone()),
+                            (None, Some(sr)) => Some(sr.clone()),
+                            (None, None) => None,
+                        };
+                        let file_name = p
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("image")
+                            .to_string();
+                        let original_size = fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                        items.push(ScannedImageItem {
+                            file_name,
+                            input_path: p.to_string_lossy().to_string(),
+                            original_size,
+                            original_format: guess_format_label_from_ext(p),
+                            rel_dir: combined_rel.map(|r| r.to_string_lossy().to_string()),
+                            source_root: Some(root_str.clone()),
+                        });
                     }
                 }
             }
         }
     }
 
-    files
+    items
 }
 
 /// Expands input file and directory paths recursively into a deduplicated list of image files.
 /// Skips `rustpix_output` directories to avoid re-processing already optimized outputs.
 pub fn collect_image_files(input_paths: &[String]) -> Vec<PathBuf> {
-    collect_image_files_with_roots(input_paths)
+    collect_scanned_images(input_paths, None)
         .into_iter()
-        .map(|(p, _)| p)
+        .map(|item| PathBuf::from(item.input_path))
         .collect()
 }
 
@@ -1207,35 +1367,121 @@ pub fn optimize_bytes_in_memory(
     })
 }
 
+fn write_file_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let fname = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("output");
+    let tmp_path = parent.join(format!("{fname}.rustpix.tmp"));
+    fs::write(&tmp_path, bytes)
+        .map_err(|e| format!("Failed to write temporary output {}: {e}", tmp_path.display()))?;
+    if path.exists() {
+        let _ = fs::remove_file(path);
+    }
+    if let Err(err) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!(
+            "Failed to finalize output file {}: {err}",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn ensure_non_overwriting_path(
+    out_path: PathBuf,
+    input_path: &Path,
+    allow_overwrite: bool,
+) -> PathBuf {
+    if allow_overwrite || !paths_refer_same(&out_path, input_path) {
+        return out_path;
+    }
+    let parent = out_path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = out_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("image");
+    let ext = out_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let suffix_ext = if ext.is_empty() {
+        String::new()
+    } else {
+        format!(".{ext}")
+    };
+    let candidate = parent.join(format!("{stem}-opt{suffix_ext}"));
+    if !paths_refer_same(&candidate, input_path) && !candidate.exists() {
+        return candidate;
+    }
+    for idx in 2..10_000 {
+        let numbered = parent.join(format!("{stem}-opt-{idx}{suffix_ext}"));
+        if !paths_refer_same(&numbered, input_path) && !numbered.exists() {
+            return numbered;
+        }
+    }
+    candidate
+}
+
 fn resolve_output_dir(
     input_path: &Path,
-    overwrite_original: bool,
-    custom_output_dir: Option<&str>,
+    options: &AppConfig,
     rel_dir: Option<&Path>,
-    preserve_folder_structure: bool,
+    source_root: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let parent = input_path
         .parent()
         .ok_or_else(|| format!("Invalid file path (no parent): {}", input_path.display()))?;
 
-    if overwrite_original {
-        Ok(parent.to_path_buf())
-    } else if let Some(custom) = custom_output_dir.map(str::trim).filter(|s| !s.is_empty()) {
-        let mut dir = PathBuf::from(custom);
-        if preserve_folder_structure {
-            if let Some(rel) = rel_dir {
-                dir = dir.join(rel);
+    let mode = if options.overwrite_original || options.output_mode == OutputMode::Overwrite {
+        OutputMode::Overwrite
+    } else {
+        options.output_mode
+    };
+
+    let dir = match mode {
+        OutputMode::Overwrite => return Ok(parent.to_path_buf()),
+        OutputMode::Dedicated => {
+            let mut base = effective_dedicated_output_dir(options);
+            if options.preserve_folder_structure {
+                if let Some(rel) = rel_dir {
+                    if !rel.as_os_str().is_empty() {
+                        base = base.join(rel);
+                    }
+                }
+            }
+            base
+        }
+        OutputMode::Sibling => {
+            if let Some(root) = source_root {
+                let root_name = root
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("images");
+                let sibling_base = root
+                    .parent()
+                    .unwrap_or_else(|| Path::new("."))
+                    .join(format!("{root_name}_optimized"));
+                let sub = parent
+                    .strip_prefix(root)
+                    .ok()
+                    .filter(|r| !r.as_os_str().is_empty());
+                if options.preserve_folder_structure {
+                    match sub {
+                        Some(s) => sibling_base.join(s),
+                        None => sibling_base,
+                    }
+                } else {
+                    sibling_base
+                }
+            } else {
+                parent.join(OUTPUT_SUBDIR)
             }
         }
-        fs::create_dir_all(&dir)
-            .map_err(|e| format!("Failed to create output directory {}: {e}", dir.display()))?;
-        Ok(dir)
-    } else {
-        let dir = parent.join(OUTPUT_SUBDIR);
-        fs::create_dir_all(&dir)
-            .map_err(|e| format!("Failed to create output directory {}: {e}", dir.display()))?;
-        Ok(dir)
-    }
+    };
+
+    fs::create_dir_all(&dir)
+        .map_err(|e| format!("Failed to create output directory {}: {e}", dir.display()))?;
+    Ok(dir)
 }
 
 fn format_output_stem(pattern: &str, stem: &str, w: u32, h: u32, ext: &str) -> String {
@@ -1265,13 +1511,14 @@ fn format_output_stem(pattern: &str, stem: &str, w: u32, h: u32, ext: &str) -> S
 
 /// Runs the complete image optimization pipeline on a single file (no relative subfolder prefix).
 pub fn process_single_image(input_path: &Path, options: &AppConfig) -> FileProcessResult {
-    process_single_image_with_rel(input_path, None, options)
+    process_single_image_with_context(input_path, None, None, options)
 }
 
-/// Runs the complete image optimization pipeline, optionally preserving `rel_dir` inside `output_dir`.
-pub fn process_single_image_with_rel(
+/// Runs the complete image optimization pipeline with full relative directory and source root context.
+pub fn process_single_image_with_context(
     input_path: &Path,
     rel_dir: Option<&Path>,
+    source_root: Option<&Path>,
     options: &AppConfig,
 ) -> FileProcessResult {
     let started = Instant::now();
@@ -1288,13 +1535,7 @@ pub fn process_single_image_with_rel(
             fs::read(input_path).map_err(|e| format!("Failed to read file: {e}"))?;
         let original_size = original_bytes.len() as u64;
         let source_fmt = detect_source_format(&original_bytes, Some(input_path));
-        let out_dir = resolve_output_dir(
-            input_path,
-            clean_opts.overwrite_original,
-            clean_opts.output_dir.as_deref(),
-            rel_dir,
-            clean_opts.preserve_folder_structure,
-        )?;
+        let out_dir = resolve_output_dir(input_path, &clean_opts, rel_dir, source_root)?;
         let stem = input_path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -1316,7 +1557,11 @@ pub fn process_single_image_with_rel(
                 let out_path = if clean_opts.overwrite_original {
                     input_path.to_path_buf()
                 } else {
-                    let dst = out_dir.join(&file_name);
+                    let dst = ensure_non_overwriting_path(
+                        out_dir.join(&file_name),
+                        input_path,
+                        false,
+                    );
                     fs::write(&dst, &original_bytes).map_err(|e| {
                         format!("Failed to copy original image to output folder: {e}")
                     })?;
@@ -1332,9 +1577,17 @@ pub fn process_single_image_with_rel(
                     &mem_res.extension,
                 );
                 let target_name = format!("{out_stem}.{}", mem_res.extension);
-                let out_path = out_dir.join(&target_name);
-                fs::write(&out_path, &mem_res.bytes)
-                    .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+                let out_path = ensure_non_overwriting_path(
+                    out_dir.join(&target_name),
+                    input_path,
+                    clean_opts.overwrite_original,
+                );
+                if paths_refer_same(&out_path, input_path) {
+                    write_file_atomic(&out_path, &mem_res.bytes)?;
+                } else {
+                    fs::write(&out_path, &mem_res.bytes)
+                        .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+                }
                 (out_path, "ok".to_string())
             };
 
@@ -1447,7 +1700,11 @@ pub fn process_single_image_with_rel(
                 let out_path = if clean_opts.overwrite_original {
                     input_path.to_path_buf()
                 } else {
-                    let dst = out_dir.join(&file_name);
+                    let dst = ensure_non_overwriting_path(
+                        out_dir.join(&file_name),
+                        input_path,
+                        false,
+                    );
                     fs::write(&dst, &original_bytes).map_err(|e| {
                         format!("Failed to copy original image to output folder: {e}")
                     })?;
@@ -1462,13 +1719,26 @@ pub fn process_single_image_with_rel(
                 )
             } else {
                 let target_name = format!("{out_stem}.{}", target_fmt.extension());
-                let out_path = out_dir.join(&target_name);
-                fs::write(&out_path, &encoded_bytes)
-                    .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+                let out_path = ensure_non_overwriting_path(
+                    out_dir.join(&target_name),
+                    input_path,
+                    clean_opts.overwrite_original,
+                );
+                if paths_refer_same(&out_path, input_path) {
+                    write_file_atomic(&out_path, &encoded_bytes)?;
+                } else {
+                    fs::write(&out_path, &encoded_bytes)
+                        .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+                }
+                let final_name = out_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(&target_name)
+                    .to_string();
                 (
                     compressed_size,
                     out_path,
-                    target_name,
+                    final_name,
                     false,
                     "ok".to_string(),
                 )
@@ -1759,6 +2029,37 @@ pub fn build_comparison_preview(
         before_height,
         after_width,
         after_height,
+    })
+}
+
+/// Runs a pure in-memory sample optimization and returns both Before and After Base64 data URLs
+/// without writing any files to disk.
+pub fn build_live_comparison_preview(
+    input_path: &Path,
+    options: &AppConfig,
+) -> Result<LiveComparisonPreview, String> {
+    let raw = fs::read(input_path)
+        .map_err(|e| format!("Không thể đọc ảnh {}: {e}", input_path.display()))?;
+    let (before_data_url, before_width, before_height) =
+        image_to_preview_data_url(input_path, true)?;
+    let res = optimize_bytes_in_memory(&raw, Some(input_path), options)?;
+    let after_data_url = bytes_to_data_url(&res.bytes, &res.mime_type);
+
+    Ok(LiveComparisonPreview {
+        before_data_url,
+        after_data_url,
+        before_width,
+        before_height,
+        after_width: res.width,
+        after_height: res.height,
+        original_size: res.original_size,
+        new_size: res.new_size,
+        saved_percent: res.saved_percent,
+        output_format: res.output_format,
+        used_quality: res.used_quality,
+        measured_dssim: res.measured_dssim,
+        kept_original: res.kept_original,
+        content_type: res.content_type,
     })
 }
 

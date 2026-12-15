@@ -1,4 +1,4 @@
-use crate::config::{self, AppConfig};
+use crate::config::{self, AppConfig, OutputMode};
 use crate::processor::{self, FileProcessResult};
 use arboard::{Clipboard, ImageData};
 use image::{DynamicImage, RgbaImage};
@@ -57,7 +57,9 @@ pub fn optimize_from_clipboard(options: &AppConfig) -> Result<FileProcessResult,
 
     // Keep original PNG intact for Before/After comparison while writing compressed file into rustpix_output/
     let mut clip_cfg = options.sanitized();
+    clip_cfg.output_mode = OutputMode::Sibling;
     clip_cfg.overwrite_original = false;
+    clip_cfg.output_dir = None;
 
     let mut result = processor::process_single_image(&orig_path, &clip_cfg);
     if result.status == "error" || result.output_path.is_empty() {

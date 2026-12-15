@@ -199,17 +199,18 @@
               <div class="field">
                 <label for="save-mode-select" class="field-label">Cách lưu đầu ra</label>
                 <select id="save-mode-select" class="rp-native-select">
-                  <option value="subdir">Thư mục con (rustpix_output/)</option>
-                  <option value="custom">Thư mục tùy chọn...</option>
+                  <option value="dedicated">Thư mục đầu ra riêng (Tách biệt)</option>
+                  <option value="sibling">Thư mục ngang cấp (&lt;tên&gt;_optimized/)</option>
                   <option value="overwrite">Ghi đè trực tiếp file gốc</option>
                 </select>
               </div>
             </div>
 
-            <div id="custom-dir-inline" class="hidden" style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:12px;color:var(--text-secondary);font-weight:600;">Thư mục đích:</span>
-              <code id="custom-dir-inline-label" class="mono-chip truncate" style="max-width:440px;">Chưa chọn thư mục</code>
-              <button id="btn-pick-output-dir-inline" type="button" class="btn btn-sm">Chọn thư mục</button>
+            <div id="custom-dir-inline" style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12px;color:var(--text-secondary);font-weight:600;">Thư mục đầu ra:</span>
+              <code id="custom-dir-inline-label" class="mono-chip truncate" style="max-width:440px;">RustPix_Output/</code>
+              <button id="btn-pick-output-dir-inline" type="button" class="btn btn-sm">Đổi thư mục</button>
+              <button id="btn-open-output-dir-inline" type="button" class="btn btn-sm">Mở</button>
             </div>
 
             <div id="overwrite-warning-box" class="rp-alert rp-alert-warning hidden" style="margin-top:10px;">
@@ -227,7 +228,7 @@
                 </svg>
               </div>
               <div style="min-width:0;">
-                <p class="drop-title">Kéo thả ảnh / thư mục hoặc nhấn <kbd>Ctrl+V</kbd> để nén từ Clipboard</p>
+                <p class="drop-title">Kéo thả ảnh / thư mục để xem thử tạm (chưa ghi file) hoặc nhấn <kbd>Ctrl+V</kbd> nén Clipboard</p>
                 <p class="drop-sub">Hỗ trợ JPG, PNG, WebP, AVIF, HEIC/HEIF (iPhone), GIF động, SVG, BMP, TIFF &bull; Tự xoay EXIF &amp; sRGB</p>
               </div>
             </div>
@@ -236,12 +237,32 @@
               <button id="btn-paste-clipboard" type="button" class="btn btn-warning-soft" title="Dán ảnh từ Clipboard (Ctrl+V)">
                 Dán Clipboard
               </button>
-              <button id="btn-pick-files" type="button" class="btn btn-primary" title="Chọn một hoặc nhiều ảnh (Ctrl+O)">
+              <button id="btn-pick-files" type="button" class="btn btn-primary" title="Chọn một hoặc nhiều ảnh đưa vào hàng đợi (Ctrl+O)">
                 Chọn ảnh
               </button>
-              <button id="btn-pick-folder" type="button" class="btn" title="Quét đệ quy thư mục ảnh (Ctrl+Shift+O)">
+              <button id="btn-pick-folder" type="button" class="btn" title="Quét thư mục đưa vào hàng đợi (Ctrl+Shift+O)">
                 Chọn thư mục
               </button>
+            </div>
+          </div>
+
+          <!-- Sample Preview & Batch Run Bar -->
+          <div id="sample-preview-card" class="card sample-preview-card hidden">
+            <div class="sample-preview-left">
+              <img id="sample-preview-thumb" src="" alt="Xem thử tạm" class="sample-thumb" />
+              <div class="sample-preview-info">
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;">
+                  <span id="sample-preview-name" class="truncate" style="font-size:13px;font-weight:700;color:var(--text-primary);max-width:260px;">Đang xem thử...</span>
+                  <span class="badge badge-info">Xem thử tạm &mdash; chưa lưu ra đĩa</span>
+                </div>
+                <div id="sample-preview-stats" class="tabular-nums" style="font-size:12px;color:var(--text-secondary);margin-top:3px;">
+                  Đang tính toán bản xem thử trên RAM...
+                </div>
+              </div>
+            </div>
+            <div class="sample-preview-actions">
+              <button id="btn-sample-compare" type="button" class="btn">So sánh Before/After</button>
+              <button id="btn-start-batch" type="button" class="btn btn-primary">Bắt đầu nén</button>
             </div>
           </div>
 
@@ -264,6 +285,7 @@
             <div class="results-toolbar">
               <div class="filter-pills">
                 <button type="button" class="filter-pill active" data-filter="all">Tất cả (<span id="count-all">0</span>)</button>
+                <button type="button" class="filter-pill" data-filter="queued">Chờ nén (<span id="count-queued">0</span>)</button>
                 <button type="button" class="filter-pill" data-filter="ok">Đã nén (<span id="count-ok">0</span>)</button>
                 <button type="button" class="filter-pill" data-filter="kept_original">Giữ gốc (<span id="count-kept">0</span>)</button>
                 <button type="button" class="filter-pill" data-filter="error">Lỗi (<span id="count-err">0</span>)</button>
@@ -691,20 +713,20 @@
 
             <div class="grid-3" id="settings-save-radios" style="margin-bottom:10px;">
               <label class="rp-radio-card">
-                <input type="radio" name="settings-save-mode" value="subdir" checked />
+                <input type="radio" name="settings-save-mode" value="dedicated" checked />
                 <span class="rp-radio-dot"></span>
                 <span>
-                  <span class="check-title">Thư mục con rustpix_output/</span>
-                  <span class="check-sub">Tạo thư mục con cạnh ảnh gốc, an toàn tuyệt đối.</span>
+                  <span class="check-title">Thư mục đầu ra riêng (Tách biệt)</span>
+                  <span class="check-sub">Mọi ảnh nén đều xuất vào 1 thư mục riêng biệt, hoàn toàn tách khỏi thư mục nguồn.</span>
                 </span>
               </label>
 
               <label class="rp-radio-card">
-                <input type="radio" name="settings-save-mode" value="custom" />
+                <input type="radio" name="settings-save-mode" value="sibling" />
                 <span class="rp-radio-dot"></span>
                 <span>
-                  <span class="check-title">Thư mục đích cố định</span>
-                  <span class="check-sub">Gom toàn bộ ảnh nén về 1 thư mục do bạn chọn.</span>
+                  <span class="check-title">Thư mục ngang cấp (&lt;tên&gt;_optimized/)</span>
+                  <span class="check-sub">Khi nén thư mục, tạo 1 thư mục <code>_optimized</code> bên cạnh thư mục gốc (lẻ file vào <code>rustpix_output/</code>).</span>
                 </span>
               </label>
 
@@ -713,14 +735,14 @@
                 <span class="rp-radio-dot"></span>
                 <span>
                   <span class="check-title">Ghi đè trực tiếp file gốc</span>
-                  <span class="check-sub">Thay thế file gốc tại chỗ sau khi tối ưu.</span>
+                  <span class="check-sub">Thay thế an toàn file gốc tại chỗ sau khi tối ưu.</span>
                 </span>
               </label>
             </div>
 
             <div class="inline-group" style="flex-wrap:wrap;gap:8px;">
-              <code id="settings-output-dir" class="mono-chip truncate" style="max-width:460px;">Mặc định: rustpix_output/ cạnh file gốc</code>
-              <button id="btn-pick-output-dir" type="button" class="btn btn-sm">Chọn thư mục</button>
+              <code id="settings-output-dir" class="mono-chip truncate" style="max-width:460px;">Mặc định: RustPix_Output/ cạnh RustPix.exe</code>
+              <button id="btn-pick-output-dir" type="button" class="btn btn-sm">Đổi thư mục riêng</button>
               <button id="btn-clear-output-dir" type="button" class="btn btn-sm">Dùng mặc định</button>
             </div>
           </div>
