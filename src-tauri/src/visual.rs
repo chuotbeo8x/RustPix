@@ -22,8 +22,11 @@ impl ImageContentType {
 #[derive(Debug, Clone)]
 pub struct ContentAnalysis {
     pub content_type: ImageContentType,
+    #[allow(dead_code)]
     pub unique_colors_15bit: usize,
+    #[allow(dead_code)]
     pub flat_ratio: f64,
+    #[allow(dead_code)]
     pub has_transparency: bool,
 }
 

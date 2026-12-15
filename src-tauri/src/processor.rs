@@ -131,7 +131,9 @@ pub struct InMemoryOptimizeResult {
     pub resized: bool,
     pub cropped: bool,
     pub trimmed: bool,
+    #[allow(dead_code)]
     pub exif_rotated: bool,
+    #[allow(dead_code)]
     pub srgb_converted: bool,
     pub watermark_applied: bool,
     pub width: u32,
