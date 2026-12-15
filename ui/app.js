@@ -128,6 +128,8 @@
 
   const els = {
     // Navigation & Sidebar
+    appSidebar: document.getElementById("app-sidebar"),
+    btnToggleSidebar: document.getElementById("btn-toggle-sidebar"),
     navDotTransform: document.getElementById("nav-dot-transform"),
     navDotAutomation: document.getElementById("nav-dot-automation"),
     pillWatchNav: document.getElementById("pill-watch-nav"),
@@ -152,9 +154,9 @@
     outputFormat: document.getElementById("output-format"),
     qualitySlider: document.getElementById("quality-slider"),
     qualityValue: document.getElementById("quality-value"),
-    qualityDssimHint: document.getElementById("quality-dssim-hint"),
-    qualityTargetHint: document.getElementById("quality-target-hint"),
-    dssimEnabled: document.getElementById("dssim-enabled"),
+    compWrapManual: document.getElementById("comp-wrap-manual"),
+    compWrapDssim: document.getElementById("comp-wrap-dssim"),
+    compWrapKb: document.getElementById("comp-wrap-kb"),
     dssimTarget: document.getElementById("dssim-target"),
     targetSizeKb: document.getElementById("target-size-kb"),
     maxWidth: document.getElementById("max-width"),
@@ -320,6 +322,8 @@
   let apiRunning = false;
   let lastFaviconDir = null;
   let livePreviewTimer = null;
+  let lastSaveMode = "subdir";
+  let sidebarUserToggled = false;
 
   let currentConfig = {
     output_format: "original",
@@ -419,20 +423,48 @@
   }
 
   function showToast(message, kind = "info") {
-    const toast = document.createElement("div");
-    const clsMap = {
-      success: "toast-success",
-      error: "toast-error",
-      info: "",
-    };
-    toast.className = `toast-item toast-enter ${clsMap[kind] || ""}`;
-    toast.textContent = message;
-    els.toastContainer.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transition = "opacity 0.2s ease";
-      setTimeout(() => toast.remove(), 220);
-    }, 3200);
+    if (window.RustPixUI?.toast) {
+      window.RustPixUI.toast(message, kind);
+    }
+  }
+
+  function updateSliderFill(slider) {
+    if (!slider) return;
+    const min = parseFloat(slider.min || "0");
+    const max = parseFloat(slider.max || "100");
+    const val = parseFloat(slider.value || "0");
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    slider.style.setProperty("--pct", `${Math.min(100, Math.max(0, pct)).toFixed(1)}%`);
+  }
+
+  function updateAllSliderFills() {
+    document.querySelectorAll("input.range-slider").forEach(updateSliderFill);
+  }
+
+  function getCompressionMode() {
+    const checked = document.querySelector('input[name="compression-mode"]:checked');
+    return checked ? checked.value : "manual";
+  }
+
+  function setCompressionMode(mode) {
+    const clean = mode === "dssim" || mode === "target-kb" ? mode : "manual";
+    const target = document.querySelector(`input[name="compression-mode"][value="${clean}"]`);
+    if (target) target.checked = true;
+    els.compWrapManual.classList.toggle("hidden", clean !== "manual");
+    els.compWrapDssim.classList.toggle("hidden", clean !== "dssim");
+    els.compWrapKb.classList.toggle("hidden", clean !== "target-kb");
+  }
+
+  function syncSidebarResponsive() {
+    if (!els.appSidebar) return;
+    if (window.innerWidth <= 920 && !sidebarUserToggled) {
+      els.appSidebar.classList.add("collapsed");
+    } else if (window.innerWidth > 920 && !sidebarUserToggled) {
+      try {
+        const saved = localStorage.getItem("rustpix_sidebar_collapsed") === "1";
+        els.appSidebar.classList.toggle("collapsed", saved);
+      } catch (_) {}
+    }
   }
 
   function parseSrcsetWidths(raw) {
@@ -480,8 +512,8 @@
     els.themeCycleIcon.textContent = metaMap[cleanMode].icon;
     els.themeCycleLabel.textContent = metaMap[cleanMode].label;
 
-    els.themeSegmented.querySelectorAll(".seg-btn[data-theme]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.theme === cleanMode);
+    els.themeSegmented.querySelectorAll('input[name="theme-mode"]').forEach((inp) => {
+      inp.checked = inp.value === cleanMode;
     });
   }
 
@@ -582,15 +614,10 @@
   }
 
   function syncConditionalUi() {
-    const targetKbVal = parseInt(els.targetSizeKb.value.trim(), 10);
-    const targetKbOn = Number.isFinite(targetKbVal) && targetKbVal > 0;
-    const dssimOn = Boolean(els.dssimEnabled.checked) && !targetKbOn;
-
-    els.qualityTargetHint.classList.toggle("hidden", !targetKbOn);
-    els.qualityDssimHint.classList.toggle("hidden", !dssimOn);
-    els.dssimTarget.disabled = !Boolean(els.dssimEnabled.checked) || targetKbOn;
-    els.dssimTarget.style.opacity = els.dssimTarget.disabled ? "0.45" : "1";
-    els.qualitySlider.style.opacity = targetKbOn || dssimOn ? "0.55" : "1";
+    const mode = getCompressionMode();
+    els.compWrapManual.classList.toggle("hidden", mode !== "manual");
+    els.compWrapDssim.classList.toggle("hidden", mode !== "dssim");
+    els.compWrapKb.classList.toggle("hidden", mode !== "target-kb");
 
     const srcsetOn = Boolean(els.srcsetEnabled.checked);
     els.srcsetWidths.disabled = !srcsetOn;
@@ -604,6 +631,10 @@
     els.wmImageWrap.classList.toggle("hidden", !isImgMode);
 
     const saveMode = els.saveModeSelect.value;
+    lastSaveMode = saveMode;
+    document.querySelectorAll('input[name="settings-save-mode"]').forEach((inp) => {
+      inp.checked = inp.value === saveMode;
+    });
     els.customDirInline.classList.toggle("hidden", saveMode !== "custom");
     els.overwriteWarningBox.classList.toggle("hidden", saveMode !== "overwrite");
 
@@ -625,6 +656,7 @@
     els.navDotAutomation.classList.toggle("hidden", !watchRunning && !apiRunning);
 
     renderWatermarkPreview();
+    updateAllSliderFills();
   }
 
   function updateApiSnippets(host, port) {
@@ -646,6 +678,7 @@
     const rawTargetKb = parseInt(els.targetSizeKb.value.trim(), 10);
     const rawDssim = parseFloat(els.dssimTarget.value);
     const saveMode = els.saveModeSelect.value;
+    const compMode = getCompressionMode();
 
     return {
       output_format: els.outputFormat.value || "original",
@@ -655,7 +688,12 @@
       resize_mode: els.resizeMode.value === "longest-edge" ? "longest-edge" : "fit",
       crop_aspect: els.cropAspect.value ? els.cropAspect.value : null,
       auto_trim: Boolean(els.autoTrim.checked),
-      target_size_kb: Number.isFinite(rawTargetKb) && rawTargetKb > 0 ? rawTargetKb : null,
+      target_size_kb:
+        compMode === "target-kb"
+          ? Number.isFinite(rawTargetKb) && rawTargetKb > 0
+            ? rawTargetKb
+            : 200
+          : null,
       jpeg_bg_color: normalizeHexInput(els.jpegBgColor.value),
       rename_pattern: els.renamePattern.value.trim() || "{name}",
       preserve_folder_structure: Boolean(els.preserveFolderStructure.checked),
@@ -664,7 +702,7 @@
       png_preset: Math.min(6, Math.max(0, parseInt(els.pngPresetSlider.value, 10) || 2)),
       normalize_srgb: Boolean(els.normalizeSrgb.checked),
       preserve_copyright: Boolean(els.preserveCopyright.checked),
-      dssim_enabled: Boolean(els.dssimEnabled.checked),
+      dssim_enabled: compMode === "dssim",
       dssim_target: Number.isFinite(rawDssim)
         ? Math.min(0.05, Math.max(0.0005, rawDssim))
         : 0.006,
@@ -746,8 +784,14 @@
     els.normalizeSrgb.checked = currentConfig.normalize_srgb !== false;
     els.preserveCopyright.checked = Boolean(currentConfig.preserve_copyright);
     els.minimizeToTray.checked = currentConfig.minimize_to_tray !== false;
-    els.dssimEnabled.checked = Boolean(currentConfig.dssim_enabled);
     els.dssimTarget.value = String(currentConfig.dssim_target ?? 0.006);
+    if (currentConfig.target_size_kb && currentConfig.target_size_kb > 0) {
+      setCompressionMode("target-kb");
+    } else if (currentConfig.dssim_enabled) {
+      setCompressionMode("dssim");
+    } else {
+      setCompressionMode("manual");
+    }
     els.srcsetEnabled.checked = Boolean(currentConfig.srcset_enabled);
     els.srcsetWidths.value = (currentConfig.srcset_widths || [480, 768, 1200]).join(", ");
 
@@ -786,6 +830,7 @@
     applyTheme(currentConfig.theme || "system");
     renderUsageStats(currentConfig.stats);
     syncConditionalUi();
+    window.RustPixUI?.syncAllSelects();
     renderQuickPresetStrip();
     renderPresetList();
   }
@@ -1196,7 +1241,16 @@
     showToast(`Đã nhân bản Preset "${preset.name}".`, "success");
   }
 
-  function deleteCustomPreset(id) {
+  async function deleteCustomPreset(id) {
+    const preset = (currentConfig.presets || []).find((p) => p.id === id);
+    const ok = await window.RustPixUI.confirm({
+      title: "Xóa Preset tùy chỉnh?",
+      message: `Bạn có chắc muốn xóa Preset "${preset?.name || id}" không?`,
+      tone: "danger",
+      confirmText: "Xóa Preset",
+    });
+    if (!ok) return;
+
     currentConfig.presets = (currentConfig.presets || []).filter((p) => p.builtin || p.id !== id);
     if (currentConfig.active_preset_id === id) {
       currentConfig.active_preset_id = null;
@@ -1321,6 +1375,7 @@
     if (st.error) {
       els.headerWatchDot.className = "dot dot-err";
       els.headerWatchText.textContent = "Watch: Lỗi";
+      els.pillWatchNav.title = els.headerWatchText.textContent;
       els.watchStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
       syncConditionalUi();
       return;
@@ -1330,10 +1385,12 @@
       const folderName = (st.folder_path || "").split(/[\\/]/).pop() || "Folder";
       els.headerWatchDot.className = "dot dot-ok";
       els.headerWatchText.textContent = `Watch: ${folderName} (${st.processed_count})`;
+      els.pillWatchNav.title = els.headerWatchText.textContent;
       els.watchStatusBadge.innerHTML = `<span style="color:var(--success-text);font-weight:700;">Đang giám sát</span> &bull; Đã nén ${st.processed_count} ảnh`;
     } else {
       els.headerWatchDot.className = "dot dot-idle";
       els.headerWatchText.textContent = "Watch: Tắt";
+      els.pillWatchNav.title = els.headerWatchText.textContent;
       els.watchStatusBadge.textContent =
         st.processed_count > 0 ? `Tạm dừng (${st.processed_count} ảnh)` : "Chờ kích hoạt";
     }
@@ -1375,6 +1432,7 @@
     if (st.error) {
       els.headerApiDot.className = "dot dot-err";
       els.headerApiText.textContent = "API: Lỗi";
+      els.pillApiNav.title = els.headerApiText.textContent;
       els.apiStatusBadge.innerHTML = `<span style="color:var(--danger-text);font-weight:600;">${escapeHtml(st.error)}</span>`;
       syncConditionalUi();
       return;
@@ -1383,10 +1441,12 @@
     if (st.active) {
       els.headerApiDot.className = "dot dot-info";
       els.headerApiText.textContent = `API: :${st.port} (${st.request_count})`;
+      els.pillApiNav.title = els.headerApiText.textContent;
       els.apiStatusBadge.innerHTML = `<span style="color:var(--info-text);font-weight:700;">Đang chạy</span> &bull; ${st.request_count} request`;
     } else {
       els.headerApiDot.className = "dot dot-idle";
       els.headerApiText.textContent = "API: Tắt";
+      els.pillApiNav.title = els.headerApiText.textContent;
       els.apiStatusBadge.textContent = "Đang tắt";
     }
     syncConditionalUi();
@@ -1642,6 +1702,7 @@
   els.cmpLiveFormat.addEventListener("change", scheduleLivePreview);
   els.cmpLiveQuality.addEventListener("input", () => {
     els.cmpLiveQval.textContent = `${els.cmpLiveQuality.value}%`;
+    updateSliderFill(els.cmpLiveQuality);
     scheduleLivePreview();
   });
   els.cmpLiveKb.addEventListener("input", scheduleLivePreview);
@@ -1649,8 +1710,15 @@
     els.outputFormat.value = els.cmpLiveFormat.value || "original";
     els.qualitySlider.value = els.cmpLiveQuality.value;
     els.qualityValue.textContent = `${els.cmpLiveQuality.value}%`;
-    els.targetSizeKb.value = els.cmpLiveKb.value.trim();
-    els.dssimEnabled.checked = false;
+    const kbVal = parseInt(els.cmpLiveKb.value.trim(), 10);
+    if (Number.isFinite(kbVal) && kbVal > 0) {
+      els.targetSizeKb.value = String(kbVal);
+      setCompressionMode("target-kb");
+    } else {
+      els.targetSizeKb.value = "";
+      setCompressionMode("manual");
+    }
+    window.RustPixUI?.syncAllSelects();
     scheduleSaveConfig(true);
     closeCompareModal();
     showToast("Đã áp dụng cấu hình Live Tuning vào bảng điều khiển.", "success");
@@ -1735,7 +1803,11 @@
   // --- Batch Optimization Pipeline ---
   async function startOptimization(paths) {
     if (!invoke) {
-      alert("Ứng dụng cần chạy trong cửa sổ Tauri (`cargo tauri dev`).");
+      await window.RustPixUI.alert({
+        title: "Chế độ xem trước UI",
+        message: "Tính năng nén ảnh cần chạy bên trong cửa sổ ứng dụng Desktop Tauri (RustPix.exe hoặc cargo tauri dev).",
+        tone: "info",
+      });
       return;
     }
     if (!paths || paths.length === 0 || isProcessing) return;
@@ -1934,32 +2006,91 @@
   els.remCustomDir.addEventListener("click", () => switchView("settings"));
   els.remOverwrite.addEventListener("click", () => switchView("optimize"));
 
+  els.btnToggleSidebar.addEventListener("click", () => {
+    sidebarUserToggled = true;
+    const collapsed = els.appSidebar.classList.toggle("collapsed");
+    try {
+      localStorage.setItem("rustpix_sidebar_collapsed", collapsed ? "1" : "0");
+    } catch (_) {}
+  });
+
   els.btnThemeCycle.addEventListener("click", cycleTheme);
-  els.themeSegmented.querySelectorAll(".seg-btn[data-theme]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applyTheme(btn.dataset.theme);
+  els.themeSegmented.querySelectorAll('input[name="theme-mode"]').forEach((inp) => {
+    inp.addEventListener("change", () => {
+      if (!inp.checked) return;
+      applyTheme(inp.value);
       scheduleSaveConfig(false);
     });
   });
 
+  async function handleSaveModeChange(nextMode) {
+    if (nextMode === "overwrite" && lastSaveMode !== "overwrite") {
+      const ok = await window.RustPixUI.confirm({
+        title: "Bật chế độ Ghi đè file gốc?",
+        message: "Ảnh sau khi tối ưu sẽ thay thế trực tiếp file gốc ban đầu thay vì lưu vào rustpix_output/.",
+        tone: "warning",
+        confirmText: "Bật ghi đè",
+      });
+      if (!ok) {
+        els.saveModeSelect.value = lastSaveMode;
+        window.RustPixUI?.syncSelect(els.saveModeSelect);
+        syncConditionalUi();
+        return;
+      }
+    }
+
+    if (nextMode === "custom" && !currentConfig.output_dir && invoke) {
+      await pickCustomOutputDir();
+      if (!currentConfig.output_dir) {
+        els.saveModeSelect.value = "subdir";
+        window.RustPixUI?.syncSelect(els.saveModeSelect);
+        syncConditionalUi();
+        return;
+      }
+    }
+
+    els.saveModeSelect.value = nextMode;
+    window.RustPixUI?.syncSelect(els.saveModeSelect);
+    scheduleSaveConfig(true);
+  }
+
   // Quick compression & save mode
+  document.querySelectorAll('input[name="compression-mode"]').forEach((inp) => {
+    inp.addEventListener("change", () => {
+      if (!inp.checked) return;
+      setCompressionMode(inp.value);
+      scheduleSaveConfig(true);
+    });
+  });
+  document.querySelectorAll(".dssim-chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      els.dssimTarget.value = btn.dataset.dssim || "0.006";
+      setCompressionMode("dssim");
+      scheduleSaveConfig(true);
+    });
+  });
+  document.querySelectorAll(".kb-chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      els.targetSizeKb.value = btn.dataset.kb || "200";
+      setCompressionMode("target-kb");
+      scheduleSaveConfig(true);
+    });
+  });
+
   els.qualitySlider.addEventListener("input", () => {
     els.qualityValue.textContent = `${els.qualitySlider.value}%`;
+    updateSliderFill(els.qualitySlider);
     scheduleSaveConfig(true);
   });
   els.outputFormat.addEventListener("change", () => scheduleSaveConfig(true));
   els.maxWidth.addEventListener("input", () => scheduleSaveConfig(true));
   els.targetSizeKb.addEventListener("input", () => scheduleSaveConfig(true));
-  els.dssimEnabled.addEventListener("change", () => scheduleSaveConfig(true));
   els.dssimTarget.addEventListener("input", () => scheduleSaveConfig(true));
-  els.saveModeSelect.addEventListener("change", async () => {
-    if (els.saveModeSelect.value === "custom" && !currentConfig.output_dir && invoke) {
-      await pickCustomOutputDir();
-      if (!currentConfig.output_dir) {
-        els.saveModeSelect.value = "subdir";
-      }
-    }
-    scheduleSaveConfig(true);
+  els.saveModeSelect.addEventListener("change", () => handleSaveModeChange(els.saveModeSelect.value));
+  document.querySelectorAll('input[name="settings-save-mode"]').forEach((inp) => {
+    inp.addEventListener("change", () => {
+      if (inp.checked) handleSaveModeChange(inp.value);
+    });
   });
   els.btnPickOutputDirInline.addEventListener("click", pickCustomOutputDir);
   els.btnPickOutputDir.addEventListener("click", pickCustomOutputDir);
@@ -2212,6 +2343,13 @@
 
   els.btnResetStats.addEventListener("click", async () => {
     if (!invoke) return;
+    const ok = await window.RustPixUI.confirm({
+      title: "Đặt lại thống kê?",
+      message: "Bộ đếm tổng số ảnh và dung lượng đã tiết kiệm sẽ được đưa về 0.",
+      tone: "warning",
+      confirmText: "Đặt lại",
+    });
+    if (!ok) return;
     try {
       const stats = await invoke("reset_usage_stats");
       currentConfig.stats = stats;
@@ -2281,6 +2419,13 @@
   });
   els.btnResetConfig.addEventListener("click", async () => {
     if (!invoke) return;
+    const ok = await window.RustPixUI.confirm({
+      title: "Khôi phục cài đặt mặc định?",
+      message: "Toàn bộ tùy chọn nén, Watermark, Watch Folder, HTTP API và Preset tùy chỉnh sẽ quay về mặc định ban đầu.",
+      tone: "danger",
+      confirmText: "Khôi phục mặc định",
+    });
+    if (!ok) return;
     try {
       const resp = await invoke("reset_config");
       if (resp?.config) applyConfigToUi(resp.config);
@@ -2330,6 +2475,7 @@
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    if (window.RustPixUI?.isDialogOpen()) return;
     if (!els.exifModal.classList.contains("hidden") && e.key === "Escape") {
       closeExifModal();
       return;
@@ -2368,12 +2514,16 @@
   });
 
   window.addEventListener("resize", () => {
+    syncSidebarResponsive();
     if (cmpState.open) updateCompareTransform();
   });
 
   document.addEventListener("DOMContentLoaded", async () => {
+    window.RustPixUI?.enhanceSelects();
+    syncSidebarResponsive();
     await loadConfig();
     await initTauriEvents();
+    updateAllSliderFills();
     if (invoke) {
       try {
         const startupPaths = await invoke("take_startup_paths");
