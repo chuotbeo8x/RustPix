@@ -1,4 +1,5 @@
 pub mod api;
+mod avif_dec;
 pub mod cli;
 mod clipboard;
 mod color;
@@ -25,6 +26,42 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+pub(crate) fn build_tray_menu(
+    app: &tauri::AppHandle,
+    lang: &str,
+) -> tauri::Result<Menu<tauri::Wry>> {
+    let is_vi = lang.eq_ignore_ascii_case("vi")
+        || (lang.eq_ignore_ascii_case("auto")
+            && std::env::var("LANG")
+                .map(|l| l.to_ascii_lowercase().starts_with("vi"))
+                .unwrap_or(false));
+
+    let (lbl_show, lbl_paste, lbl_watch, lbl_quit) = if is_vi {
+        (
+            "Mở RustPix",
+            "Dán & nén ảnh Clipboard",
+            "Bật / Tắt Watch Folder",
+            "Thoát hoàn toàn",
+        )
+    } else {
+        (
+            "Open RustPix",
+            "Paste & Compress Clipboard",
+            "Toggle Watch Folder",
+            "Quit Completely",
+        )
+    };
+
+    let show_item = MenuItem::with_id(app, "show", lbl_show, true, None::<&str>)?;
+    let paste_item = MenuItem::with_id(app, "paste", lbl_paste, true, None::<&str>)?;
+    let toggle_watch_item = MenuItem::with_id(app, "toggle_watch", lbl_watch, true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", lbl_quit, true, None::<&str>)?;
+    Menu::with_items(
+        app,
+        &[&show_item, &paste_item, &toggle_watch_item, &quit_item],
+    )
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     run_with_startup_paths(Vec::new());
@@ -34,36 +71,51 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
     let initial_cfg = config::load_or_init_config()
         .map(|(cfg, _)| cfg)
         .unwrap_or_default();
+    let initial_lang_str = match initial_cfg.language {
+        config::LanguageMode::Vi => "vi",
+        config::LanguageMode::En => "en",
+        config::LanguageMode::Auto => "auto",
+    }
+    .to_string();
     let watch_manager = watcher::WatchManager::new(initial_cfg.clone());
     let api_manager = api::ApiManager::new(initial_cfg.clone());
     let cancel_manager = commands::CancelManager::new();
+    let preview_cache = processor::PreviewCache::new();
     let startup_state = commands::StartupPaths(std::sync::Mutex::new(startup_paths));
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        let mut incoming = Vec::new();
+        for arg in args.into_iter().skip(1) {
+            if arg == "--gui-optimize" || arg.starts_with('-') {
+                continue;
+            }
+            incoming.push(arg);
+        }
+        if !incoming.is_empty() {
+            if let Some(state) = app.try_state::<commands::StartupPaths>() {
+                if let Ok(mut guard) = state.0.lock() {
+                    guard.extend(incoming.iter().cloned());
+                }
+            }
+            let _ = app.emit("startup-paths", incoming);
+        }
+        show_main_window(app);
+    }));
+
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(watch_manager)
         .manage(api_manager)
         .manage(cancel_manager)
+        .manage(preview_cache)
         .manage(startup_state)
         .setup(move |app| {
-            // System Tray icon + menu so Watch Folder and Local HTTP API can stay running in background
-            let show_item = MenuItem::with_id(app, "show", "Mở RustPix", true, None::<&str>)?;
-            let paste_item =
-                MenuItem::with_id(app, "paste", "Dán & nén ảnh Clipboard", true, None::<&str>)?;
-            let toggle_watch_item = MenuItem::with_id(
-                app,
-                "toggle_watch",
-                "Bật / Tắt Watch Folder",
-                true,
-                None::<&str>,
-            )?;
-            let quit_item =
-                MenuItem::with_id(app, "quit", "Thoát hoàn toàn", true, None::<&str>)?;
+            let tray_menu = build_tray_menu(app.handle(), &initial_lang_str)?;
 
-            let tray_menu =
-                Menu::with_items(app, &[&show_item, &paste_item, &toggle_watch_item, &quit_item])?;
-
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id("main-tray")
                 .menu(&tray_menu)
                 .tooltip("RustPix — 100% Portable Image Optimizer")
                 .show_menu_on_left_click(false)
@@ -85,6 +137,10 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
                         std::thread::spawn(move || {
                             match clipboard::optimize_from_clipboard(&cfg) {
                                 Ok(res) => {
+                                    let saved = res.saved_bytes.max(0) as u64;
+                                    let stats =
+                                        config::record_usage_stats(1, res.original_size, saved);
+                                    let _ = h.emit("stats-updated", stats);
                                     let _ = h.emit("clipboard-tray-processed", res);
                                 }
                                 Err(err) => {
@@ -95,15 +151,18 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
                     }
                     "toggle_watch" => {
                         let wm = app_handle.state::<watcher::WatchManager>();
+                        let api_m = app_handle.state::<api::ApiManager>();
                         let st = wm.status();
                         let mut cfg = wm.current_config();
                         cfg.watch_folder.enabled = !st.active;
-                        let _ = config::save_config_to_disk(&cfg);
-                        let _ = wm.start_or_update(
-                            app_handle.clone(),
-                            cfg.watch_folder.clone(),
-                            cfg,
-                        );
+                        if let Ok(saved) = config::save_config_preserving_stats(&cfg) {
+                            api_m.update_live_config(saved.clone());
+                            let _ = wm.start_or_update(
+                                app_handle.clone(),
+                                saved.watch_folder.clone(),
+                                saved,
+                            );
+                        }
                     }
                     "quit" => {
                         app_handle.state::<watcher::WatchManager>().stop(None);
@@ -124,8 +183,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             let tray = tray_builder.build(app)?;
             app.manage(tray);
 
-            if initial_cfg.watch_folder.enabled && initial_cfg.watch_folder.folder_path.is_some()
-            {
+            if initial_cfg.watch_folder.enabled && initial_cfg.watch_folder.folder_path.is_some() {
                 let state = app.state::<watcher::WatchManager>();
                 let _ = state.start_or_update(
                     app.handle().clone(),
@@ -145,7 +203,11 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.app_handle().state::<watcher::WatchManager>().minimize_to_tray() {
+                if window
+                    .app_handle()
+                    .state::<watcher::WatchManager>()
+                    .minimize_to_tray()
+                {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -157,6 +219,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::pick_files,
             commands::pick_folder,
             commands::pick_watermark_image,
+            commands::save_text_file,
             commands::get_comparison_preview,
             commands::optimize_clipboard,
             commands::copy_image_to_clipboard,
@@ -164,6 +227,8 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::configure_watch_folder,
             commands::get_api_status,
             commands::configure_http_api,
+            commands::regenerate_api_token,
+            commands::update_tray_language,
             commands::cancel_optimization,
             commands::reveal_in_explorer,
             commands::open_portable_dir,

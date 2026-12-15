@@ -15,22 +15,24 @@ A fast, multi-threaded desktop image compression and transformation tool built w
   - Dropping or picking files/folders stages items in a **Queued** list and computes an **in-memory sample preview** for instant **Before/After slider, Zoom/Pan, and Live Tuning** without writing to disk.
   - Every batch or automated write action (**Start Compression**, **Re-optimize All**, **Generate Favicon Bundle**, **Watch Folder**, **Local HTTP API**) asks for explicit confirmation showing item count, active settings, and exact destination.
 - **Multi-Format & Visual Optimization**:
-  - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` cleanup), **BMP/TIFF**.
+  - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust encode + `rav1d`/`avif-parse` pure-Rust decode), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` XSS-hardened cleanup), **BMP/TIFF**.
   - Auto EXIF orientation rotation (`kamadak-exif`), ICC → **sRGB** color normalization (`lcms2`), optional artist/copyright preservation, **Photo vs. Graphic** classification, **DSSIM** binary search (`dssim-core`), **Max Target KB** solver, **Auto-Trim**, aspect-ratio **Crop**, responsive **`srcset`** export, **Favicon/PWA** generator, and text/logo **Watermarks**.
-- **Workflow Automation**: **Clipboard (`Ctrl+V`)** instant compress & copy-back, **Watch Folder** daemon (`notify`), loopback **Local HTTP API** (`tiny_http`), **System Tray**, **Windows Explorer Context Menu (HKCU)**, and full **CLI** (`clap`).
+- **Workflow Automation**: **Clipboard (`Ctrl+V`)** instant compress & copy-back, **Watch Folder** daemon (`notify`), Bearer-authenticated loopback **Local HTTP API** (`tiny_http` with explicit `/optimize-paths` opt-in), **System Tray**, **Single-Instance** CLI forwarding, **Windows Explorer Context Menu (HKCU)**, and full **CLI** (`clap`).
 
 ## Building & Packaging from Source
 
-Requires **Rust**, **Visual Studio C++ Build Tools**, and **Windows SDK** on Windows:
+Requires **Rust**, **Visual Studio C++ Build Tools**, and **Windows SDK** on Windows (install **NASM** optionally for `--features nasm-simd` AVX2/SIMD codecs):
 
 ```powershell
-# Run unit tests
-cargo test --manifest-path src-tauri/Cargo.toml
+# Run Rust unit tests, lints & frontend checks
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+node scripts/check-frontend.mjs
 
 # Run desktop app in development mode
 cargo tauri dev
 
-# Build release binary and package 100% Portable ZIP + SHA256SUMS.txt
+# Build release binary and package 100% Portable ZIP + SHA256SUMS.txt (auto-enables nasm-simd if NASM is installed)
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
@@ -45,43 +47,46 @@ RustPix/
 ├── README.vi.md                # Vietnamese documentation
 ├── CODE_SIGNING_POLICY.md      # SignPath Foundation code signing & privacy policy
 ├── THIRD_PARTY_LICENSES.md     # Rust dependency license inventory
-├── SECURITY.md                 # Signature verification & vulnerability reporting
+├── SECURITY.md                 # Signature verification, security controls & reporting
 ├── CONTRIBUTING.md             # Contributor guide & AGPL-3.0-or-later terms
 ├── .github/workflows/
-│   └── build-portable.yml      # GitHub Actions CI: test & portable Windows build
+│   └── build-portable.yml      # GitHub Actions CI: fmt, clippy, frontend check, test & portable Windows build
 ├── scripts/
+│   ├── check-frontend.mjs      # Offline validator: JS syntax, CSP hygiene, EN/VI i18n parity & WCAG AA contrast
 │   └── package-portable.ps1    # Portable packager (.exe + config.json + LICENSE + SHA256SUMS)
-├── ui/                         # 100% offline vanilla HTML/CSS/JS frontend
+├── ui/                         # 100% offline vanilla HTML/CSS/JS ES-module frontend (WCAG AA + strict CSP)
 │   ├── logo.png                # Application icon
+│   ├── theme-init.js           # Early light/dark theme bootstrap
 │   ├── i18n.js                 # Offline EN / VI localization dictionary & DOM translator
-│   ├── ui-kit.js               # Custom portal Select, Alert/Confirm Dialog & Toast primitives
+│   ├── ui-kit.js               # Accessible portal Select, Focus Trap, Alert/Confirm Dialog & Toast primitives
 │   ├── styles.css              # Light/Dark semantic design system & mobile-responsive layout
 │   ├── index.html
-│   └── app.js
+│   └── js/                     # Modular vanilla ES modules (state, results-table, compare, exif, presets, automation, watermark, main)
 └── src-tauri/
-    ├── Cargo.toml              # Size-optimized release profile (opt-level="z", lto=true, strip=true)
+    ├── Cargo.toml              # Size-optimized release profile (opt-level="z" + codec opt-level=3) & optional nasm-simd feature
     ├── build.rs
-    ├── tauri.conf.json         # Tauri v2 configuration (withGlobalTauri: true)
+    ├── tauri.conf.json         # Tauri v2 configuration (strict offline CSP, minWidth: 640)
     ├── capabilities/
     │   └── default.json        # Tauri permissions
     ├── icons/                  # App icon assets (PNG, ICO, ICNS)
     └── src/
         ├── main.rs             # Dual-mode entrypoint (GUI / CLI)
-        ├── lib.rs              # Tauri builder, system tray, WatchManager & ApiManager
-        ├── config.rs           # Portable config.json, LanguageMode & OutputMode
-        ├── color.rs            # Multi-format decoder (incl. HEIC/HEIF) & ICC -> sRGB (lcms2)
+        ├── lib.rs              # Tauri builder, single-instance forwarding, dynamic tray, WatchManager & ApiManager
+        ├── config.rs           # Portable atomic config.json, CSPRNG token generation & OutputMode
+        ├── avif_dec.rs         # Bounded pure-Rust AVIF decoder (rav1d + avif-parse + yuv)
+        ├── color.rs            # Bounded multi-format decoder (incl. AVIF/HEIC/HEIF) & ICC -> sRGB (lcms2)
         ├── visual.rs           # Photo/Graphic classifier & DSSIM binary search (dssim-core)
-        ├── watermark.rs        # Text (ab_glyph) and logo image watermarking
-        ├── gif_opt.rs          # Animated GIF optimizer
-        ├── svg_opt.rs          # SVG sanitizer & minifier (quick-xml)
+        ├── watermark.rs        # Cached logo & text (ab_glyph) watermarking
+        ├── gif_opt.rs          # Bounded animated GIF optimizer (disposal clearance, trim, crop)
+        ├── svg_opt.rs          # XSS-hardened SVG sanitizer & minifier (quick-xml)
         ├── favicon.rs          # Favicon & PWA icon bundle generator
         ├── shell_ext.rs        # Windows Explorer HKCU context menu integration
-        ├── processor.rs        # Read-only scanner, RAM preview & Rayon optimization pipeline
+        ├── processor/          # Modular pipeline (paths, transforms, encoders, metadata, PreviewCache)
         ├── clipboard.rs        # Clipboard image read/write (arboard)
-        ├── watcher.rs          # Background folder watcher daemon (notify)
-        ├── api.rs              # Loopback HTTP API server (tiny_http)
-        ├── cli.rs              # CLI mode (clap)
-        └── commands.rs         # Tauri commands & cancellation state
+        ├── watcher.rs          # Bounded background folder watcher daemon (notify)
+        ├── api.rs              # Authenticated loopback HTTP API server (tiny_http)
+        ├── cli.rs              # CLI mode (clap) incl. --output-dir, --resize-mode, --allow-lan & default-config
+        └── commands.rs         # Tauri commands, preview cache, cancellation guard & token management
 ```
 
 ## License, Privacy & Code Signing

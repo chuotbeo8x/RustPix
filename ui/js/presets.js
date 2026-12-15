@@ -1,0 +1,290 @@
+import {
+  els,
+  appState,
+  DEFAULT_PRESETS,
+  t,
+  getPresetDisplayName,
+  getPresetDisplayDesc,
+  escapeHtml,
+  showToast,
+  invoke,
+} from "./state.js";
+
+export function summarizePresetSettings(s = {}) {
+  const tags = [];
+  const fmtMap = {
+    original: t("opt.fmtShort.original"),
+    auto: t("opt.fmtShort.auto"),
+    jpeg: "JPEG",
+    png: "PNG",
+    webp: "WebP",
+    avif: "AVIF",
+  };
+  tags.push(fmtMap[s.output_format] || s.output_format || "original");
+  if (s.target_size_kb) tags.push(`≤${s.target_size_kb}KB`);
+  else tags.push(s.dssim_enabled ? `DSSIM ${s.dssim_target}` : `Q${s.quality ?? 80}`);
+  if (s.max_width || s.max_height) tags.push(`Max ${s.max_width || "∞"}×${s.max_height || "∞"}`);
+  if (s.crop_aspect) tags.push(`Crop ${s.crop_aspect}`);
+  if (s.auto_trim) tags.push("Trim");
+  if (s.srcset_enabled && Array.isArray(s.srcset_widths)) {
+    tags.push(`srcset ×${s.srcset_widths.length}`);
+  }
+  if (s.watermark?.enabled) tags.push("Watermark");
+  if (s.preserve_copyright) tags.push("Copyright");
+  return tags;
+}
+
+export function renderQuickPresetStrip(onApply) {
+  if (!els.quickPresetStrip) return;
+  const list = appState.currentConfig.presets || DEFAULT_PRESETS;
+  els.quickPresetStrip.innerHTML = "";
+  for (const preset of list.slice(0, 6)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `preset-chip ${appState.currentConfig.active_preset_id === preset.id ? "active" : ""}`;
+    btn.textContent = getPresetDisplayName(preset);
+    btn.title = getPresetDisplayDesc(preset) || getPresetDisplayName(preset);
+    btn.addEventListener("click", () => onApply?.(preset));
+    els.quickPresetStrip.appendChild(btn);
+  }
+}
+
+export function renderPresetList({ onApply, onDuplicate, onDelete }) {
+  if (!els.presetList) return;
+  const list = appState.currentConfig.presets || DEFAULT_PRESETS;
+  els.presetList.innerHTML = "";
+
+  for (const preset of list) {
+    const isActive = appState.currentConfig.active_preset_id === preset.id;
+    const card = document.createElement("div");
+    card.className = `preset-card ${isActive ? "active" : ""}`;
+
+    const tagsHtml = summarizePresetSettings(preset.settings || {})
+      .map((tag) => `<span class="badge badge-neutral tabular-nums">${escapeHtml(tag)}</span>`)
+      .join("");
+
+    const originBadge = preset.builtin
+      ? `<span class="badge badge-info">${escapeHtml(t("pre.defaultBadge"))}</span>`
+      : `<span class="badge badge-violet">${escapeHtml(t("pre.customBadge"))}</span>`;
+
+    const delBtnHtml = preset.builtin
+      ? ""
+      : `<button type="button" class="btn btn-sm btn-danger-soft btn-del-preset">${escapeHtml(t("pre.del"))}</button>`;
+
+    card.innerHTML = `
+      <div>
+        <div class="row-between">
+          <strong class="title-sm">${escapeHtml(getPresetDisplayName(preset))}</strong>
+          <div class="inline-group gap-1">
+            ${isActive ? `<span class="badge badge-success">${escapeHtml(t("pre.inUse"))}</span>` : ""}
+            ${originBadge}
+          </div>
+        </div>
+        <p class="card-desc mt-1">${escapeHtml(getPresetDisplayDesc(preset))}</p>
+        <div class="meta-pills mt-2">${tagsHtml}</div>
+      </div>
+      <div class="inline-group gap-2 pt-1 flex-wrap" style="justify-content:flex-end;border-top:1px solid var(--border-subtle);">
+        <button type="button" class="btn btn-sm btn-dup-preset">${escapeHtml(t("pre.dup"))}</button>
+        ${delBtnHtml}
+        <button type="button" class="btn btn-sm btn-primary btn-apply-preset">${escapeHtml(t("pre.apply"))}</button>
+      </div>
+    `;
+
+    card.querySelector(".btn-apply-preset")?.addEventListener("click", () => onApply?.(preset, true));
+    card.querySelector(".btn-dup-preset")?.addEventListener("click", () => onDuplicate?.(preset));
+    card.querySelector(".btn-del-preset")?.addEventListener("click", () => onDelete?.(preset.id));
+
+    els.presetList.appendChild(card);
+  }
+}
+
+export function bindPresetEvents({
+  readOptionsFromUi,
+  applyConfigToUi,
+  scheduleSaveConfig,
+  setActiveView,
+}) {
+  const applyPreset = (preset, jumpToOptimize = false) => {
+    const s = preset.settings || {};
+    const base = readOptionsFromUi();
+    const next = {
+      ...base,
+      ...s,
+      watermark: { ...appState.currentConfig.watermark, ...(s.watermark || {}) },
+      active_preset_id: preset.id,
+    };
+    if (next.overwrite_original) {
+      next.output_mode = "overwrite";
+    } else if (next.output_mode === "overwrite") {
+      next.output_mode = "dedicated";
+    }
+    applyConfigToUi(next);
+    scheduleSaveConfig(false);
+    if (jumpToOptimize) setActiveView("optimize");
+    showToast(t("toast.presetApplied", { name: getPresetDisplayName(preset) }), "success");
+  };
+
+  const refreshPresetsUi = () => {
+    renderQuickPresetStrip((preset) => applyPreset(preset, false));
+    renderPresetList({
+      onApply: (preset, jump) => applyPreset(preset, jump),
+      onDuplicate: duplicatePreset,
+      onDelete: deleteCustomPreset,
+    });
+  };
+
+  function duplicatePreset(preset) {
+    const id = `custom-${Date.now()}`;
+    const displayName = getPresetDisplayName(preset);
+    const displayDesc = getPresetDisplayDesc(preset);
+    const copy = {
+      id,
+      name: `${displayName} ${t("pre.copySuffix")}`,
+      description: displayDesc || t("pre.dupDescFallback"),
+      builtin: false,
+      settings: structuredClone(preset.settings || {}),
+    };
+    appState.currentConfig.presets = [...(appState.currentConfig.presets || DEFAULT_PRESETS), copy];
+    refreshPresetsUi();
+    scheduleSaveConfig(false);
+    showToast(t("toast.presetDuplicated", { name: displayName }), "success");
+  }
+
+  async function deleteCustomPreset(id) {
+    const preset = (appState.currentConfig.presets || []).find((p) => p.id === id);
+    const ok = await window.RustPixUI?.confirm({
+      title: t("dlg.delPresetTitle"),
+      message: t("dlg.delPresetMsg", { name: preset ? getPresetDisplayName(preset) : id }),
+      tone: "danger",
+      confirmText: t("dlg.delPresetBtn"),
+    });
+    if (!ok) return;
+
+    appState.currentConfig.presets = (appState.currentConfig.presets || []).filter(
+      (p) => p.builtin || p.id !== id,
+    );
+    if (appState.currentConfig.active_preset_id === id) {
+      appState.currentConfig.active_preset_id = null;
+    }
+    refreshPresetsUi();
+    scheduleSaveConfig(false);
+    showToast(t("toast.presetDeleted"), "info");
+  }
+
+  els.btnSavePreset?.addEventListener("click", () => {
+    const name = els.newPresetName?.value.trim();
+    if (!name) {
+      showToast(t("toast.presetNeedName"), "error");
+      return;
+    }
+    const desc = els.newPresetDesc?.value.trim() || t("pre.savedDescFallback");
+    const opts = readOptionsFromUi();
+    const id = `custom-${Date.now()}`;
+    const newItem = {
+      id,
+      name,
+      description: desc,
+      builtin: false,
+      settings: {
+        output_format: opts.output_format,
+        quality: opts.quality,
+        max_width: opts.max_width,
+        max_height: opts.max_height,
+        resize_mode: opts.resize_mode,
+        crop_aspect: opts.crop_aspect,
+        auto_trim: opts.auto_trim,
+        target_size_kb: opts.target_size_kb,
+        jpeg_bg_color: opts.jpeg_bg_color,
+        rename_pattern: opts.rename_pattern,
+        preserve_folder_structure: opts.preserve_folder_structure,
+        overwrite_original: false,
+        png_preset: opts.png_preset,
+        normalize_srgb: opts.normalize_srgb,
+        preserve_copyright: opts.preserve_copyright,
+        dssim_enabled: opts.dssim_enabled,
+        dssim_target: opts.dssim_target,
+        srcset_enabled: opts.srcset_enabled,
+        srcset_widths: opts.srcset_widths,
+        watermark: structuredClone(opts.watermark),
+      },
+    };
+    appState.currentConfig.presets = [
+      ...(appState.currentConfig.presets || DEFAULT_PRESETS),
+      newItem,
+    ];
+    appState.currentConfig.active_preset_id = id;
+    if (els.newPresetName) els.newPresetName.value = "";
+    if (els.newPresetDesc) els.newPresetDesc.value = "";
+    refreshPresetsUi();
+    scheduleSaveConfig(false);
+    showToast(t("toast.presetSaved", { name }), "success");
+  });
+
+  els.btnExportPresets?.addEventListener("click", async () => {
+    const customOnly = (appState.currentConfig.presets || []).filter((p) => !p.builtin);
+    const payload = JSON.stringify(
+      customOnly.length > 0 ? customOnly : appState.currentConfig.presets || DEFAULT_PRESETS,
+      null,
+      2,
+    );
+    if (invoke) {
+      try {
+        const savedPath = await invoke("save_text_file", {
+          defaultName: "rustpix-presets.json",
+          content: payload,
+          title: t("picker.savePresetsTitle"),
+        });
+        if (savedPath) showToast(t("toast.presetsExported"), "success");
+      } catch (err) {
+        showToast(t("toast.presetsExportErr", { err }), "error");
+      }
+      return;
+    }
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "rustpix-presets.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(t("toast.presetsExported"), "success");
+  });
+
+  els.btnImportPresets?.addEventListener("click", () => els.importPresetsFile?.click());
+  els.importPresetsFile?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!Array.isArray(parsed)) throw new Error(t("toast.presetsInvalidJson"));
+      let added = 0;
+      const existingIds = new Set((appState.currentConfig.presets || []).map((p) => p.id));
+      const next = [...(appState.currentConfig.presets || DEFAULT_PRESETS)];
+      for (const item of parsed) {
+        if (!item || !item.name || !item.settings) continue;
+        const id =
+          item.id && !existingIds.has(item.id) ? String(item.id) : `custom-${Date.now()}-${added}`;
+        existingIds.add(id);
+        next.push({
+          id,
+          name: String(item.name),
+          description: String(item.description || t("pre.importDescFallback")),
+          builtin: false,
+          settings: item.settings,
+        });
+        added += 1;
+      }
+      appState.currentConfig.presets = next;
+      refreshPresetsUi();
+      scheduleSaveConfig(false);
+      showToast(t("toast.presetsImported", { count: added }), "success");
+    } catch (err) {
+      showToast(t("toast.presetsImportErr", { err }), "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  return { refreshPresetsUi, applyPreset };
+}

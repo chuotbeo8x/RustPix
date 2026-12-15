@@ -1,13 +1,63 @@
+use crate::color;
 use crate::config::{WatermarkConfig, WatermarkMode, WatermarkPosition};
 use ab_glyph::{point, Font, FontRef, PxScale, ScaleFont};
 use fast_image_resize::images::Image as FirImage;
+use fast_image_resize::images::ImageRef as FirImageRef;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::{DynamicImage, RgbImage, Rgba, RgbaImage};
+use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::UNIX_EPOCH;
 
 static SYSTEM_FONT_BYTES: OnceLock<Option<Vec<u8>>> = OnceLock::new();
+
+#[derive(Clone)]
+struct CachedLogo {
+    key: (String, u64, u64),
+    rgba: Arc<RgbaImage>,
+}
+
+static LOGO_CACHE: OnceLock<Mutex<VecDeque<CachedLogo>>> = OnceLock::new();
+
+fn load_cached_logo(path: &Path) -> Result<Arc<RgbaImage>, String> {
+    let meta = fs::metadata(path)
+        .map_err(|e| format!("Watermark image metadata error {}: {e}", path.display()))?;
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX));
+    let key = (path.to_string_lossy().into_owned(), meta.len(), mtime_ns);
+
+    let cache = LOGO_CACHE.get_or_init(|| Mutex::new(VecDeque::with_capacity(4)));
+    {
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(pos) = guard.iter().position(|entry| entry.key == key) {
+            let hit = guard.remove(pos).expect("position valid");
+            let cloned = Arc::clone(&hit.rgba);
+            guard.push_front(hit);
+            return Ok(cloned);
+        }
+    }
+
+    let bytes = fs::read(path)
+        .map_err(|e| format!("Failed to read watermark image {}: {e}", path.display()))?;
+    let (decoded, _) = color::decode_with_metadata(&bytes)?;
+    let rgba = Arc::new(decoded.to_rgba8());
+
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    guard.retain(|entry| entry.key != key);
+    guard.push_front(CachedLogo {
+        key,
+        rgba: Arc::clone(&rgba),
+    });
+    while guard.len() > 4 {
+        guard.pop_back();
+    }
+    Ok(rgba)
+}
 
 fn load_system_font() -> Option<&'static [u8]> {
     SYSTEM_FONT_BYTES
@@ -35,7 +85,10 @@ fn load_system_font() -> Option<&'static [u8]> {
 }
 
 /// Applies text or image watermark onto `img` using Porter-Duff alpha compositing.
-pub fn apply_watermark(img: DynamicImage, cfg: &WatermarkConfig) -> Result<(DynamicImage, bool), String> {
+pub fn apply_watermark(
+    img: DynamicImage,
+    cfg: &WatermarkConfig,
+) -> Result<(DynamicImage, bool), String> {
     if !cfg.enabled {
         return Ok((img, false));
     }
@@ -92,9 +145,10 @@ pub fn apply_watermark(img: DynamicImage, cfg: &WatermarkConfig) -> Result<(Dyna
                 WatermarkPosition::TopLeft => (margin, margin),
                 WatermarkPosition::TopRight => ((cw - stamp_w - margin).max(0), margin),
                 WatermarkPosition::BottomLeft => (margin, (ch - stamp_h - margin).max(0)),
-                WatermarkPosition::BottomRight => {
-                    ((cw - stamp_w - margin).max(0), (ch - stamp_h - margin).max(0))
-                }
+                WatermarkPosition::BottomRight => (
+                    (cw - stamp_w - margin).max(0),
+                    (ch - stamp_h - margin).max(0),
+                ),
                 WatermarkPosition::Center => ((cw - stamp_w) / 2, (ch - stamp_h) / 2),
                 WatermarkPosition::Tile => (0, 0),
             };
@@ -126,9 +180,7 @@ fn build_image_stamp(path_opt: Option<&str>, target_w: u32) -> Result<Option<Rgb
         return Err(format!("Watermark image not found: {}", path.display()));
     }
 
-    let wm_img = image::open(path)
-        .map_err(|e| format!("Failed to load watermark image: {e}"))?
-        .to_rgba8();
+    let wm_img = load_cached_logo(path)?;
     let src_w = wm_img.width();
     let src_h = wm_img.height();
     if src_w == 0 || src_h == 0 {
@@ -141,10 +193,10 @@ fn build_image_stamp(path_opt: Option<&str>, target_w: u32) -> Result<Option<Rgb
         .max(1.0) as u32;
 
     if src_w == dst_w && src_h == dst_h {
-        return Ok(Some(wm_img));
+        return Ok(Some((*wm_img).clone()));
     }
 
-    let src_fir = FirImage::from_vec_u8(src_w, src_h, wm_img.into_raw(), PixelType::U8x4)
+    let src_fir = FirImageRef::new(src_w, src_h, wm_img.as_raw(), PixelType::U8x4)
         .map_err(|e| format!("Watermark resize buffer error: {e}"))?;
     let mut dst_fir = FirImage::new(dst_w, dst_h, PixelType::U8x4);
     let opts = ResizeOptions::new()
@@ -191,7 +243,7 @@ fn render_ttf_text_stamp(font: &FontRef<'_>, text: &str, target_w: u32) -> RgbaI
     }
 
     let font_px = if ref_advance > 1.0 {
-        (ref_px * (target_w as f32 / ref_advance)).clamp(12.0, 220.0)
+        (ref_px * (target_w as f32 / ref_advance)).clamp(12.0, 2000.0)
     } else {
         24.0
     };
@@ -295,47 +347,127 @@ fn render_bitmap_fallback_stamp(text: &str, target_w: u32) -> RgbaImage {
 
 fn glyph_5x7(ch: char) -> [u8; 7] {
     match ch.to_ascii_uppercase() {
-        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
-        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
-        'D' => [0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100],
-        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
-        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
-        'H' => [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b10010, 0b10010, 0b01100],
-        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
-        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
-        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
-        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
-        'Q' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
-        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
-        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
-        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'V' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
-        'W' => [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
-        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
-        'Y' => [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-        'Z' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
-        '0' => [0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110],
-        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
-        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
-        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
-        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
-        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
-        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
-        '©' => [0b01110, 0b10001, 0b10111, 0b10100, 0b10111, 0b10001, 0b01110],
+        'A' => [
+            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'B' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
+        ],
+        'C' => [
+            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
+        ],
+        'D' => [
+            0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100,
+        ],
+        'E' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+        'F' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'G' => [
+            0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110,
+        ],
+        'H' => [
+            0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'I' => [
+            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        'J' => [
+            0b00111, 0b00010, 0b00010, 0b00010, 0b10010, 0b10010, 0b01100,
+        ],
+        'K' => [
+            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
+        ],
+        'L' => [
+            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
+        ],
+        'M' => [
+            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
+        ],
+        'N' => [
+            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
+        ],
+        'O' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'P' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'Q' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
+        ],
+        'R' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
+        ],
+        'S' => [
+            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        'T' => [
+            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'U' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'V' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100,
+        ],
+        'W' => [
+            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001,
+        ],
+        'X' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001,
+        ],
+        'Y' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'Z' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111,
+        ],
+        '0' => [
+            0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110,
+        ],
+        '1' => [
+            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        '2' => [
+            0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111,
+        ],
+        '3' => [
+            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        '4' => [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        '5' => [
+            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+        ],
+        '6' => [
+            0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        '7' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+        ],
+        '8' => [
+            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+        ],
+        '9' => [
+            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110,
+        ],
+        '.' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100,
+        ],
+        '-' => [
+            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
+        ],
+        '©' => [
+            0b01110, 0b10001, 0b10111, 0b10100, 0b10111, 0b10001, 0b01110,
+        ],
         ' ' => [0; 7],
-        _ => [0b00000, 0b00000, 0b00100, 0b00000, 0b00100, 0b00000, 0b00000],
+        _ => [
+            0b00000, 0b00000, 0b00100, 0b00000, 0b00100, 0b00000, 0b00000,
+        ],
     }
 }
 
@@ -409,10 +541,12 @@ mod tests {
     #[test]
     fn text_watermark_renders_without_error() {
         let base = DynamicImage::ImageRgb8(RgbImage::from_pixel(128, 96, image::Rgb([30, 40, 50])));
-        let mut cfg = WatermarkConfig::default();
-        cfg.enabled = true;
-        cfg.mode = WatermarkMode::Text;
-        cfg.text = "RUSTPIX".to_string();
+        let cfg = WatermarkConfig {
+            enabled: true,
+            mode: WatermarkMode::Text,
+            text: "RUSTPIX".to_string(),
+            ..Default::default()
+        };
         let (out, applied) = apply_watermark(base, &cfg).unwrap();
         assert!(applied);
         assert_eq!(out.width(), 128);

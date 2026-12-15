@@ -19,21 +19,39 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
 
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
 
-      - name: Run unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Validate frontend syntax, i18n parity, CSP & WCAG AA contrast
+        run: node scripts/check-frontend.mjs
 
-      - name: Build release binary (offline embedded UI)
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Verify Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+
+      - name: Run Clippy lints
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Install NASM for AVX2/SIMD codec acceleration
+        shell: pwsh
+        run: |
+          choco install nasm -y --no-progress
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Run unit tests (locked)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
+      - name: Build release binary (offline embedded UI + nasm-simd)
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml --locked --features nasm-simd
 
       - name: Stage unsigned executable
         shell: pwsh
@@ -43,7 +61,7 @@ jobs:
 
       - name: Upload unsigned RustPix.exe artifact
         id: upload-unsigned-exe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unsigned-rustpix-exe
           path: dist/unsigned/RustPix.exe
@@ -55,7 +73,7 @@ jobs:
         run: .\scripts\package-portable.ps1 -SkipBuild
 
       - name: Upload Portable ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RustPix-Portable-win-x64
           path: |
@@ -72,7 +90,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Check SignPath configuration
         id: check-signpath
@@ -86,7 +104,7 @@ jobs:
 
       - name: Submit RustPix.exe to SignPath
         if: steps.check-signpath.outputs.can_sign == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
           organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
@@ -110,7 +128,7 @@ jobs:
 
       - name: Download unsigned binary (fallback when SignPath is not yet configured)
         if: steps.check-signpath.outputs.can_sign != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: unsigned-rustpix-exe
           path: signed-exe
@@ -123,7 +141,7 @@ jobs:
           .\scripts\package-portable.ps1 -SkipBuild -BinaryPath $exe.FullName
 
       - name: Upload Signed Release ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RustPix-Portable-win-x64-release
           path: |
@@ -132,9 +150,10 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release on version tag
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626b8d85266b0e65 # v2
         with:
           files: |
             dist/RustPix-Portable-win-x64.zip
             dist/SHA256SUMS.txt
           generate_release_notes: true
+          prerelease: ${{ steps.check-signpath.outputs.can_sign != 'true' }}

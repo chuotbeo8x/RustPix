@@ -75,12 +75,88 @@
     });
   }
 
+  let selectMenuCounter = 0;
+  let dialogTrapRelease = null;
+
+  function isElementFocusable(el) {
+    if (!el || el.disabled || el.getAttribute("aria-hidden") === "true") return false;
+    if (el.closest(".hidden")) return false;
+    return el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0;
+  }
+
+  function trapFocus(container, onClose) {
+    if (!container) return () => {};
+    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const getFocusables = () =>
+      Array.from(
+        container.querySelectorAll(
+          'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(isElementFocusable);
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (typeof onClose === "function") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
+        return;
+      }
+      if (e.key !== "Tab") return;
+
+      const items = getFocusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+
+      if (!container.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown, true);
+    requestAnimationFrame(() => {
+      if (!container.contains(document.activeElement)) {
+        const items = getFocusables();
+        if (items[0]) items[0].focus();
+      }
+    });
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      document.removeEventListener("keydown", onKeyDown, true);
+      if (prevFocused && prevFocused.isConnected) {
+        try {
+          prevFocused.focus();
+        } catch {}
+      }
+    };
+  }
+
   // --- Custom Select Dropdown ---
   function closeOpenSelect() {
     if (!openMenuState) return;
-    const { wrap, trigger, menu } = openMenuState;
+    const { wrap, trigger, menu, typeTimer } = openMenuState;
+    if (typeTimer) clearTimeout(typeTimer);
     wrap.classList.remove("open");
     trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-controls");
+    trigger.removeAttribute("aria-activedescendant");
     menu.classList.remove("open");
     setTimeout(() => {
       if (menu.parentElement) menu.remove();
@@ -144,9 +220,13 @@
     closeOpenSelect();
 
     const { wrap, trigger } = state;
+    const menuId = selectEl.id ? `${selectEl.id}-listbox` : `rp-listbox-${++selectMenuCounter}`;
     const menu = document.createElement("div");
+    menu.id = menuId;
     menu.className = "rp-select-menu custom-scrollbar";
     menu.setAttribute("role", "listbox");
+    const labelledBy = trigger.getAttribute("aria-labelledby");
+    if (labelledBy) menu.setAttribute("aria-labelledby", labelledBy);
 
     const options = Array.from(selectEl.options);
     let highlightedIdx = Math.max(0, selectEl.selectedIndex);
@@ -154,6 +234,7 @@
     const optEls = options.map((opt, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.id = `${menuId}-opt-${idx}`;
       btn.className = "rp-select-option";
       btn.setAttribute("role", "option");
       const isSelected = idx === selectEl.selectedIndex;
@@ -193,6 +274,12 @@
 
     function updateHighlight() {
       optEls.forEach((el, i) => el.classList.toggle("highlighted", i === highlightedIdx));
+      const activeOpt = optEls[highlightedIdx];
+      if (activeOpt) {
+        trigger.setAttribute("aria-activedescendant", activeOpt.id);
+      } else {
+        trigger.removeAttribute("aria-activedescendant");
+      }
     }
 
     document.body.appendChild(menu);
@@ -201,17 +288,20 @@
 
     wrap.classList.add("open");
     trigger.setAttribute("aria-expanded", "true");
+    trigger.setAttribute("aria-controls", menuId);
     requestAnimationFrame(() => {
       menu.classList.add("open");
       const selEl = optEls[selectEl.selectedIndex];
       if (selEl) selEl.scrollIntoView({ block: "nearest" });
     });
 
-    openMenuState = {
+    const menuState = {
       selectEl,
       wrap,
       trigger,
       menu,
+      typeBuffer: "",
+      typeTimer: null,
       move(delta) {
         if (optEls.length === 0) return;
         highlightedIdx = (highlightedIdx + delta + optEls.length) % optEls.length;
@@ -224,11 +314,46 @@
         updateHighlight();
         optEls[highlightedIdx]?.scrollIntoView({ block: "nearest" });
       },
+      typeAhead(ch) {
+        if (optEls.length === 0) return;
+        if (menuState.typeTimer) clearTimeout(menuState.typeTimer);
+        menuState.typeBuffer += ch.toLowerCase();
+        menuState.typeTimer = setTimeout(() => {
+          menuState.typeBuffer = "";
+          menuState.typeTimer = null;
+        }, 650);
+        const start = (highlightedIdx + 1) % options.length;
+        let match = -1;
+        for (let step = 0; step < options.length; step++) {
+          const i = (start + step) % options.length;
+          if (!options[i].disabled && options[i].textContent.trim().toLowerCase().startsWith(menuState.typeBuffer)) {
+            match = i;
+            break;
+          }
+        }
+        if (match === -1 && menuState.typeBuffer.length > 1) {
+          const single = ch.toLowerCase();
+          for (let step = 0; step < options.length; step++) {
+            const i = (start + step) % options.length;
+            if (!options[i].disabled && options[i].textContent.trim().toLowerCase().startsWith(single)) {
+              match = i;
+              menuState.typeBuffer = single;
+              break;
+            }
+          }
+        }
+        if (match !== -1) {
+          highlightedIdx = match;
+          updateHighlight();
+          optEls[highlightedIdx]?.scrollIntoView({ block: "nearest" });
+        }
+      },
       commit() {
         const target = optEls[highlightedIdx];
         if (target && !target.disabled) target.click();
       },
     };
+    openMenuState = menuState;
   }
 
   function enhanceSelect(selectEl) {
@@ -255,6 +380,24 @@
     trigger.setAttribute("aria-haspopup", "listbox");
     trigger.setAttribute("aria-expanded", "false");
 
+    if (selectEl.id) {
+      const assocLabel = document.querySelector(`label[for="${CSS.escape(selectEl.id)}"]`);
+      if (assocLabel) {
+        if (!assocLabel.id) assocLabel.id = `rp-label-${++selectMenuCounter}`;
+        trigger.setAttribute("aria-labelledby", assocLabel.id);
+        if (!assocLabel.dataset.rpSelectLabelBound) {
+          assocLabel.dataset.rpSelectLabelBound = "1";
+          assocLabel.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (!selectEl.disabled) {
+              trigger.focus();
+              openSelectMenu(selectEl);
+            }
+          });
+        }
+      }
+    }
+
     const labelEl = document.createElement("span");
     labelEl.className = "rp-select-label truncate";
 
@@ -271,6 +414,10 @@
     });
 
     trigger.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        if (openMenuState) closeOpenSelect();
+        return;
+      }
       if (e.key === "ArrowDown") {
         e.preventDefault();
         if (!openMenuState || openMenuState.selectEl !== selectEl) openSelectMenu(selectEl);
@@ -292,6 +439,15 @@
       } else if (e.key === "Escape" && openMenuState) {
         e.preventDefault();
         closeOpenSelect();
+      } else if (
+        openMenuState?.selectEl === selectEl &&
+        e.key.length === 1 &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        openMenuState.typeAhead(e.key);
       }
     });
 
@@ -315,11 +471,12 @@
     overlay.className = "modal-overlay hidden";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "rp-dialog-title");
     overlay.innerHTML = `
       <div class="rp-dialog">
         <div class="rp-dialog-body">
           <div id="rp-dialog-icon" class="rp-dialog-icon"></div>
-          <div style="min-width:0;flex:1;">
+          <div class="rp-dialog-flex-body">
             <h3 id="rp-dialog-title" class="rp-dialog-title"></h3>
             <p id="rp-dialog-msg" class="rp-dialog-msg"></p>
           </div>
@@ -342,6 +499,11 @@
   }
 
   function resolveDialog(result) {
+    if (dialogTrapRelease) {
+      const rel = dialogTrapRelease;
+      dialogTrapRelease = null;
+      rel();
+    }
     const overlay = document.getElementById("rp-dialog-overlay");
     if (overlay) overlay.classList.add("hidden");
     if (dialogResolver) {
@@ -386,6 +548,7 @@
           : "btn btn-primary";
 
     overlay.classList.remove("hidden");
+    dialogTrapRelease = trapFocus(overlay.querySelector(".rp-dialog"), () => resolveDialog(false));
     requestAnimationFrame(() => okBtn.focus());
 
     return new Promise((resolve) => {
@@ -473,6 +636,7 @@
     syncSelect,
     syncAllSelects,
     closeOpenSelect,
+    trapFocus,
     confirm,
     alert,
     toast,

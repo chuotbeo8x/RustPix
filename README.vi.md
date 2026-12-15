@@ -12,22 +12,24 @@
   - Kéo thả ảnh/thư mục chỉ đưa vào hàng đợi **Chờ nén** và tự chạy **xem thử tạm 1 ảnh trên RAM** để so sánh **Before/After + Live Tuning**.
   - Mọi tác vụ ghi file hàng loạt (`Bắt đầu nén`, `Nén lại tất cả`, `Tạo bộ Favicon`, bật `Watch Folder`, mở `Local HTTP API`) đều hiển thị hộp thoại **xác nhận chi tiết** (số lượng, cấu hình, thư mục đích) trước khi chạy.
 - **Đa định dạng & Tối ưu sâu**:
-  - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml`), **BMP/TIFF**.
+  - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
   - Tự xoay EXIF (`kamadak-exif`), chuẩn hóa ICC $\rightarrow$ **sRGB** (`lcms2`), tự cắt viền (**Auto-Trim**), cắt tỷ lệ (**Crop**), nén theo **Quality / DSSIM / Max KB**, xuất **srcset**, **Favicon**, **Watermark**.
-- **Tự động hóa Workflow**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)**, **Local HTTP API (`tiny_http`)**, **System Tray**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)**.
+- **Tự động hóa Workflow**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)**, **Local HTTP API (`tiny_http`)** bảo vệ bằng **Bearer Token** (opt-in `/optimize-paths`), **System Tray**, **Single-Instance**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)**.
 
 ## Tự Build & Đóng gói từ mã nguồn
 
-Yêu cầu máy Windows đã cài **Rust**, **Visual Studio C++ Build Tools** và **Windows SDK**:
+Yêu cầu máy Windows đã cài **Rust**, **Visual Studio C++ Build Tools** và **Windows SDK** (cài thêm **NASM** nếu muốn bật tăng tốc AVX2/SIMD qua `--features nasm-simd`):
 
 ```powershell
-# Chạy unit tests
-cargo test --manifest-path src-tauri/Cargo.toml
+# Chạy unit tests, lint Rust & kiểm tra frontend
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+node scripts/check-frontend.mjs
 
 # Chạy thử GUI dev
 cargo tauri dev
 
-# Đóng gói bản 100% Portable (.exe + config.json + LICENSE + SHA256SUMS + .zip)
+# Đóng gói bản 100% Portable (tự bật nasm-simd nếu phát hiện NASM trên PATH)
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
@@ -42,43 +44,46 @@ RustPix/
 ├── README.vi.md                # Tài liệu tiếng Việt
 ├── CODE_SIGNING_POLICY.md      # Chính sách ký số SignPath Foundation & Privacy Policy
 ├── THIRD_PARTY_LICENSES.md     # Bảng giấy phép các crate Rust sử dụng
-├── SECURITY.md                 # Hướng dẫn kiểm tra chữ ký & báo cáo lỗ hổng
+├── SECURITY.md                 # Hướng dẫn kiểm tra chữ ký, lớp bảo mật & báo cáo lỗ hổng
 ├── CONTRIBUTING.md             # Hướng dẫn đóng góp mã nguồn
 ├── .github/workflows/
-│   └── build-portable.yml      # CI/CD test & đóng gói Portable Windows
+│   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test & đóng gói Portable Windows
 ├── scripts/
+│   ├── check-frontend.mjs      # Kiểm tra cú pháp JS, CSP offline, khớp khóa EN/VI & tương phản WCAG AA
 │   └── package-portable.ps1    # Script đóng gói Portable (.exe + config.json + LICENSE + SHA256SUMS)
-├── ui/                         # Frontend thuần 100% Offline (HTML/CSS/JS, không dùng CDN)
+├── ui/                         # Frontend ES Modules thuần 100% Offline (WCAG AA + strict CSP)
 │   ├── logo.png                # Icon & favicon ứng dụng
+│   ├── theme-init.js           # Khởi tạo sớm Light/Dark tránh nháy giao diện
 │   ├── i18n.js                 # Bộ từ điển song ngữ Tiếng Việt / English offline
-│   ├── ui-kit.js               # Custom Select, Confirm/Alert Dialog & Toast module
+│   ├── ui-kit.js               # Custom Select ARIA, Focus Trap, Dialog & Toast module
 │   ├── styles.css              # Design system Light/Dark & Responsive
 │   ├── index.html
-│   └── app.js
+│   └── js/                     # Các ES module tách lớp (state, results-table, compare, exif, presets, automation, watermark, main)
 └── src-tauri/
-    ├── Cargo.toml              # Release tối ưu dung lượng (opt-level="z", lto=true, strip=true)
+    ├── Cargo.toml              # Release tối ưu dung lượng (opt-level="z" + codec opt-level=3) & feature nasm-simd
     ├── build.rs
-    ├── tauri.conf.json         # Cấu hình Tauri v2 (withGlobalTauri: true)
+    ├── tauri.conf.json         # Cấu hình Tauri v2 (CSP offline nghiêm ngặt, minWidth: 640)
     ├── capabilities/
     │   └── default.json        # Quyền core, event, webview, window, dialog
     ├── icons/                  # Bộ icon PNG, ICO, ICNS
     └── src/
         ├── main.rs             # Dual-mode entrypoint: GUI (không tham số) / CLI (có tham số)
-        ├── lib.rs              # Khởi tạo Tauri Builder, System Tray, WatchManager & ApiManager
-        ├── config.rs           # Cấu hình 100% Portable, LanguageMode & OutputMode
-        ├── color.rs            # Giải mã đa định dạng (gồm HEIC/HEIF) & chuẩn hóa ICC -> sRGB (lcms2)
+        ├── lib.rs              # Tauri Builder, single-instance, Tray động, WatchManager & ApiManager
+        ├── config.rs           # Cấu hình 100% Portable (atomic save), CSPRNG token & OutputMode
+        ├── avif_dec.rs         # Bộ giải mã AVIF thuần Rust giới hạn kích thước (rav1d + avif-parse + yuv)
+        ├── color.rs            # Giải mã đa định dạng (gồm AVIF, HEIC/HEIF) & chuẩn hóa ICC -> sRGB (lcms2)
         ├── visual.rs           # Tự nhận diện Photo/Graphic & dò ngưỡng DSSIM (dssim-core)
-        ├── watermark.rs        # Chèn Watermark chữ (ab_glyph) hoặc ảnh logo
-        ├── gif_opt.rs          # Nén GIF động giữ animation, transparency & delta frames
-        ├── svg_opt.rs          # Dọn rác & minify SVG bằng quick-xml
+        ├── watermark.rs        # Chèn Watermark chữ (ab_glyph) hoặc ảnh logo có LRU cache
+        ├── gif_opt.rs          # Nén GIF động giữ animation, transparency & disposal clearance
+        ├── svg_opt.rs          # Lọc XSS & minify SVG bằng quick-xml
         ├── favicon.rs          # Tạo bộ Web/PWA Favicon (favicon.ico, PNGs, site.webmanifest)
         ├── shell_ext.rs        # Đăng ký menu chuột phải Windows Explorer (HKCU)
-        ├── processor.rs        # Quét hàng đợi, Live Preview trên RAM & pipeline xử lý ảnh song song
+        ├── processor/          # Pipeline tách module (paths, transforms, encoders, metadata, PreviewCache)
         ├── clipboard.rs        # Dán & copy ngược ảnh Clipboard (arboard)
-        ├── watcher.rs          # Watch Folder chạy ngầm (notify) + chống lặp vô hạn
-        ├── api.rs              # Local HTTP API (tiny_http) cho GUI & headless server
-        ├── cli.rs              # Chế độ dòng lệnh (clap)
-        └── commands.rs         # Tauri Commands + CancelManager + Reveal in Explorer
+        ├── watcher.rs          # Watch Folder chạy ngầm (notify) giới hạn worker + chống lặp
+        ├── api.rs              # Local HTTP API (tiny_http) với Bearer Token & giới hạn concurrency
+        ├── cli.rs              # Chế độ dòng lệnh (clap) + --output-dir, --resize-mode, default-config
+        └── commands.rs         # Tauri Commands + PreviewCache + CancelManager + Token management
 ```
 
 ## Giấy phép, Quyền riêng tư & Ký số

@@ -1,4 +1,5 @@
 use crate::color;
+use crate::processor::{metadata, transforms};
 use fast_image_resize::images::Image as FirImage;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::{DynamicImage, RgbaImage};
@@ -46,8 +47,13 @@ fn resize_rgba_lanczos(src: &RgbaImage, size: u32) -> Result<RgbaImage, String> 
     if src.width() == size && src.height() == size {
         return Ok(src.clone());
     }
-    let src_fir = FirImage::from_vec_u8(src.width(), src.height(), src.as_raw().clone(), PixelType::U8x4)
-        .map_err(|e| format!("Favicon resize buffer error: {e}"))?;
+    let src_fir = FirImage::from_vec_u8(
+        src.width(),
+        src.height(),
+        src.as_raw().clone(),
+        PixelType::U8x4,
+    )
+    .map_err(|e| format!("Favicon resize buffer error: {e}"))?;
     let mut dst_fir = FirImage::new(size, size, PixelType::U8x4);
     let opts = ResizeOptions::new()
         .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
@@ -115,16 +121,59 @@ pub fn encode_ico_from_pngs(entries: &[(u32, u32, Vec<u8>)]) -> Vec<u8> {
     ico
 }
 
+fn derive_manifest_names(input_path: &Path, custom_name: Option<&str>) -> (String, String) {
+    if let Some(explicit) = custom_name.map(str::trim).filter(|s| !s.is_empty()) {
+        return (explicit.to_string(), explicit.chars().take(16).collect());
+    }
+    let stem = input_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("App");
+    let words: Vec<String> = stem
+        .split(['-', '_', ' '])
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    let full = if words.is_empty() {
+        "App".to_string()
+    } else {
+        words.join(" ")
+    };
+    let short: String = full.chars().take(16).collect();
+    (full, short)
+}
+
 /// Generates a complete Web & App Favicon bundle (`favicon.ico`, PNG icons, `site.webmanifest`)
-/// inside `<target_base>/rustpix_favicons/`.
+/// inside `<target_base>/rustpix_favicons/` after applying EXIF orientation and sRGB normalization.
 pub fn generate_favicon_bundle(
     input_path: &Path,
     output_dir: Option<&Path>,
 ) -> Result<FaviconBundleResult, String> {
+    generate_favicon_bundle_with_options(input_path, output_dir, None, None)
+}
+
+pub fn generate_favicon_bundle_with_options(
+    input_path: &Path,
+    output_dir: Option<&Path>,
+    app_name: Option<&str>,
+    theme_color: Option<&str>,
+) -> Result<FaviconBundleResult, String> {
     let raw = fs::read(input_path)
         .map_err(|e| format!("Không thể đọc ảnh gốc {}: {e}", input_path.display()))?;
-    let (decoded, _) = color::decode_with_metadata(&raw)?;
-    let square = crop_square_rgba(&decoded);
+    let exif_ori = metadata::read_exif_orientation(&raw);
+    let (decoded, meta) = color::decode_with_metadata(&raw)?;
+    let (oriented, _) =
+        transforms::apply_exif_and_decoder_orientation(decoded, exif_ori, meta.decoder_orientation);
+    let (normalized, _) = color::normalize_to_srgb(oriented, meta.icc_profile.as_deref());
+    let square = crop_square_rgba(&normalized);
 
     let base_dir = match output_dir {
         Some(dir) => dir.to_path_buf(),
@@ -153,8 +202,7 @@ pub fn generate_favicon_bundle(
         let resized = resize_rgba_lanczos(&square, dim)?;
         let png_bytes = encode_optimized_rgba_png(&resized)?;
         let out_path = out_dir.join(name);
-        fs::write(&out_path, &png_bytes)
-            .map_err(|e| format!("Không thể ghi {name}: {e}"))?;
+        fs::write(&out_path, &png_bytes).map_err(|e| format!("Không thể ghi {name}: {e}"))?;
 
         if dim <= 48 {
             ico_entries.push((dim, dim, png_bytes.clone()));
@@ -171,8 +219,7 @@ pub fn generate_favicon_bundle(
 
     let ico_bytes = encode_ico_from_pngs(&ico_entries);
     let ico_path = out_dir.join("favicon.ico");
-    fs::write(&ico_path, &ico_bytes)
-        .map_err(|e| format!("Không thể ghi favicon.ico: {e}"))?;
+    fs::write(&ico_path, &ico_bytes).map_err(|e| format!("Không thể ghi favicon.ico: {e}"))?;
     files.insert(
         0,
         FaviconFileItem {
@@ -184,18 +231,24 @@ pub fn generate_favicon_bundle(
         },
     );
 
-    let manifest = r##"{
-  "name": "RustPix App",
-  "short_name": "RustPix",
-  "icons": [
-    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
-  ],
-  "theme_color": "#ea580c",
-  "background_color": "#ffffff",
-  "display": "standalone"
-}
-"##;
+    let (full_name, short_name) = derive_manifest_names(input_path, app_name);
+    let accent = theme_color
+        .map(str::trim)
+        .filter(|s| s.starts_with('#') && (s.len() == 7 || s.len() == 4))
+        .unwrap_or("#c2410c");
+    let manifest_json = serde_json::json!({
+        "name": full_name,
+        "short_name": short_name,
+        "icons": [
+            { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
+            { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
+        ],
+        "theme_color": accent,
+        "background_color": "#ffffff",
+        "display": "standalone"
+    });
+    let manifest = serde_json::to_string_pretty(&manifest_json)
+        .map_err(|e| format!("Failed to serialize site.webmanifest: {e}"))?;
     let manifest_path = out_dir.join("site.webmanifest");
     fs::write(&manifest_path, manifest.as_bytes())
         .map_err(|e| format!("Không thể ghi site.webmanifest: {e}"))?;
@@ -239,5 +292,12 @@ mod tests {
         assert_eq!(ico[7], 16);
         assert_eq!(ico[22], 32);
         assert_eq!(ico[23], 32);
+    }
+
+    #[test]
+    fn derives_manifest_name_from_filename() {
+        let (full, short) = derive_manifest_names(Path::new("/tmp/my-cool_brand.png"), None);
+        assert_eq!(full, "My Cool Brand");
+        assert_eq!(short, "My Cool Brand");
     }
 }

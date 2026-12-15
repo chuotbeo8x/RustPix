@@ -9,13 +9,28 @@ $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent $PSScriptRoot
 Push-Location $RootDir
 
+$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+function Write-Utf8NoBom {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    [System.IO.File]::WriteAllText($Path, $Content, $Utf8NoBom)
+}
+
 try {
     if (-not $SkipBuild) {
         if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
             throw "Khong tim thay 'cargo'. Vui long cai dat Rust (https://rustup.rs/) va Visual Studio C++ Build Tools truoc."
         }
 
-        Write-Host "==> Dang bien dich ban Release toi uu dung luong (opt-level=z, lto=true, strip=true)..." -ForegroundColor Cyan
+        $FeatureArgs = @()
+        if (Get-Command nasm -ErrorAction SilentlyContinue) {
+            Write-Host "==> Phat hien NASM tren PATH: bat '--features nasm-simd' (AVX2/SIMD codecs)..." -ForegroundColor DarkCyan
+            $FeatureArgs = @("--features", "nasm-simd")
+        } else {
+            Write-Host "==> Dang bien dich ban Release toi uu dung luong (opt-level=z, lto=true, strip=true)..." -ForegroundColor Cyan
+        }
 
         $hasTauriCli = $false
         try {
@@ -26,10 +41,10 @@ try {
         }
 
         if ($hasTauriCli) {
-            cargo tauri build --no-bundle
+            cargo tauri build --no-bundle @FeatureArgs
         } else {
             Write-Host "Khong tim thay 'cargo-tauri', dung 'cargo build --release'..." -ForegroundColor Yellow
-            cargo build --release --manifest-path "src-tauri/Cargo.toml"
+            cargo build --release --manifest-path "src-tauri/Cargo.toml" @FeatureArgs
         }
 
         if ($LASTEXITCODE -ne 0) {
@@ -58,8 +73,8 @@ try {
     $TargetExe = Join-Path $PortableDir "RustPix.exe"
     Copy-Item -Path $ExeSource -Destination $TargetExe -Force
 
-    # Ghi san config.json mac dinh chuan 100% Portable
-    $DefaultConfig = @'
+    # Sinh config.json mac dinh sach bang `RustPix.exe default-config` (api_token rong de app tu sinh per-install)
+    $FallbackConfig = @'
 {
   "output_format": "original",
   "quality": 80,
@@ -100,14 +115,29 @@ try {
   "http_api": {
     "enabled": false,
     "host": "127.0.0.1",
-    "port": 3845
+    "port": 3845,
+    "api_token": "",
+    "allow_paths_endpoint": false
   },
   "minimize_to_tray": true,
   "theme": "system",
   "language": "auto"
 }
 '@
-    Set-Content -Path (Join-Path $PortableDir "config.json") -Value $DefaultConfig -Encoding UTF8
+
+    $ConfigJsonText = $null
+    try {
+        $CliOut = & $TargetExe default-config 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($CliOut -join "`n"))) {
+            $ConfigJsonText = ($CliOut -join "`n").TrimEnd() + "`n"
+        }
+    } catch {
+        $ConfigJsonText = $null
+    }
+    if ([string]::IsNullOrWhiteSpace($ConfigJsonText)) {
+        $ConfigJsonText = $FallbackConfig.TrimEnd() + "`n"
+    }
+    Write-Utf8NoBom -Path (Join-Path $PortableDir "config.json") -Content $ConfigJsonText
 
     $PortableNotes = @'
 RustPix - 100% Portable Edition (Offline Ready)
@@ -115,21 +145,24 @@ RustPix - 100% Portable Edition (Offline Ready)
 
 1. Chay giao dien Desktop:
    Nhan dup vao RustPix.exe. Moi cau hinh se tu dong luu tai file config.json ngay trong thu muc nay.
-   Giao dien su dung CSS cuc bo 100% offline, khong can Internet.
+   Giao dien su dung HTML/CSS/JS cuc bo 100% offline, khong can Internet.
 
 2. Chay qua dong lenh (CLI):
    RustPix.exe optimize "C:\path\to\images" --preset web-blog
-   RustPix.exe optimize "C:\path\to\photo.jpg" --format avif --quality 75
+   RustPix.exe optimize "C:\path\to\photo.jpg" --format avif --quality 75 --output-mode sibling
+   RustPix.exe optimize "C:\path\to\photo.png" --png-preset 4 --output-dir "C:\out"
    RustPix.exe presets
+   RustPix.exe default-config
    RustPix.exe serve --port 3845
 
-3. Local HTTP API:
+3. Local HTTP API (mac dinh chi lang nghe loopback 127.0.0.1 va bat buoc Bearer Token):
+   Token duoc tu dong sinh lan dau trong config.json (http_api.api_token) hoac xem trong tab Automation.
    GET  http://127.0.0.1:3845/health
-   GET  http://127.0.0.1:3845/presets
-   POST http://127.0.0.1:3845/optimize?format=webp&quality=80  (Body: raw image bytes)
-   POST http://127.0.0.1:3845/optimize-paths                   (JSON: {"paths":["..."]})
+   GET  http://127.0.0.1:3845/presets                         (Header: Authorization: Bearer <TOKEN>)
+   POST http://127.0.0.1:3845/optimize?format=webp&quality=80  (Body: raw image bytes + Bearer Token)
+   POST http://127.0.0.1:3845/optimize-paths                   (Can bat allow_paths_endpoint=true + Bearer Token)
 '@
-    Set-Content -Path (Join-Path $PortableDir "README-PORTABLE.txt") -Value $PortableNotes -Encoding UTF8
+    Write-Utf8NoBom -Path (Join-Path $PortableDir "README-PORTABLE.txt") -Content ($PortableNotes.TrimEnd() + "`n")
 
     foreach ($DocFile in @("LICENSE", "THIRD_PARTY_LICENSES.md", "CODE_SIGNING_POLICY.md")) {
         $SrcDoc = Join-Path $RootDir $DocFile
@@ -146,10 +179,8 @@ RustPix - 100% Portable Edition (Offline Ready)
     $ShaFile = Join-Path $DistRoot "SHA256SUMS.txt"
     $ExeHash = (Get-FileHash -Path $TargetExe -Algorithm SHA256).Hash.ToLowerInvariant()
     $ZipHash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    @(
-        "$ExeHash  RustPix.exe"
-        "$ZipHash  RustPix-Portable-win-x64.zip"
-    ) | Set-Content -Path $ShaFile -Encoding UTF8
+    $ShaContent = "$ExeHash  RustPix.exe`n$ZipHash  RustPix-Portable-win-x64.zip`n"
+    Write-Utf8NoBom -Path $ShaFile -Content $ShaContent
 
     $ExeSizeMb = [Math]::Round((Get-Item $TargetExe).Length / 1MB, 2)
     $ZipSizeMb = [Math]::Round((Get-Item $ZipPath).Length / 1MB, 2)

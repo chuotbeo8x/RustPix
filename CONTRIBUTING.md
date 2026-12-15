@@ -9,18 +9,20 @@ By submitting a Pull Request or contribution to this repository, you agree that 
 
 ## Development Setup
 
-1. Install **Rust (stable)** via [rustup.rs](https://rustup.rs/).
-2. On Windows, install **Visual Studio Build Tools** (Desktop development with C++ & Windows 10/11 SDK).
-3. Clone and run unit tests:
+1. Install **Rust (stable)** via [rustup.rs](https://rustup.rs/) (`rustfmt` and `clippy` components included).
+2. On Windows, install **Visual Studio Build Tools** (Desktop development with C++ & Windows 10/11 SDK) and optionally **NASM** (`choco install nasm`) for AVX2/SIMD codec builds (`--features nasm-simd`).
+3. Clone and run all verification checks:
    ```powershell
    git clone https://github.com/chuotbeo8x/RustPix.git
    cd RustPix
-   cargo test --manifest-path src-tauri/Cargo.toml
+   cargo fmt --manifest-path src-tauri/Cargo.toml --check
+   cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+   cargo test --manifest-path src-tauri/Cargo.toml --locked
+   cargo check --manifest-path src-tauri/Cargo.toml --locked --features nasm-simd
    ```
-4. Check frontend JavaScript syntax (optional, requires Node.js):
+4. Validate frontend ES modules, EN/VI i18n key parity, CSP hygiene, and WCAG AA contrast (requires Node.js):
    ```powershell
-   node --check ui/ui-kit.js
-   node --check ui/app.js
+   node scripts/check-frontend.mjs
    ```
 5. Build release binary and package Portable ZIP:
    ```powershell
@@ -30,11 +32,11 @@ By submitting a Pull Request or contribution to this repository, you agree that 
 ## Design Constraints
 
 - **100% Portable**: Runtime configuration and portable artifacts (`config.json`, `RustPix_Output/`, `rustpix_clipboard/`) live relative to `std::env::current_exe()`.
-- **100% Offline Frontend**: Do not introduce external CDNs, remote fonts, or third-party scripts in `ui/`.
+- **100% Offline Frontend**: Do not introduce external CDNs, remote fonts, inline `<script>` / `style=` attributes, or third-party scripts in `ui/`.
 - **Safe User Flows**: Batch compression, folder watching, Favicon generation, and HTTP API activation must preserve explicit user confirmation and non-destructive defaults.
 
 ## Pull Request Process
 
 1. Fork the repository and create a branch from `main`.
-2. Ensure `cargo test --manifest-path src-tauri/Cargo.toml` passes cleanly with zero new warnings.
+2. Ensure `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`, and `node scripts/check-frontend.mjs` all pass cleanly.
 3. Open a Pull Request describing the motivation, changes, and verification performed. All external PRs require maintainer review before merging into `main` (see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)).
