@@ -16,7 +16,7 @@ export function onLocaleChange(fn) {
   if (typeof fn === "function") localeListeners.push(fn);
 }
 
-export function setActiveView(viewName) {
+export function setActiveView(viewName, scrollTargetId = null) {
   appState.activeView = VIEW_TITLES[viewName] ? viewName : "optimize";
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === appState.activeView);
@@ -26,6 +26,14 @@ export function setActiveView(viewName) {
   });
   if (els.topbarViewTitle) {
     els.topbarViewTitle.textContent = t(`nav.${appState.activeView}`);
+  }
+  if (scrollTargetId) {
+    requestAnimationFrame(() => {
+      document.getElementById(scrollTargetId)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   }
 }
 
@@ -121,13 +129,26 @@ export function applyLanguageSetting(mode) {
   }
 }
 
+function hasCustomRenamePattern() {
+  const pat = els.renamePattern?.value.trim() || "{name}";
+  return Boolean(pat && pat !== "{name}");
+}
+
+function hasAdvancedResize() {
+  const hasMaxH = Boolean(els.maxHeight?.value.trim()) && els.resizeMode?.value !== "longest-edge";
+  const isLongest = els.resizeMode?.value === "longest-edge";
+  return hasMaxH || isLongest;
+}
+
 export function updateTransformDot() {
   if (!els.navDotTransform) return;
   const active = Boolean(
     els.watermarkEnabled?.checked ||
       els.srcsetEnabled?.checked ||
       els.autoTrim?.checked ||
-      (els.cropAspect && els.cropAspect.value),
+      (els.cropAspect && els.cropAspect.value) ||
+      hasAdvancedResize() ||
+      hasCustomRenamePattern(),
   );
   els.navDotTransform.classList.toggle("hidden", !active);
 }
@@ -142,22 +163,29 @@ export function updateOutputDirLabels() {
         : t("opt.dedicatedDefaultShort"));
     els.customDirInlineLabel.title = customDir || appState.defaultOutputDir || "";
   }
-  if (els.settingsOutputDir) {
-    els.settingsOutputDir.textContent =
-      customDir ||
-      (appState.defaultOutputDir
-        ? t("opt.dedicatedDefaultLabel", { dir: appState.defaultOutputDir })
-        : t("opt.dedicatedDefaultFallback"));
-    els.settingsOutputDir.title = customDir || appState.defaultOutputDir || "";
+  if (els.btnClearOutputDirInline) {
+    els.btnClearOutputDirInline.classList.toggle("hidden", !customDir);
   }
 }
 
 export function updateReminders() {
+  if (els.remCrop) {
+    els.remCrop.classList.toggle("hidden", !els.cropAspect?.value);
+  }
+  if (els.remTrim) {
+    els.remTrim.classList.toggle("hidden", !els.autoTrim?.checked);
+  }
+  if (els.remResizeAdv) {
+    els.remResizeAdv.classList.toggle("hidden", !hasAdvancedResize());
+  }
   if (els.remWatermark) {
     els.remWatermark.classList.toggle("hidden", !els.watermarkEnabled?.checked);
   }
   if (els.remSrcset) {
     els.remSrcset.classList.toggle("hidden", !els.srcsetEnabled?.checked);
+  }
+  if (els.remRename) {
+    els.remRename.classList.toggle("hidden", !hasCustomRenamePattern());
   }
   const mode = els.saveModeSelect?.value || "dedicated";
   const hasCustomDir = mode === "dedicated" && Boolean(appState.currentConfig.output_dir);
@@ -191,9 +219,6 @@ export function updateSaveModeUi(mode) {
     els.saveModeSelect.value = cleanMode;
     window.RustPixUI?.syncSelect?.(els.saveModeSelect);
   }
-  document.querySelectorAll('input[name="settings-save-mode"]').forEach((r) => {
-    r.checked = r.value === cleanMode;
-  });
   if (els.customDirInline) {
     els.customDirInline.classList.toggle("hidden", cleanMode !== "dedicated");
   }
@@ -288,8 +313,12 @@ export function bindThemeLangEvents(scheduleSave) {
     });
   }
 
-  els.remWatermark?.addEventListener("click", () => setActiveView("transform"));
-  els.remSrcset?.addEventListener("click", () => setActiveView("transform"));
-  els.remCustomDir?.addEventListener("click", () => setActiveView("settings"));
-  els.remOverwrite?.addEventListener("click", () => setActiveView("settings"));
+  els.remCrop?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
+  els.remTrim?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
+  els.remResizeAdv?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
+  els.remWatermark?.addEventListener("click", () => setActiveView("transform", "card-watermark"));
+  els.remSrcset?.addEventListener("click", () => setActiveView("transform", "card-output-rules"));
+  els.remRename?.addEventListener("click", () => setActiveView("transform", "card-output-rules"));
+  els.remCustomDir?.addEventListener("click", () => setActiveView("optimize", "custom-dir-inline"));
+  els.remOverwrite?.addEventListener("click", () => setActiveView("optimize", "save-mode-select"));
 }

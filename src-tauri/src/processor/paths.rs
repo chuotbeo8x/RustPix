@@ -6,10 +6,74 @@ use crate::processor::ScannedImageItem;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex, OnceLock};
 use walkdir::WalkDir;
 
 pub const OUTPUT_SUBDIR: &str = "rustpix_output";
+
+struct SharedWriteRegistry {
+    active: Mutex<HashSet<String>>,
+    cv: Condvar,
+}
+
+impl SharedWriteRegistry {
+    fn new() -> Self {
+        Self {
+            active: Mutex::new(HashSet::new()),
+            cv: Condvar::new(),
+        }
+    }
+
+    fn key_for(path: &Path) -> String {
+        let resolved = if path.exists() {
+            normalize_compare_path(path)
+        } else if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+            normalize_compare_path(parent).join(name)
+        } else {
+            normalize_compare_path(path)
+        };
+        #[cfg(windows)]
+        {
+            resolved.to_string_lossy().to_ascii_lowercase()
+        }
+        #[cfg(not(windows))]
+        {
+            resolved.to_string_lossy().into_owned()
+        }
+    }
+}
+
+static WRITE_REGISTRY: OnceLock<SharedWriteRegistry> = OnceLock::new();
+
+pub(crate) struct WriteLease {
+    key: String,
+    registry: &'static SharedWriteRegistry,
+}
+
+impl Drop for WriteLease {
+    fn drop(&mut self) {
+        let mut guard = self
+            .registry
+            .active
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        guard.remove(&self.key);
+        self.registry.cv.notify_all();
+    }
+}
+
+/// Acquires a process-wide per-path write lock so concurrent Batch GUI, Watch Folder,
+/// and HTTP API tasks never race while writing the same output path.
+pub(crate) fn acquire_output_write_lock(path: &Path) -> WriteLease {
+    let registry = WRITE_REGISTRY.get_or_init(SharedWriteRegistry::new);
+    let key = SharedWriteRegistry::key_for(path);
+    let mut guard = registry.active.lock().unwrap_or_else(|e| e.into_inner());
+    while guard.contains(&key) {
+        guard = registry.cv.wait(guard).unwrap_or_else(|e| e.into_inner());
+    }
+    guard.insert(key.clone());
+    WriteLease { key, registry }
+}
 
 /// Checks whether a file path has a supported image extension.
 pub fn is_supported_image(path: &Path) -> bool {

@@ -80,7 +80,7 @@ function renderRowContent(tr, item) {
     savedHtml = `<span class="text-danger text-xs-secondary">${escapeHtml(res.error || t("tbl.statusFailed"))}</span>`;
   } else if (res.kept_original) {
     badgeHtml = `<span class="badge badge-warn">${escapeHtml(t("tbl.statusKept"))}</span>`;
-    savedHtml = `<span class="tabular-nums text-xs-strong" style="color:var(--warning-text);">0.0%</span>`;
+    savedHtml = `<span class="tabular-nums text-xs-strong text-warning">0.0%</span>`;
   } else {
     const pct = Number(res.saved_percent || 0);
     const cls = pct > 0 ? "text-success" : "text-xs-secondary";
@@ -135,7 +135,7 @@ function renderRowContent(tr, item) {
     <td class="text-right tabular-nums text-primary-strong">${res.status === "error" || isQueued ? "—" : formatBytes(res.new_size)}</td>
     <td class="text-right">${savedHtml}</td>
     <td class="text-right">
-      <div class="inline-group gap-1h" style="justify-content:flex-end;">${copySrcsetBtn}${copyImgBtn}${copyB64Btn}${exifBtn}${revealBtn}${compareBtn}${removeQueueBtn}</div>
+      <div class="inline-group gap-1h justify-end">${copySrcsetBtn}${copyImgBtn}${copyB64Btn}${exifBtn}${revealBtn}${compareBtn}${removeQueueBtn}</div>
     </td>
   `;
 }

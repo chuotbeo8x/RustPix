@@ -6,6 +6,7 @@ export const getCurrentWebview = tauri?.webview?.getCurrentWebview;
 export const VIEW_TITLES = {
   optimize: "optimize",
   transform: "transform",
+  tools: "tools",
   automation: "automation",
   presets: "presets",
   settings: "settings",
@@ -160,8 +161,12 @@ export const els = {
   // Topbar
   topbarViewTitle: document.getElementById("topbar-view-title"),
   quickPresetStrip: document.getElementById("quick-preset-strip"),
+  remCrop: document.getElementById("rem-crop"),
+  remTrim: document.getElementById("rem-trim"),
+  remResizeAdv: document.getElementById("rem-resize-adv"),
   remWatermark: document.getElementById("rem-watermark"),
   remSrcset: document.getElementById("rem-srcset"),
+  remRename: document.getElementById("rem-rename"),
   remCustomDir: document.getElementById("rem-custom-dir"),
   remOverwrite: document.getElementById("rem-overwrite"),
 
@@ -173,6 +178,7 @@ export const els = {
   compWrapDssim: document.getElementById("comp-wrap-dssim"),
   compWrapKb: document.getElementById("comp-wrap-kb"),
   dssimTarget: document.getElementById("dssim-target"),
+  avifDssimHint: document.getElementById("avif-dssim-hint"),
   targetSizeKb: document.getElementById("target-size-kb"),
   maxWidth: document.getElementById("max-width"),
   saveModeSelect: document.getElementById("save-mode-select"),
@@ -180,6 +186,7 @@ export const els = {
   customDirInlineLabel: document.getElementById("custom-dir-inline-label"),
   btnPickOutputDirInline: document.getElementById("btn-pick-output-dir-inline"),
   btnOpenOutputDirInline: document.getElementById("btn-open-output-dir-inline"),
+  btnClearOutputDirInline: document.getElementById("btn-clear-output-dir-inline"),
   overwriteWarningBox: document.getElementById("overwrite-warning-box"),
 
   dropZone: document.getElementById("drop-zone"),
@@ -220,14 +227,17 @@ export const els = {
   footerStats: document.getElementById("footer-stats"),
   footerSaved: document.getElementById("footer-saved"),
 
-  // View 2: Transform & Quality
+  // View 2: Transform & Output Rules
   maxHeight: document.getElementById("max-height"),
+  maxHeightLongestHint: document.getElementById("max-height-longest-hint"),
   resizeMode: document.getElementById("resize-mode"),
   cropAspect: document.getElementById("crop-aspect"),
   jpegBgPicker: document.getElementById("jpeg-bg-picker"),
   jpegBgColor: document.getElementById("jpeg-bg-color"),
   autoTrim: document.getElementById("auto-trim"),
+  treeSwitchCard: document.getElementById("tree-switch-card"),
   preserveFolderStructure: document.getElementById("preserve-folder-structure"),
+  treeOverwriteHint: document.getElementById("tree-overwrite-hint"),
   renamePattern: document.getElementById("rename-pattern"),
   normalizeSrgb: document.getElementById("normalize-srgb"),
   preserveCopyright: document.getElementById("preserve-copyright"),
@@ -253,24 +263,38 @@ export const els = {
   wmPreviewStamp: document.getElementById("wm-preview-stamp"),
   srcsetEnabled: document.getElementById("srcset-enabled"),
   srcsetWidths: document.getElementById("srcset-widths"),
+
+  // View 3: Standalone Tools
+  favAppName: document.getElementById("fav-app-name"),
+  favThemePicker: document.getElementById("fav-theme-picker"),
+  favThemeColor: document.getElementById("fav-theme-color"),
+  btnPickFavDir: document.getElementById("btn-pick-fav-dir"),
+  favOutputDirLabel: document.getElementById("fav-output-dir-label"),
+  btnClearFavDir: document.getElementById("btn-clear-fav-dir"),
   btnGenFavicon: document.getElementById("btn-gen-favicon"),
   faviconResult: document.getElementById("favicon-result"),
   faviconFilesList: document.getElementById("favicon-files-list"),
   faviconHtmlSnippet: document.getElementById("favicon-html-snippet"),
   btnCopyFaviconHtml: document.getElementById("btn-copy-favicon-html"),
   btnOpenFaviconDir: document.getElementById("btn-open-favicon-dir"),
+  btnPickExifFile: document.getElementById("btn-pick-exif-file"),
 
-  // View 3: Automation
+  // View 4: Automation
   watchEnabled: document.getElementById("watch-enabled"),
   btnPickWatch: document.getElementById("btn-pick-watch"),
   watchFolderPath: document.getElementById("watch-folder-path"),
   watchRecursive: document.getElementById("watch-recursive"),
+  watchPresetSelect: document.getElementById("watch-preset-select"),
+  btnPickWatchOut: document.getElementById("btn-pick-watch-out"),
+  watchOutputDirPath: document.getElementById("watch-output-dir-path"),
+  btnClearWatchOut: document.getElementById("btn-clear-watch-out"),
   watchStatusBadge: document.getElementById("watch-status-badge"),
   apiEnabled: document.getElementById("api-enabled"),
   apiPort: document.getElementById("api-port"),
   apiUrlDisplay: document.getElementById("api-url-display"),
   btnCopyApiUrl: document.getElementById("btn-copy-api-url"),
   btnTestApi: document.getElementById("btn-test-api"),
+  apiPresetSelect: document.getElementById("api-preset-select"),
   apiTokenDisplay: document.getElementById("api-token-display"),
   btnToggleApiToken: document.getElementById("btn-toggle-api-token"),
   btnCopyApiToken: document.getElementById("btn-copy-api-token"),
@@ -282,7 +306,7 @@ export const els = {
   apiCurlPaths: document.getElementById("api-curl-paths"),
   btnCopyCurlPaths: document.getElementById("btn-copy-curl-paths"),
 
-  // View 4: Presets
+  // View 5: Presets
   newPresetName: document.getElementById("new-preset-name"),
   newPresetDesc: document.getElementById("new-preset-desc"),
   btnSavePreset: document.getElementById("btn-save-preset"),
@@ -291,12 +315,9 @@ export const els = {
   btnImportPresets: document.getElementById("btn-import-presets"),
   importPresetsFile: document.getElementById("import-presets-file"),
 
-  // View 5: Settings
+  // View 6: Settings
   themeSegmented: document.getElementById("theme-segmented"),
   langSegmented: document.getElementById("lang-segmented"),
-  settingsOutputDir: document.getElementById("settings-output-dir"),
-  btnPickOutputDir: document.getElementById("btn-pick-output-dir"),
-  btnClearOutputDir: document.getElementById("btn-clear-output-dir"),
   minimizeToTray: document.getElementById("minimize-to-tray"),
   configPath: document.getElementById("config-path"),
   btnOpenPortableDir: document.getElementById("btn-open-portable-dir"),
@@ -359,6 +380,7 @@ export const appState = {
   watchRunning: false,
   apiRunning: false,
   apiTokenVisible: false,
+  faviconOutputDir: null,
   lastFaviconDir: null,
   lastSaveMode: "dedicated",
   sidebarUserToggled: false,
@@ -406,6 +428,8 @@ export const appState = {
       enabled: false,
       folder_path: null,
       recursive: true,
+      preset_id: null,
+      output_dir: null,
     },
     active_preset_id: null,
     presets: structuredClone(DEFAULT_PRESETS),
@@ -415,6 +439,7 @@ export const appState = {
       port: 3845,
       api_token: "",
       allow_paths_endpoint: false,
+      default_preset_id: null,
     },
     minimize_to_tray: true,
     theme: "system",

@@ -56,6 +56,8 @@ export function renderPresetList({ onApply, onDuplicate, onDelete }) {
 
   for (const preset of list) {
     const isActive = appState.currentConfig.active_preset_id === preset.id;
+    const isWatchPinned = appState.currentConfig.watch_folder?.preset_id === preset.id;
+    const isApiPinned = appState.currentConfig.http_api?.default_preset_id === preset.id;
     const card = document.createElement("div");
     card.className = `preset-card ${isActive ? "active" : ""}`;
 
@@ -67,6 +69,13 @@ export function renderPresetList({ onApply, onDuplicate, onDelete }) {
       ? `<span class="badge badge-info">${escapeHtml(t("pre.defaultBadge"))}</span>`
       : `<span class="badge badge-violet">${escapeHtml(t("pre.customBadge"))}</span>`;
 
+    const watchBadge = isWatchPinned
+      ? `<span class="badge badge-success">${escapeHtml(t("pre.watchBadge"))}</span>`
+      : "";
+    const apiBadge = isApiPinned
+      ? `<span class="badge badge-cyan">${escapeHtml(t("pre.apiBadge"))}</span>`
+      : "";
+
     const delBtnHtml = preset.builtin
       ? ""
       : `<button type="button" class="btn btn-sm btn-danger-soft btn-del-preset">${escapeHtml(t("pre.del"))}</button>`;
@@ -75,15 +84,15 @@ export function renderPresetList({ onApply, onDuplicate, onDelete }) {
       <div>
         <div class="row-between">
           <strong class="title-sm">${escapeHtml(getPresetDisplayName(preset))}</strong>
-          <div class="inline-group gap-1">
+          <div class="inline-group gap-1 flex-wrap justify-end">
             ${isActive ? `<span class="badge badge-success">${escapeHtml(t("pre.inUse"))}</span>` : ""}
-            ${originBadge}
+            ${watchBadge}${apiBadge}${originBadge}
           </div>
         </div>
         <p class="card-desc mt-1">${escapeHtml(getPresetDisplayDesc(preset))}</p>
         <div class="meta-pills mt-2">${tagsHtml}</div>
       </div>
-      <div class="inline-group gap-2 pt-1 flex-wrap" style="justify-content:flex-end;border-top:1px solid var(--border-subtle);">
+      <div class="inline-group gap-2 flex-wrap preset-card-footer">
         <button type="button" class="btn btn-sm btn-dup-preset">${escapeHtml(t("pre.dup"))}</button>
         ${delBtnHtml}
         <button type="button" class="btn btn-sm btn-primary btn-apply-preset">${escapeHtml(t("pre.apply"))}</button>
@@ -103,6 +112,7 @@ export function bindPresetEvents({
   applyConfigToUi,
   scheduleSaveConfig,
   setActiveView,
+  onPresetsChanged,
 }) {
   const applyPreset = (preset, jumpToOptimize = false) => {
     const s = preset.settings || {};
@@ -113,7 +123,10 @@ export function bindPresetEvents({
       watermark: { ...appState.currentConfig.watermark, ...(s.watermark || {}) },
       active_preset_id: preset.id,
     };
-    if (next.overwrite_original) {
+    if (s.output_mode) {
+      next.output_mode = s.output_mode;
+      next.overwrite_original = s.output_mode === "overwrite";
+    } else if (next.overwrite_original) {
       next.output_mode = "overwrite";
     } else if (next.output_mode === "overwrite") {
       next.output_mode = "dedicated";
@@ -146,15 +159,24 @@ export function bindPresetEvents({
     };
     appState.currentConfig.presets = [...(appState.currentConfig.presets || DEFAULT_PRESETS), copy];
     refreshPresetsUi();
+    onPresetsChanged?.({});
     scheduleSaveConfig(false);
     showToast(t("toast.presetDuplicated", { name: displayName }), "success");
   }
 
   async function deleteCustomPreset(id) {
     const preset = (appState.currentConfig.presets || []).find((p) => p.id === id);
+    const usedByWatch = appState.currentConfig.watch_folder?.preset_id === id;
+    const usedByApi = appState.currentConfig.http_api?.default_preset_id === id;
+    const displayName = preset ? getPresetDisplayName(preset) : id;
+    const message =
+      usedByWatch || usedByApi
+        ? t("dlg.delPresetInUseMsg", { name: displayName })
+        : t("dlg.delPresetMsg", { name: displayName });
+
     const ok = await window.RustPixUI?.confirm({
       title: t("dlg.delPresetTitle"),
-      message: t("dlg.delPresetMsg", { name: preset ? getPresetDisplayName(preset) : id }),
+      message,
       tone: "danger",
       confirmText: t("dlg.delPresetBtn"),
     });
@@ -166,7 +188,14 @@ export function bindPresetEvents({
     if (appState.currentConfig.active_preset_id === id) {
       appState.currentConfig.active_preset_id = null;
     }
+    if (usedByWatch && appState.currentConfig.watch_folder) {
+      appState.currentConfig.watch_folder.preset_id = null;
+    }
+    if (usedByApi && appState.currentConfig.http_api) {
+      appState.currentConfig.http_api.default_preset_id = null;
+    }
     refreshPresetsUi();
+    onPresetsChanged?.({ deletedId: id, clearedWatch: usedByWatch, clearedApi: usedByApi });
     scheduleSaveConfig(false);
     showToast(t("toast.presetDeleted"), "info");
   }
@@ -180,6 +209,7 @@ export function bindPresetEvents({
     const desc = els.newPresetDesc?.value.trim() || t("pre.savedDescFallback");
     const opts = readOptionsFromUi();
     const id = `custom-${Date.now()}`;
+    const savedMode = opts.output_mode === "overwrite" ? "dedicated" : opts.output_mode || "dedicated";
     const newItem = {
       id,
       name,
@@ -197,6 +227,7 @@ export function bindPresetEvents({
         jpeg_bg_color: opts.jpeg_bg_color,
         rename_pattern: opts.rename_pattern,
         preserve_folder_structure: opts.preserve_folder_structure,
+        output_mode: savedMode,
         overwrite_original: false,
         png_preset: opts.png_preset,
         normalize_srgb: opts.normalize_srgb,
@@ -216,6 +247,7 @@ export function bindPresetEvents({
     if (els.newPresetName) els.newPresetName.value = "";
     if (els.newPresetDesc) els.newPresetDesc.value = "";
     refreshPresetsUi();
+    onPresetsChanged?.({});
     scheduleSaveConfig(false);
     showToast(t("toast.presetSaved", { name }), "success");
   });
@@ -277,6 +309,7 @@ export function bindPresetEvents({
       }
       appState.currentConfig.presets = next;
       refreshPresetsUi();
+      onPresetsChanged?.({});
       scheduleSaveConfig(false);
       showToast(t("toast.presetsImported", { count: added }), "success");
     } catch (err) {

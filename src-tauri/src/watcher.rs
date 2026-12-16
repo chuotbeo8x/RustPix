@@ -19,6 +19,8 @@ pub struct WatchStatus {
     pub active: bool,
     pub folder_path: Option<String>,
     pub recursive: bool,
+    pub preset_id: Option<String>,
+    pub output_dir: Option<String>,
     pub processed_count: usize,
     pub last_file: Option<String>,
     pub error: Option<String>,
@@ -39,7 +41,7 @@ pub struct WatchManager {
 
 impl WatchManager {
     pub fn new(initial_config: AppConfig) -> Self {
-        let initial_watch = initial_config.watch_folder.clone();
+        let initial_watch = initial_config.watch_folder.sanitized();
         Self {
             live_config: Arc::new(RwLock::new(initial_config)),
             inner: Arc::new(Mutex::new(WatchInner {
@@ -50,6 +52,8 @@ impl WatchManager {
                     active: false,
                     folder_path: initial_watch.folder_path,
                     recursive: initial_watch.recursive,
+                    preset_id: initial_watch.preset_id,
+                    output_dir: initial_watch.output_dir,
                     processed_count: 0,
                     last_file: None,
                     error: None,
@@ -130,6 +134,8 @@ impl WatchManager {
                 guard.status.active = false;
                 guard.status.folder_path = clean_watch.folder_path.clone();
                 guard.status.recursive = clean_watch.recursive;
+                guard.status.preset_id = clean_watch.preset_id.clone();
+                guard.status.output_dir = clean_watch.output_dir.clone();
                 guard.status.error = None;
                 guard.status.clone()
             };
@@ -147,6 +153,8 @@ impl WatchManager {
                 guard.status.active = false;
                 guard.status.folder_path = None;
                 guard.status.recursive = clean_watch.recursive;
+                guard.status.preset_id = clean_watch.preset_id.clone();
+                guard.status.output_dir = clean_watch.output_dir.clone();
                 guard.status.error = Some(msg.clone());
                 guard.status.clone()
             };
@@ -165,6 +173,8 @@ impl WatchManager {
                 guard.status.active = false;
                 guard.status.folder_path = Some(folder_str);
                 guard.status.recursive = clean_watch.recursive;
+                guard.status.preset_id = clean_watch.preset_id.clone();
+                guard.status.output_dir = clean_watch.output_dir.clone();
                 guard.status.error = Some(msg.clone());
                 guard.status.clone()
             };
@@ -214,6 +224,8 @@ impl WatchManager {
             guard.status.active = true;
             guard.status.folder_path = Some(folder_str);
             guard.status.recursive = clean_watch.recursive;
+            guard.status.preset_id = clean_watch.preset_id;
+            guard.status.output_dir = clean_watch.output_dir;
             guard.status.error = None;
             guard.status.clone()
         };
@@ -390,9 +402,17 @@ fn run_watch_supervisor(
                 continue;
             }
 
-            let cfg = wcfg.read().map(|g| g.clone()).unwrap_or_default();
-            let ex_dir = effective_dedicated_output_dir(&cfg);
-            if should_skip_path(&path, Some(ex_dir.as_path()))
+            let cfg = wcfg
+                .read()
+                .map(|g| g.clone())
+                .unwrap_or_default()
+                .resolve_for_watch();
+            let ex_dir = if cfg.output_mode == crate::config::OutputMode::Dedicated {
+                Some(effective_dedicated_output_dir(&cfg))
+            } else {
+                None
+            };
+            if should_skip_path(&path, ex_dir.as_deref())
                 || !processor::is_supported_image(&path)
                 || !path.is_file()
             {
@@ -441,14 +461,22 @@ fn run_watch_supervisor(
                 if !is_relevant {
                     continue;
                 }
-                let cfg = live_config.read().map(|g| g.clone()).unwrap_or_default();
-                let ex_dir = effective_dedicated_output_dir(&cfg);
+                let cfg = live_config
+                    .read()
+                    .map(|g| g.clone())
+                    .unwrap_or_default()
+                    .resolve_for_watch();
+                let ex_dir = if cfg.output_mode == crate::config::OutputMode::Dedicated {
+                    Some(effective_dedicated_output_dir(&cfg))
+                } else {
+                    None
+                };
 
                 for path in event.paths {
                     if stop_flag.load(Ordering::Relaxed) {
                         break;
                     }
-                    if should_skip_path(&path, Some(ex_dir.as_path()))
+                    if should_skip_path(&path, ex_dir.as_deref())
                         || !processor::is_supported_image(&path)
                         || !path.is_file()
                     {

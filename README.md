@@ -14,10 +14,11 @@ A fast, multi-threaded desktop image compression and transformation tool built w
 - **Stage → Live RAM Sample Preview → Explicit Batch Confirmation**:
   - Dropping or picking files/folders stages items in a **Queued** list and computes an **in-memory sample preview** for instant **Before/After slider, Zoom/Pan, and Live Tuning** without writing to disk.
   - Every batch or automated write action (**Start Compression**, **Re-optimize All**, **Generate Favicon Bundle**, **Watch Folder**, **Local HTTP API**) asks for explicit confirmation showing item count, active settings, and exact destination.
+  - **Clean 6-Tab Architecture & Standalone Tools**: Single-purpose views for **Optimize**, **Transform & Output**, **Tools** (standalone Favicon/PWA generator with custom manifest name/color/folder + quick **EXIF/GPS Inspector** independent of compression state), **Automation**, **Presets**, and **Settings**.
 - **Multi-Format & Visual Optimization**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust encode + `rav1d`/`avif-parse` pure-Rust decode), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` XSS-hardened cleanup), **BMP/TIFF**.
   - Auto EXIF orientation rotation (`kamadak-exif`), ICC → **sRGB** color normalization (`lcms2`), optional artist/copyright preservation, **Photo vs. Graphic** classification, **DSSIM** binary search (`dssim-core`), **Max Target KB** solver, **Auto-Trim**, aspect-ratio **Crop**, responsive **`srcset`** export, **Favicon/PWA** generator, and text/logo **Watermarks**.
-- **Workflow Automation**: **Clipboard (`Ctrl+V`)** instant compress & copy-back, **Watch Folder** daemon (`notify`), Bearer-authenticated loopback **Local HTTP API** (`tiny_http` with explicit `/optimize-paths` opt-in), **System Tray**, **Single-Instance** CLI forwarding, **Windows Explorer Context Menu (HKCU)**, and full **CLI** (`clap`).
+- **Decoupled Workflow Automation**: **Clipboard (`Ctrl+V`)** instant compress & copy-back, **Watch Folder** daemon (`notify`) with independent pinned Preset & output folder, Bearer-authenticated loopback **Local HTTP API** (`tiny_http` with pinned `default_preset_id`, explicit disable query params like `watermark=0` / `auto_trim=0` / `crop=none` / `dssim=0` / `target_kb=0`, and `/optimize-paths` opt-in), **System Tray**, **Single-Instance** CLI forwarding, **Windows Explorer Context Menu (HKCU)**, and deterministic **CLI** (`clap` with `--clean` & `--no-*` overrides). Process-wide path locking serializes concurrent file writes across channels.
 
 ## Building & Packaging from Source
 
@@ -61,7 +62,7 @@ RustPix/
 │   ├── ui-kit.js               # Accessible portal Select, Focus Trap, Alert/Confirm Dialog & Toast primitives
 │   ├── styles.css              # Light/Dark semantic design system & mobile-responsive layout
 │   ├── index.html
-│   └── js/                     # Modular vanilla ES modules (state, results-table, compare, exif, presets, automation, watermark, main)
+│   └── js/                     # Modular vanilla ES modules (state, theme-lang, results-table, compare, exif, tools, presets, automation, watermark, main)
 └── src-tauri/
     ├── Cargo.toml              # Size-optimized release profile (opt-level="z" + codec opt-level=3) & optional nasm-simd feature
     ├── build.rs
@@ -72,7 +73,7 @@ RustPix/
     └── src/
         ├── main.rs             # Dual-mode entrypoint (GUI / CLI)
         ├── lib.rs              # Tauri builder, single-instance forwarding, dynamic tray, WatchManager & ApiManager
-        ├── config.rs           # Portable atomic config.json, CSPRNG token generation & OutputMode
+        ├── config.rs           # Portable atomic config.json, channel-independent resolution, CSPRNG token & OutputMode
         ├── avif_dec.rs         # Bounded pure-Rust AVIF decoder (rav1d + avif-parse + yuv)
         ├── color.rs            # Bounded multi-format decoder (incl. AVIF/HEIC/HEIF) & ICC -> sRGB (lcms2)
         ├── visual.rs           # Photo/Graphic classifier & DSSIM binary search (dssim-core)
@@ -81,11 +82,11 @@ RustPix/
         ├── svg_opt.rs          # XSS-hardened SVG sanitizer & minifier (quick-xml)
         ├── favicon.rs          # Favicon & PWA icon bundle generator
         ├── shell_ext.rs        # Windows Explorer HKCU context menu integration
-        ├── processor/          # Modular pipeline (paths, transforms, encoders, metadata, PreviewCache)
+        ├── processor/          # Modular pipeline (paths + write locks, transforms, encoders, metadata, PreviewCache)
         ├── clipboard.rs        # Clipboard image read/write (arboard)
-        ├── watcher.rs          # Bounded background folder watcher daemon (notify)
-        ├── api.rs              # Authenticated loopback HTTP API server (tiny_http)
-        ├── cli.rs              # CLI mode (clap) incl. --output-dir, --resize-mode, --allow-lan & default-config
+        ├── watcher.rs          # Bounded background folder watcher daemon (notify) with pinned preset/output
+        ├── api.rs              # Authenticated loopback HTTP API server (tiny_http) with pinned preset & disable flags
+        ├── cli.rs              # CLI mode (clap) incl. --clean, --no-*, --output-dir, --resize-mode, --allow-lan & default-config
         └── commands.rs         # Tauri commands, preview cache, cancellation guard & token management
 ```
 

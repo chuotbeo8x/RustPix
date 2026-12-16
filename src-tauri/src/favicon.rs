@@ -153,6 +153,7 @@ fn derive_manifest_names(input_path: &Path, custom_name: Option<&str>) -> (Strin
 
 /// Generates a complete Web & App Favicon bundle (`favicon.ico`, PNG icons, `site.webmanifest`)
 /// inside `<target_base>/rustpix_favicons/` after applying EXIF orientation and sRGB normalization.
+#[allow(dead_code)]
 pub fn generate_favicon_bundle(
     input_path: &Path,
     output_dir: Option<&Path>,
@@ -299,5 +300,35 @@ mod tests {
         let (full, short) = derive_manifest_names(Path::new("/tmp/my-cool_brand.png"), None);
         assert_eq!(full, "My Cool Brand");
         assert_eq!(short, "My Cool Brand");
+    }
+
+    #[test]
+    fn generate_bundle_with_custom_name_and_theme_color() {
+        let base = std::env::temp_dir().join(format!("rustpix_fav_test_{}", std::process::id()));
+        let out_base = base.join("out");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&out_base).unwrap();
+
+        let src_path = base.join("logo.png");
+        let img = RgbaImage::from_pixel(32, 32, image::Rgba([20, 120, 220, 255]));
+        DynamicImage::ImageRgba8(img).save(&src_path).unwrap();
+
+        let res = generate_favicon_bundle_with_options(
+            &src_path,
+            Some(&out_base),
+            Some("My Brand"),
+            Some("#123456"),
+        )
+        .unwrap();
+
+        assert_eq!(res.files.len(), 8);
+        let manifest_path = out_base.join("rustpix_favicons").join("site.webmanifest");
+        let manifest_raw = fs::read_to_string(&manifest_path).unwrap();
+        let manifest: serde_json::Value = serde_json::from_str(&manifest_raw).unwrap();
+        assert_eq!(manifest["name"], "My Brand");
+        assert_eq!(manifest["short_name"], "My Brand");
+        assert_eq!(manifest["theme_color"], "#123456");
+
+        let _ = fs::remove_dir_all(&base);
     }
 }
