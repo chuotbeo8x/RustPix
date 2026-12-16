@@ -261,6 +261,8 @@ pub struct WatchFolderConfig {
     pub enabled: bool,
     pub folder_path: Option<String>,
     pub recursive: bool,
+    pub preset_id: Option<String>,
+    pub output_dir: Option<String>,
 }
 
 impl Default for WatchFolderConfig {
@@ -269,6 +271,8 @@ impl Default for WatchFolderConfig {
             enabled: false,
             folder_path: None,
             recursive: true,
+            preset_id: None,
+            output_dir: None,
         }
     }
 }
@@ -283,6 +287,16 @@ impl WatchFolderConfig {
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
             recursive: self.recursive,
+            preset_id: self
+                .preset_id
+                .as_ref()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            output_dir: self
+                .output_dir
+                .as_ref()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
         }
     }
 }
@@ -301,6 +315,7 @@ pub struct PresetSettings {
     pub jpeg_bg_color: String,
     pub rename_pattern: String,
     pub preserve_folder_structure: bool,
+    pub output_mode: Option<OutputMode>,
     pub overwrite_original: bool,
     pub png_preset: u8,
     pub normalize_srgb: bool,
@@ -326,6 +341,7 @@ impl Default for PresetSettings {
             jpeg_bg_color: "#FFFFFF".to_string(),
             rename_pattern: "{name}".to_string(),
             preserve_folder_structure: true,
+            output_mode: None,
             overwrite_original: false,
             png_preset: 2,
             normalize_srgb: true,
@@ -341,6 +357,12 @@ impl Default for PresetSettings {
 
 impl PresetSettings {
     pub fn sanitized(&self) -> Self {
+        let (output_mode, overwrite_original) =
+            if self.output_mode == Some(OutputMode::Overwrite) || self.overwrite_original {
+                (Some(OutputMode::Overwrite), true)
+            } else {
+                (self.output_mode, false)
+            };
         Self {
             output_format: self.output_format,
             quality: self.quality.clamp(1, 100),
@@ -353,7 +375,8 @@ impl PresetSettings {
             jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
             rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
             preserve_folder_structure: self.preserve_folder_structure,
-            overwrite_original: self.overwrite_original,
+            output_mode,
+            overwrite_original,
             png_preset: self.png_preset.clamp(0, 6),
             normalize_srgb: self.normalize_srgb,
             preserve_copyright: self.preserve_copyright,
@@ -502,6 +525,7 @@ pub struct HttpApiConfig {
     pub port: u16,
     pub api_token: String,
     pub allow_paths_endpoint: bool,
+    pub default_preset_id: Option<String>,
 }
 
 impl Default for HttpApiConfig {
@@ -512,6 +536,7 @@ impl Default for HttpApiConfig {
             port: 3845,
             api_token: generate_api_token(),
             allow_paths_endpoint: false,
+            default_preset_id: None,
         }
     }
 }
@@ -531,6 +556,11 @@ impl HttpApiConfig {
             port: clean_port,
             api_token: self.api_token.trim().to_string(),
             allow_paths_endpoint: self.allow_paths_endpoint,
+            default_preset_id: self
+                .default_preset_id
+                .as_ref()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
         }
     }
 }
@@ -702,11 +732,16 @@ impl AppConfig {
         self.jpeg_bg_color = s.jpeg_bg_color;
         self.rename_pattern = s.rename_pattern;
         self.preserve_folder_structure = s.preserve_folder_structure;
-        self.overwrite_original = s.overwrite_original;
-        if s.overwrite_original {
-            self.output_mode = OutputMode::Overwrite;
-        } else if self.output_mode == OutputMode::Overwrite {
-            self.output_mode = OutputMode::Dedicated;
+        if let Some(mode) = s.output_mode {
+            self.output_mode = mode;
+            self.overwrite_original = mode == OutputMode::Overwrite;
+        } else {
+            self.overwrite_original = s.overwrite_original;
+            if s.overwrite_original {
+                self.output_mode = OutputMode::Overwrite;
+            } else if self.output_mode == OutputMode::Overwrite {
+                self.output_mode = OutputMode::Dedicated;
+            }
         }
         self.png_preset = s.png_preset;
         self.normalize_srgb = s.normalize_srgb;
@@ -718,6 +753,32 @@ impl AppConfig {
         self.watermark = s.watermark;
         self.active_preset_id = Some(preset.id);
         true
+    }
+
+    /// Resolves the effective configuration for background Watch Folder jobs:
+    /// uses the pinned `watch_folder.preset_id` if configured (falling back cleanly to Workspace
+    /// settings if unset or missing), and applies any Watch-specific dedicated `output_dir`.
+    pub fn resolve_for_watch(&self) -> Self {
+        let mut cfg = self.sanitized();
+        if let Some(pid) = cfg.watch_folder.preset_id.clone() {
+            let _ = cfg.apply_preset_by_id(&pid);
+        }
+        if let Some(dir) = cfg.watch_folder.output_dir.clone() {
+            cfg.output_dir = Some(dir);
+            cfg.output_mode = OutputMode::Dedicated;
+            cfg.overwrite_original = false;
+        }
+        cfg.sanitized()
+    }
+
+    /// Resolves the default configuration for incoming Local HTTP API requests:
+    /// uses `http_api.default_preset_id` if configured (falling back cleanly if unset or missing).
+    pub fn resolve_for_api(&self) -> Self {
+        let mut cfg = self.sanitized();
+        if let Some(pid) = cfg.http_api.default_preset_id.clone() {
+            let _ = cfg.apply_preset_by_id(&pid);
+        }
+        cfg.sanitized()
     }
 
     /// Clean default config suitable for packaging in release archives: leaves `api_token`
@@ -1003,5 +1064,70 @@ mod tests {
         assert_eq!(final_cfg.stats.total_saved_bytes, 3200);
 
         let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn resolve_for_watch_and_api_use_pinned_preset_independently_of_workspace() {
+        let cfg = AppConfig {
+            output_format: OutputFormat::Avif,
+            quality: 33,
+            crop_aspect: Some("1:1".to_string()),
+            auto_trim: true,
+            output_mode: OutputMode::Overwrite,
+            overwrite_original: true,
+            watermark: WatermarkConfig {
+                enabled: true,
+                ..Default::default()
+            },
+            watch_folder: WatchFolderConfig {
+                enabled: true,
+                folder_path: Some("/tmp/watch".to_string()),
+                recursive: true,
+                preset_id: Some("email".to_string()),
+                output_dir: Some("  /tmp/watch_out  ".to_string()),
+            },
+            http_api: HttpApiConfig {
+                default_preset_id: Some("web-blog".to_string()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        let watch_cfg = cfg.resolve_for_watch();
+        assert_eq!(watch_cfg.output_format, OutputFormat::Jpeg);
+        assert_eq!(watch_cfg.quality, 72);
+        assert_eq!(watch_cfg.crop_aspect, None);
+        assert!(!watch_cfg.auto_trim);
+        assert!(!watch_cfg.watermark.enabled);
+        assert_eq!(watch_cfg.output_mode, OutputMode::Dedicated);
+        assert!(!watch_cfg.overwrite_original);
+        assert_eq!(watch_cfg.output_dir.as_deref(), Some("/tmp/watch_out"));
+
+        let api_cfg = cfg.resolve_for_api();
+        assert_eq!(api_cfg.output_format, OutputFormat::Webp);
+        assert!(api_cfg.dssim_enabled);
+        assert!(api_cfg.srcset_enabled);
+        assert_eq!(api_cfg.crop_aspect, None);
+        assert!(!api_cfg.watermark.enabled);
+    }
+
+    #[test]
+    fn resolve_for_watch_falls_back_cleanly_when_pinned_preset_missing() {
+        let cfg = AppConfig {
+            output_format: OutputFormat::Png,
+            quality: 66,
+            watch_folder: WatchFolderConfig {
+                enabled: true,
+                folder_path: Some("/tmp/watch".to_string()),
+                recursive: true,
+                preset_id: Some("deleted-custom-preset".to_string()),
+                output_dir: None,
+            },
+            ..Default::default()
+        };
+
+        let watch_cfg = cfg.resolve_for_watch();
+        assert_eq!(watch_cfg.output_format, OutputFormat::Png);
+        assert_eq!(watch_cfg.quality, 66);
     }
 }

@@ -11,10 +11,11 @@
 - **Quy trình Xem thử tạm → Xác nhận → Nén hàng loạt**:
   - Kéo thả ảnh/thư mục chỉ đưa vào hàng đợi **Chờ nén** và tự chạy **xem thử tạm 1 ảnh trên RAM** để so sánh **Before/After + Live Tuning**.
   - Mọi tác vụ ghi file hàng loạt (`Bắt đầu nén`, `Nén lại tất cả`, `Tạo bộ Favicon`, bật `Watch Folder`, mở `Local HTTP API`) đều hiển thị hộp thoại **xác nhận chi tiết** (số lượng, cấu hình, thư mục đích) trước khi chạy.
+  - **Bố cục 6 tab tinh gọn & Công cụ độc lập**: Tách bạch **Tối ưu ảnh**, **Biến đổi & Đầu ra**, **Công cụ** (tạo Favicon/PWA với tên manifest, màu `theme_color`, thư mục xuất riêng + **Soi EXIF/GPS nhanh** hoàn toàn độc lập với cấu hình nén), **Tự động hóa**, **Presets** và **Cài đặt**.
 - **Đa định dạng & Tối ưu sâu**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
   - Tự xoay EXIF (`kamadak-exif`), chuẩn hóa ICC $\rightarrow$ **sRGB** (`lcms2`), tự cắt viền (**Auto-Trim**), cắt tỷ lệ (**Crop**), nén theo **Quality / DSSIM / Max KB**, xuất **srcset**, **Favicon**, **Watermark**.
-- **Tự động hóa Workflow**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)**, **Local HTTP API (`tiny_http`)** bảo vệ bằng **Bearer Token** (opt-in `/optimize-paths`), **System Tray**, **Single-Instance**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)**.
+- **Tự động hóa độc lập luồng**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)** cho phép ghim Preset & thư mục xuất riêng, **Local HTTP API (`tiny_http`)** bảo vệ bằng **Bearer Token** (hỗ trợ `default_preset_id`, tham số tắt nhanh `watermark=0`, `auto_trim=0`, `crop=none`, `dssim=0`, `target_kb=0`, opt-in `/optimize-paths`), **System Tray**, **Single-Instance**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)** hỗ trợ `--clean` và `--no-*` (kèm khóa đường dẫn toàn tiến trình chống xung đột ghi file).
 
 ## Tự Build & Đóng gói từ mã nguồn
 
@@ -58,7 +59,7 @@ RustPix/
 │   ├── ui-kit.js               # Custom Select ARIA, Focus Trap, Dialog & Toast module
 │   ├── styles.css              # Design system Light/Dark & Responsive
 │   ├── index.html
-│   └── js/                     # Các ES module tách lớp (state, results-table, compare, exif, presets, automation, watermark, main)
+│   └── js/                     # Các ES module tách lớp (state, theme-lang, results-table, compare, exif, tools, presets, automation, watermark, main)
 └── src-tauri/
     ├── Cargo.toml              # Release tối ưu dung lượng (opt-level="z" + codec opt-level=3) & feature nasm-simd
     ├── build.rs
@@ -69,7 +70,7 @@ RustPix/
     └── src/
         ├── main.rs             # Dual-mode entrypoint: GUI (không tham số) / CLI (có tham số)
         ├── lib.rs              # Tauri Builder, single-instance, Tray động, WatchManager & ApiManager
-        ├── config.rs           # Cấu hình 100% Portable (atomic save), CSPRNG token & OutputMode
+        ├── config.rs           # Cấu hình 100% Portable (atomic save), tách kênh thực thi, CSPRNG token & OutputMode
         ├── avif_dec.rs         # Bộ giải mã AVIF thuần Rust giới hạn kích thước (rav1d + avif-parse + yuv)
         ├── color.rs            # Giải mã đa định dạng (gồm AVIF, HEIC/HEIF) & chuẩn hóa ICC -> sRGB (lcms2)
         ├── visual.rs           # Tự nhận diện Photo/Graphic & dò ngưỡng DSSIM (dssim-core)
@@ -78,11 +79,11 @@ RustPix/
         ├── svg_opt.rs          # Lọc XSS & minify SVG bằng quick-xml
         ├── favicon.rs          # Tạo bộ Web/PWA Favicon (favicon.ico, PNGs, site.webmanifest)
         ├── shell_ext.rs        # Đăng ký menu chuột phải Windows Explorer (HKCU)
-        ├── processor/          # Pipeline tách module (paths, transforms, encoders, metadata, PreviewCache)
+        ├── processor/          # Pipeline tách module (paths + khóa ghi đồng thời, transforms, encoders, metadata, PreviewCache)
         ├── clipboard.rs        # Dán & copy ngược ảnh Clipboard (arboard)
-        ├── watcher.rs          # Watch Folder chạy ngầm (notify) giới hạn worker + chống lặp
-        ├── api.rs              # Local HTTP API (tiny_http) với Bearer Token & giới hạn concurrency
-        ├── cli.rs              # Chế độ dòng lệnh (clap) + --output-dir, --resize-mode, default-config
+        ├── watcher.rs          # Watch Folder chạy ngầm (notify) hỗ trợ ghim Preset & thư mục xuất riêng
+        ├── api.rs              # Local HTTP API (tiny_http) với Bearer Token, default_preset_id & tham số tắt nhanh
+        ├── cli.rs              # Chế độ dòng lệnh (clap) + --clean, --no-*, --output-dir, --resize-mode, default-config
         └── commands.rs         # Tauri Commands + PreviewCache + CancelManager + Token management
 ```
 

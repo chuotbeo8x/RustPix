@@ -16,7 +16,7 @@ use base64::Engine;
 use encoders::encode_with_strategy;
 use image::{DynamicImage, ImageFormat};
 use metadata::{parse_svg_dimensions, read_copyright_metadata, read_exif_orientation};
-use paths::{format_output_stem, paths_refer_same, resolve_output_dir};
+use paths::{acquire_output_write_lock, format_output_stem, paths_refer_same, resolve_output_dir};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -724,6 +724,7 @@ pub fn process_single_image_with_allocator(
                 input_path.to_path_buf()
             } else {
                 let dst = alloc.allocate(out_dir.join(&file_name), input_path, false);
+                let _write_lease = acquire_output_write_lock(&dst);
                 fs::write(&dst, &original_bytes)
                     .map_err(|e| format!("Failed to copy original image to output folder: {e}"))?;
                 dst
@@ -748,11 +749,14 @@ pub fn process_single_image_with_allocator(
                 input_path,
                 clean_opts.overwrite_original,
             );
-            if paths_refer_same(&out_path, input_path) {
-                write_file_atomic(&out_path, &mem_res.bytes)?;
-            } else {
-                fs::write(&out_path, &mem_res.bytes)
-                    .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+            {
+                let _write_lease = acquire_output_write_lock(&out_path);
+                if paths_refer_same(&out_path, input_path) {
+                    write_file_atomic(&out_path, &mem_res.bytes)?;
+                } else {
+                    fs::write(&out_path, &mem_res.bytes)
+                        .map_err(|e| format!("Failed to write optimized image: {e}"))?;
+                }
             }
             let final_name = out_path
                 .file_name()
@@ -795,12 +799,15 @@ pub fn process_single_image_with_allocator(
                         .and_then(|n| n.to_str())
                         .unwrap_or(&desired_variant_name)
                         .to_string();
-                    fs::write(&variant_path, &variant_bytes).map_err(|e| {
-                        format!(
-                            "Failed to write srcset variant {}: {e}",
-                            variant_path.display()
-                        )
-                    })?;
+                    {
+                        let _write_lease = acquire_output_write_lock(&variant_path);
+                        fs::write(&variant_path, &variant_bytes).map_err(|e| {
+                            format!(
+                                "Failed to write srcset variant {}: {e}",
+                                variant_path.display()
+                            )
+                        })?;
+                    }
 
                     srcset_variants.push(SrcsetVariant {
                         width: wm_variant.width(),
@@ -1088,5 +1095,31 @@ mod tests {
         };
         let res = optimize_bytes_in_memory(&png, Some(Path::new("noise.png")), &cfg).unwrap();
         assert!(res.target_kb_unmet);
+    }
+
+    #[test]
+    fn acquire_output_write_lock_serializes_concurrent_writes() {
+        let base = std::env::temp_dir().join(format!("rustpix_writelock_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let target = base.join("shared.bin");
+
+        let lease = acquire_output_write_lock(&target);
+        let active = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let active_clone = std::sync::Arc::clone(&active);
+        let target_clone = target.clone();
+
+        let t = std::thread::spawn(move || {
+            let _second = acquire_output_write_lock(&target_clone);
+            active_clone.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        assert!(!active.load(std::sync::atomic::Ordering::SeqCst));
+        drop(lease);
+        t.join().unwrap();
+        assert!(active.load(std::sync::atomic::Ordering::SeqCst));
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

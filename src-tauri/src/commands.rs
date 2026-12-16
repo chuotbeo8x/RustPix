@@ -526,6 +526,8 @@ pub async fn inspect_image_metadata(path: String) -> Result<ImageMetadataInfo, S
 pub async fn generate_favicon_bundle(
     input_path: String,
     output_dir: Option<String>,
+    app_name: Option<String>,
+    theme_color: Option<String>,
 ) -> Result<FaviconBundleResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let out_pb = output_dir
@@ -533,7 +535,12 @@ pub async fn generate_favicon_bundle(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(PathBuf::from);
-        favicon::generate_favicon_bundle(&PathBuf::from(input_path), out_pb.as_deref())
+        favicon::generate_favicon_bundle_with_options(
+            &PathBuf::from(input_path),
+            out_pb.as_deref(),
+            app_name.as_deref(),
+            theme_color.as_deref(),
+        )
     })
     .await
     .map_err(|e| format!("Favicon generation task failed: {e}"))?

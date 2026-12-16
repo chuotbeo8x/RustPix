@@ -2938,6 +2938,43 @@ kbd {
 .subcard-alt { padding: 11px 13px; background: var(--bg-surface-alt); }
 .slider-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
 .footer-stats-group { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.w-full { width: 100%; flex-basis: 100%; }
+.justify-end { justify-content: flex-end; }
+.text-warning { color: var(--warning-text); }
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.field-hint-warn {
+  color: var(--warning-text);
+  font-weight: 500;
+}
+
+.rp-switch-card.is-disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.rp-switch-card.is-disabled:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-alt);
+}
+
+.preset-card-footer {
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.card-sub-divider {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

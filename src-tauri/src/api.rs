@@ -28,6 +28,7 @@ pub struct ApiStatus {
     pub url: String,
     pub auth_required: bool,
     pub allow_paths_endpoint: bool,
+    pub default_preset_id: Option<String>,
     pub request_count: usize,
     pub error: Option<String>,
 }
@@ -122,6 +123,7 @@ impl ApiManager {
                     url,
                     auth_required: true,
                     allow_paths_endpoint: cfg.allow_paths_endpoint,
+                    default_preset_id: cfg.default_preset_id,
                     request_count: 0,
                     error: None,
                 },
@@ -136,6 +138,7 @@ impl ApiManager {
         }
         if let Ok(mut inner) = self.inner.lock() {
             inner.status.allow_paths_endpoint = clean_api.allow_paths_endpoint;
+            inner.status.default_preset_id = clean_api.default_preset_id;
             inner.status.auth_required = true;
         }
     }
@@ -196,6 +199,7 @@ impl ApiManager {
                 guard.status.url = url;
                 guard.status.auth_required = true;
                 guard.status.allow_paths_endpoint = clean_api.allow_paths_endpoint;
+                guard.status.default_preset_id = clean_api.default_preset_id.clone();
                 guard.status.error = None;
                 guard.status.clone()
             };
@@ -272,6 +276,7 @@ impl ApiManager {
             guard.status.url = url;
             guard.status.auth_required = true;
             guard.status.allow_paths_endpoint = clean_api.allow_paths_endpoint;
+            guard.status.default_preset_id = clean_api.default_preset_id;
             guard.status.error = None;
             guard.status.clone()
         };
@@ -515,12 +520,33 @@ fn parse_query_params(raw_url: &str) -> (&str, Vec<(String, String)>) {
     (path, params)
 }
 
+fn is_truthy_param(v: &str) -> bool {
+    matches!(
+        v.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "on"
+    )
+}
+
+fn is_falsy_param(v: &str) -> bool {
+    matches!(
+        v.trim().to_ascii_lowercase().as_str(),
+        "0" | "false" | "no" | "off"
+    )
+}
+
 fn apply_query_overrides(base: &AppConfig, params: &[(String, String)]) -> AppConfig {
     let mut cfg = base.clone();
 
     if let Some((_, preset_val)) = params.iter().find(|(k, _)| k == "preset") {
         cfg.apply_preset_by_id(preset_val);
     }
+
+    let has_positive_dssim = params.iter().any(|(k, v)| {
+        k == "dssim" && !is_falsy_param(v) && v.parse::<f64>().is_ok_and(|d| d > 0.0)
+    });
+    let has_positive_target_kb = params.iter().any(|(k, v)| {
+        k == "target_kb" && !is_falsy_param(v) && v.parse::<u32>().is_ok_and(|kb| kb > 0)
+    });
 
     for (k, v) in params {
         match k.as_str() {
@@ -536,6 +562,10 @@ fn apply_query_overrides(base: &AppConfig, params: &[(String, String)]) -> AppCo
             "quality" => {
                 if let Ok(q) = v.parse::<u8>() {
                     cfg.quality = q.clamp(1, 100);
+                    if !has_positive_dssim && !has_positive_target_kb {
+                        cfg.dssim_enabled = false;
+                        cfg.target_size_kb = None;
+                    }
                 }
             }
             "max_width" => {
@@ -549,38 +579,67 @@ fn apply_query_overrides(base: &AppConfig, params: &[(String, String)]) -> AppCo
                 }
             }
             "crop" => {
-                cfg.crop_aspect = if v.trim().is_empty() {
+                let trimmed = v.trim();
+                cfg.crop_aspect = if trimmed.is_empty()
+                    || is_falsy_param(trimmed)
+                    || trimmed.eq_ignore_ascii_case("none")
+                {
                     None
                 } else {
                     Some(v.clone())
                 };
             }
             "auto_trim" => {
-                if v == "1" || v.eq_ignore_ascii_case("true") {
+                if is_truthy_param(v) {
                     cfg.auto_trim = true;
+                } else if is_falsy_param(v) {
+                    cfg.auto_trim = false;
                 }
             }
             "target_kb" => {
-                if let Ok(kb) = v.parse::<u32>() {
-                    cfg.target_size_kb = if kb > 0 { Some(kb) } else { None };
+                if is_falsy_param(v) {
+                    cfg.target_size_kb = None;
+                } else if let Ok(kb) = v.parse::<u32>() {
+                    if kb > 0 {
+                        cfg.target_size_kb = Some(kb);
+                        cfg.dssim_enabled = false;
+                    } else {
+                        cfg.target_size_kb = None;
+                    }
                 }
             }
             "bg_color" => {
                 cfg.jpeg_bg_color = v.clone();
             }
             "dssim" => {
-                if let Ok(d) = v.parse::<f64>() {
+                if is_falsy_param(v) || v.parse::<f64>().is_ok_and(|d| d <= 0.0) {
+                    cfg.dssim_enabled = false;
+                } else if let Ok(d) = v.parse::<f64>() {
                     cfg.dssim_enabled = true;
                     cfg.dssim_target = d;
+                    if !has_positive_target_kb {
+                        cfg.target_size_kb = None;
+                    }
+                }
+            }
+            "watermark" => {
+                if is_falsy_param(v) {
+                    cfg.watermark.enabled = false;
                 }
             }
             "no_srgb" => {
-                if v == "1" || v.eq_ignore_ascii_case("true") {
+                if is_truthy_param(v) {
                     cfg.normalize_srgb = false;
+                } else if is_falsy_param(v) {
+                    cfg.normalize_srgb = true;
                 }
             }
-            "preserve_copyright" if v == "1" || v.eq_ignore_ascii_case("true") => {
-                cfg.preserve_copyright = true;
+            "preserve_copyright" => {
+                if is_truthy_param(v) {
+                    cfg.preserve_copyright = true;
+                } else if is_falsy_param(v) {
+                    cfg.preserve_copyright = false;
+                }
             }
             _ => {}
         }
@@ -705,7 +764,8 @@ fn handle_optimize_bytes(
         return;
     }
 
-    let effective_cfg = apply_query_overrides(base_cfg, params);
+    let api_base = base_cfg.resolve_for_api();
+    let effective_cfg = apply_query_overrides(&api_base, params);
     match processor::optimize_bytes_in_memory(&body, None, &effective_cfg) {
         Ok(res) => {
             let saved_bytes = (res.original_size as i64 - res.new_size as i64).max(0) as u64;
@@ -792,7 +852,7 @@ fn handle_optimize_paths(
         }
     };
 
-    let mut cfg = base_cfg.clone();
+    let mut cfg = base_cfg.resolve_for_api();
     if let Some(ref preset_id) = payload.preset {
         cfg.apply_preset_by_id(preset_id);
     }
@@ -965,5 +1025,42 @@ mod tests {
         let cfg = apply_query_overrides(&base, &params);
         assert!(cfg.preserve_copyright);
         assert_eq!(cfg.quality, 91);
+    }
+
+    #[test]
+    fn query_quality_clears_dssim_and_target_kb_and_disable_flags_work() {
+        let mut base = AppConfig {
+            dssim_enabled: true,
+            target_size_kb: Some(250),
+            crop_aspect: Some("16:9".to_string()),
+            auto_trim: true,
+            ..Default::default()
+        };
+        base.watermark.enabled = true;
+        base.http_api.default_preset_id = Some("email".to_string());
+
+        let api_base = base.resolve_for_api();
+        assert_eq!(api_base.output_format, OutputFormat::Jpeg);
+        assert!(!api_base.watermark.enabled);
+        assert_eq!(api_base.crop_aspect, None);
+        assert!(!api_base.auto_trim);
+
+        let (_, params) = parse_query_params(
+            "/optimize?quality=84&watermark=0&auto_trim=0&crop=none&preserve_copyright=0",
+        );
+        let cfg = apply_query_overrides(&base, &params);
+        assert_eq!(cfg.quality, 84);
+        assert!(!cfg.dssim_enabled);
+        assert_eq!(cfg.target_size_kb, None);
+        assert!(!cfg.watermark.enabled);
+        assert_eq!(cfg.crop_aspect, None);
+        assert!(!cfg.auto_trim);
+        assert!(!cfg.preserve_copyright);
+
+        let (_, dssim_params) = parse_query_params("/optimize?dssim=0.004");
+        let dssim_cfg = apply_query_overrides(&base, &dssim_params);
+        assert!(dssim_cfg.dssim_enabled);
+        assert!((dssim_cfg.dssim_target - 0.004).abs() < 1e-9);
+        assert_eq!(dssim_cfg.target_size_kb, None);
     }
 }

@@ -1,4 +1,89 @@
-import { els, appState, t, escapeHtml, showToast, invoke } from "./state.js";
+import {
+  els,
+  appState,
+  DEFAULT_PRESETS,
+  t,
+  getPresetDisplayName,
+  escapeHtml,
+  showToast,
+  invoke,
+} from "./state.js";
+
+export function populateAutomationPresetSelects() {
+  const presets = appState.currentConfig.presets || DEFAULT_PRESETS;
+  const targets = [
+    [els.watchPresetSelect, appState.currentConfig.watch_folder?.preset_id || ""],
+    [els.apiPresetSelect, appState.currentConfig.http_api?.default_preset_id || ""],
+  ];
+
+  for (const [selectEl, desiredVal] of targets) {
+    if (!selectEl) continue;
+    selectEl.innerHTML = "";
+    const wsOpt = document.createElement("option");
+    wsOpt.value = "";
+    wsOpt.textContent = t("auto.profile.workspace");
+    selectEl.appendChild(wsOpt);
+
+    for (const preset of presets) {
+      const opt = document.createElement("option");
+      opt.value = preset.id;
+      opt.textContent = getPresetDisplayName(preset);
+      selectEl.appendChild(opt);
+    }
+
+    const exists = presets.some((p) => p.id === desiredVal);
+    selectEl.value = exists ? desiredVal : "";
+    window.RustPixUI?.syncSelect?.(selectEl);
+  }
+}
+
+export function renderWatchOutputDirLabel() {
+  const customDir = appState.currentConfig.watch_folder?.output_dir || null;
+  if (els.watchOutputDirPath) {
+    els.watchOutputDirPath.textContent = customDir || t("auto.watch.outDefault");
+    els.watchOutputDirPath.title = customDir || "";
+  }
+  if (els.btnClearWatchOut) {
+    els.btnClearWatchOut.classList.toggle("hidden", !customDir);
+  }
+}
+
+function resolvePresetOverlay(opts, presetId) {
+  let effective = { ...opts };
+  if (presetId) {
+    const preset = (opts.presets || DEFAULT_PRESETS).find((p) => p.id === presetId);
+    if (preset?.settings) {
+      effective = {
+        ...effective,
+        ...preset.settings,
+        watermark: { ...effective.watermark, ...(preset.settings.watermark || {}) },
+      };
+      if (preset.settings.output_mode) {
+        effective.output_mode = preset.settings.output_mode;
+        effective.overwrite_original = preset.settings.output_mode === "overwrite";
+      } else if (preset.settings.overwrite_original) {
+        effective.output_mode = "overwrite";
+      } else if (effective.output_mode === "overwrite") {
+        effective.output_mode = "dedicated";
+      }
+    }
+  }
+  return effective;
+}
+
+function resolveEffectiveWatchOptions(opts) {
+  const effective = resolvePresetOverlay(opts, opts.watch_folder?.preset_id);
+  if (opts.watch_folder?.output_dir) {
+    effective.output_dir = opts.watch_folder.output_dir;
+    effective.output_mode = "dedicated";
+    effective.overwrite_original = false;
+  }
+  return effective;
+}
+
+function resolveEffectiveApiOptions(opts) {
+  return resolvePresetOverlay(opts, opts.http_api?.default_preset_id);
+}
 
 export function updateApiSnippets(host = "127.0.0.1", port = 3845) {
   const safeHost = host || "127.0.0.1";
@@ -59,6 +144,14 @@ export function renderWatchStatus(st, onSyncDots) {
     els.watchFolderPath.textContent = st.folder_path;
     els.watchFolderPath.title = st.folder_path;
   }
+  if ("preset_id" in st && appState.currentConfig.watch_folder) {
+    appState.currentConfig.watch_folder.preset_id = st.preset_id || null;
+  }
+  if ("output_dir" in st && appState.currentConfig.watch_folder) {
+    appState.currentConfig.watch_folder.output_dir = st.output_dir || null;
+    renderWatchOutputDirLabel();
+  }
+  populateAutomationPresetSelects();
   appState.watchRunning = Boolean(st.active);
 
   if (st.error) {
@@ -103,6 +196,10 @@ export function renderApiStatus(st, onSyncDots) {
     appState.currentConfig.http_api.allow_paths_endpoint = st.allow_paths_endpoint;
     els.apiAllowPaths.checked = st.allow_paths_endpoint;
   }
+  if ("default_preset_id" in st && appState.currentConfig.http_api) {
+    appState.currentConfig.http_api.default_preset_id = st.default_preset_id || null;
+  }
+  populateAutomationPresetSelects();
   updateApiSnippets(st.host || "127.0.0.1", st.port || 3845);
   appState.apiRunning = Boolean(st.active);
 
@@ -157,6 +254,7 @@ export function bindAutomationEvents({
   formatPresetSummary,
   setActiveView,
   onSyncDots,
+  onBindingsChanged,
 }) {
   els.pillWatchNav?.addEventListener("click", () => setActiveView?.("automation"));
   els.pillApiNav?.addEventListener("click", () => setActiveView?.("automation"));
@@ -179,6 +277,8 @@ export function bindAutomationEvents({
           active: false,
           folder_path: watch.folder_path,
           recursive: watch.recursive,
+          preset_id: watch.preset_id || null,
+          output_dir: watch.output_dir || null,
           processed_count: 0,
           error: String(err),
         },
@@ -194,7 +294,6 @@ export function bindAutomationEvents({
     appState.currentConfig = opts;
     try {
       const status = await invoke("configure_http_api", { api: opts.http_api, options: opts });
-      // Server may have lazily provisioned a bearer token in config.json — reload token if missing locally
       if (!appState.currentConfig.http_api.api_token) {
         try {
           const resp = await invoke("get_config");
@@ -219,6 +318,7 @@ export function bindAutomationEvents({
           url: `http://${opts.http_api.host}:${opts.http_api.port}`,
           request_count: 0,
           allow_paths_endpoint: opts.http_api.allow_paths_endpoint,
+          default_preset_id: opts.http_api.default_preset_id || null,
           error: String(err),
         },
         onSyncDots,
@@ -248,6 +348,43 @@ export function bindAutomationEvents({
     }
   });
 
+  els.watchPresetSelect?.addEventListener("change", () => {
+    appState.currentConfig.watch_folder.preset_id = els.watchPresetSelect.value || null;
+    onBindingsChanged?.();
+    if (els.watchEnabled?.checked) {
+      syncWatchFolder();
+    } else {
+      scheduleSaveConfig?.(false);
+    }
+  });
+
+  els.btnPickWatchOut?.addEventListener("click", async () => {
+    if (!invoke) return;
+    try {
+      const folder = await invoke("pick_folder", { title: t("picker.watchOutDirTitle") });
+      if (!folder) return;
+      appState.currentConfig.watch_folder.output_dir = folder;
+      renderWatchOutputDirLabel();
+      if (els.watchEnabled?.checked) {
+        await syncWatchFolder();
+      } else {
+        scheduleSaveConfig?.(false);
+      }
+    } catch (err) {
+      showToast(t("toast.pickDirErr", { err }), "error");
+    }
+  });
+
+  els.btnClearWatchOut?.addEventListener("click", async () => {
+    appState.currentConfig.watch_folder.output_dir = null;
+    renderWatchOutputDirLabel();
+    if (els.watchEnabled?.checked) {
+      await syncWatchFolder();
+    } else {
+      scheduleSaveConfig?.(false);
+    }
+  });
+
   els.watchEnabled?.addEventListener("change", async () => {
     const enabled = Boolean(els.watchEnabled.checked);
     if (!enabled) {
@@ -260,14 +397,15 @@ export function bindAutomationEvents({
       showToast(t("toast.watchNeedFolder"), "error");
       return;
     }
+    const effectiveOpts = resolveEffectiveWatchOptions(opts);
     const ok = await window.RustPixUI?.confirm({
       title: t("dlg.watchTitle"),
       message: t("dlg.watchMsg", {
         folder: opts.watch_folder.folder_path,
-        summary: formatPresetSummary(opts).join(" • "),
-        dest: describeOutputDestination(opts),
+        summary: formatPresetSummary(effectiveOpts),
+        dest: describeOutputDestination(effectiveOpts),
       }),
-      tone: opts.overwrite_original ? "danger" : "info",
+      tone: effectiveOpts.overwrite_original ? "danger" : "info",
       confirmText: t("dlg.watchBtn"),
     });
     if (!ok) {
@@ -282,6 +420,16 @@ export function bindAutomationEvents({
     else scheduleSaveConfig?.(false);
   });
 
+  els.apiPresetSelect?.addEventListener("change", () => {
+    appState.currentConfig.http_api.default_preset_id = els.apiPresetSelect.value || null;
+    onBindingsChanged?.();
+    if (els.apiEnabled?.checked) {
+      syncHttpApi();
+    } else {
+      scheduleSaveConfig?.(false);
+    }
+  });
+
   els.apiEnabled?.addEventListener("change", async () => {
     const enabled = Boolean(els.apiEnabled.checked);
     if (!enabled) {
@@ -289,15 +437,16 @@ export function bindAutomationEvents({
       return;
     }
     const opts = readOptionsFromUi();
+    const effectiveOpts = resolveEffectiveApiOptions(opts);
     const port = opts.http_api?.port || 3845;
     const host = opts.http_api?.host || "127.0.0.1";
     const ok = await window.RustPixUI?.confirm({
       title: t("dlg.apiTitle"),
       message: t("dlg.apiMsg", {
         url: `http://${host}:${port}`,
-        dest: describeOutputDestination(opts),
+        dest: describeOutputDestination(effectiveOpts),
       }),
-      tone: opts.overwrite_original ? "danger" : "info",
+      tone: effectiveOpts.overwrite_original ? "danger" : "info",
       confirmText: t("dlg.apiBtn"),
     });
     if (!ok) {

@@ -35,9 +35,12 @@ import {
   updateWatermarkUi,
   bindWatermarkEvents,
 } from "./watermark-preview.js";
+import { bindToolsEvents, refreshFaviconDirLabel } from "./tools.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
 import {
+  populateAutomationPresetSelects,
+  renderWatchOutputDirLabel,
   renderApiTokenUi,
   renderWatchStatus,
   renderApiStatus,
@@ -112,6 +115,24 @@ function syncConditionalUi() {
   els.compWrapDssim?.classList.toggle("hidden", mode !== "dssim");
   els.compWrapKb?.classList.toggle("hidden", mode !== "target-kb");
 
+  const isAvifDssim = (els.outputFormat?.value || "original") === "avif" && mode === "dssim";
+  els.avifDssimHint?.classList.toggle("hidden", !isAvifDssim);
+
+  const lockMaxH =
+    els.resizeMode?.value === "longest-edge" && Boolean(els.maxWidth?.value.trim());
+  if (els.maxHeight) {
+    els.maxHeight.disabled = lockMaxH;
+  }
+  els.maxHeightLongestHint?.classList.toggle("hidden", !lockMaxH);
+
+  const saveMode = els.saveModeSelect?.value || "dedicated";
+  const isOverwrite = saveMode === "overwrite";
+  if (els.preserveFolderStructure) {
+    els.preserveFolderStructure.disabled = isOverwrite;
+  }
+  els.treeSwitchCard?.classList.toggle("is-disabled", isOverwrite);
+  els.treeOverwriteHint?.classList.toggle("hidden", !isOverwrite);
+
   const srcsetOn = Boolean(els.srcsetEnabled?.checked);
   if (els.srcsetWidths) {
     els.srcsetWidths.disabled = !srcsetOn;
@@ -119,7 +140,7 @@ function syncConditionalUi() {
   }
 
   updateWatermarkUi();
-  updateSaveModeUi(els.saveModeSelect?.value || "dedicated");
+  updateSaveModeUi(saveMode);
   updateOutputDirLabels();
   syncAutomationAndTransformDots();
   updateAllSliderFills();
@@ -176,6 +197,8 @@ function readOptionsFromUi() {
       enabled: Boolean(els.watchEnabled?.checked),
       folder_path: appState.currentConfig.watch_folder?.folder_path || null,
       recursive: Boolean(els.watchRecursive?.checked),
+      preset_id: els.watchPresetSelect?.value || appState.currentConfig.watch_folder?.preset_id || null,
+      output_dir: appState.currentConfig.watch_folder?.output_dir || null,
     },
     active_preset_id: appState.currentConfig.active_preset_id || null,
     presets:
@@ -188,6 +211,8 @@ function readOptionsFromUi() {
       port: Math.min(65535, Math.max(1024, parseInt(els.apiPort?.value || "3845", 10) || 3845)),
       api_token: appState.currentConfig.http_api?.api_token || "",
       allow_paths_endpoint: Boolean(els.apiAllowPaths?.checked),
+      default_preset_id:
+        els.apiPresetSelect?.value || appState.currentConfig.http_api?.default_preset_id || null,
     },
     minimize_to_tray: Boolean(els.minimizeToTray?.checked),
     theme: appState.currentConfig.theme || "system",
@@ -271,6 +296,7 @@ function applyConfigToUi(cfg) {
     els.watchFolderPath.textContent = wf.folder_path || t("auto.watch.noFolder");
     els.watchFolderPath.title = wf.folder_path || "";
   }
+  renderWatchOutputDirLabel();
 
   const apiCfg = c.http_api;
   if (els.apiEnabled) els.apiEnabled.checked = Boolean(apiCfg.enabled);
@@ -281,6 +307,7 @@ function applyConfigToUi(cfg) {
   applyThemeMode(c.theme || "system");
   renderStatsBox(c.stats);
   renderApiTokenUi();
+  populateAutomationPresetSelects();
   syncConditionalUi();
   window.RustPixUI?.syncAllSelects?.();
   presetControllers?.refreshPresetsUi();
@@ -674,8 +701,9 @@ async function setupTauriListeners() {
     const pct = p.total > 0 ? Math.round((p.completed / p.total) * 100) : 0;
     if (els.progressCount) els.progressCount.textContent = `${p.completed} / ${p.total}`;
     if (els.progressBar) els.progressBar.style.width = `${pct}%`;
-    if (p.latest) {
-      upsertResultItem(p.latest, { onQueuedCountChange: updateSamplePreviewBanner });
+    const itemResult = p.result || p.latest;
+    if (itemResult) {
+      upsertResultItem(itemResult, { onQueuedCountChange: updateSamplePreviewBanner });
     }
   });
 
@@ -905,18 +933,6 @@ function bindWorkspaceAndSettingsEvents() {
     );
   });
 
-  document.querySelectorAll('input[name="settings-save-mode"]').forEach((r) => {
-    r.addEventListener("change", () => {
-      if (!r.checked) return;
-      confirmAndSetSaveMode(
-        r.value,
-        () => scheduleSaveConfig(false),
-        () => scheduleSamplePreviewRefresh(readOptionsFromUi),
-      );
-    });
-  });
-
-  els.btnPickOutputDir?.addEventListener("click", pickCustomOutputDir);
   els.btnPickOutputDirInline?.addEventListener("click", pickCustomOutputDir);
   els.btnOpenOutputDirInline?.addEventListener("click", async () => {
     if (!invoke) return;
@@ -931,75 +947,11 @@ function bindWorkspaceAndSettingsEvents() {
       showToast(t("toast.openDirErr", { err }), "error");
     }
   });
-  els.btnClearOutputDir?.addEventListener("click", () => {
+  els.btnClearOutputDirInline?.addEventListener("click", () => {
     appState.currentConfig.output_dir = null;
     updateSaveModeUi("dedicated");
     scheduleSaveConfig(false);
     showToast(t("toast.resetDir"), "info");
-  });
-
-  els.btnGenFavicon?.addEventListener("click", async () => {
-    if (!invoke) return;
-    try {
-      const files = await invoke("pick_files", { title: t("picker.faviconTitle") });
-      if (!files || files.length === 0) return;
-
-      const srcPath = files[0];
-      const srcName = srcPath.split(/[/\\]/).pop() || srcPath;
-      const targetBase =
-        els.saveModeSelect?.value === "dedicated"
-          ? appState.currentConfig.output_dir || appState.defaultOutputDir || null
-          : null;
-      const destPreview = `${targetBase || parentDirOf(srcPath) || "."}/rustpix_favicons`;
-
-      const ok = await window.RustPixUI?.confirm({
-        title: t("dlg.favTitle"),
-        message: t("dlg.favMsg", { name: srcName, dest: destPreview }),
-        tone: "info",
-        confirmText: t("dlg.favBtn"),
-      });
-      if (!ok) return;
-
-      els.btnGenFavicon.disabled = true;
-      els.btnGenFavicon.textContent = t("tf.fav.generating");
-      const res = await invoke("generate_favicon_bundle", {
-        inputPath: srcPath,
-        outputDir: targetBase,
-      });
-      appState.lastFaviconDir = res.output_dir;
-      els.faviconResult?.classList.remove("hidden");
-      if (els.faviconFilesList) {
-        els.faviconFilesList.textContent = t("tf.fav.doneText", {
-          count: res.files.length,
-          dir: res.output_dir,
-        });
-      }
-      if (els.faviconHtmlSnippet) els.faviconHtmlSnippet.textContent = res.html_snippet;
-      showToast(t("toast.favDone", { count: res.files.length }), "success");
-    } catch (err) {
-      showToast(t("toast.favErr", { err }), "error");
-    } finally {
-      if (els.btnGenFavicon) {
-        els.btnGenFavicon.disabled = false;
-        els.btnGenFavicon.textContent = t("tf.fav.btn");
-      }
-    }
-  });
-
-  els.btnCopyFaviconHtml?.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(els.faviconHtmlSnippet?.textContent || "");
-      showToast(t("toast.favCopyHtml"), "success");
-    } catch {}
-  });
-
-  els.btnOpenFaviconDir?.addEventListener("click", async () => {
-    if (!invoke || !appState.lastFaviconDir) return;
-    try {
-      await invoke("reveal_in_explorer", { path: appState.lastFaviconDir });
-    } catch (err) {
-      showToast(t("toast.favOpenErr", { err }), "error");
-    }
   });
 
   els.btnCancelBatch?.addEventListener("click", async () => {
@@ -1168,6 +1120,9 @@ async function initApp() {
 
   onLocaleChange(() => {
     presetControllers?.refreshPresetsUi();
+    populateAutomationPresetSelects();
+    renderWatchOutputDirLabel();
+    refreshFaviconDirLabel();
     renderApiTokenUi();
     renderResultsTable(updateSamplePreviewBanner);
     if (appState.samplePreviewCache && els.samplePreviewStats) {
@@ -1213,26 +1168,34 @@ async function initApp() {
   });
 
   bindExifModalEvents();
+  bindToolsEvents({ openExifModal });
   bindCompareModalEvents({
     readOptionsFromUi,
     scheduleSaveConfig,
     scheduleSamplePreview: () => scheduleSamplePreviewRefresh(readOptionsFromUi),
   });
 
+  let autoControllers = null;
   presetControllers = bindPresetEvents({
     readOptionsFromUi,
     applyConfigToUi,
     scheduleSaveConfig,
     setActiveView,
+    onPresetsChanged: ({ clearedWatch, clearedApi } = {}) => {
+      populateAutomationPresetSelects();
+      if (clearedWatch && els.watchEnabled?.checked) autoControllers?.syncWatchFolder?.();
+      if (clearedApi && els.apiEnabled?.checked) autoControllers?.syncHttpApi?.();
+    },
   });
 
-  bindAutomationEvents({
+  autoControllers = bindAutomationEvents({
     readOptionsFromUi,
     scheduleSaveConfig,
     describeOutputDestination,
     formatPresetSummary: describeCompressionSummary,
     setActiveView,
     onSyncDots: syncAutomationAndTransformDots,
+    onBindingsChanged: () => presetControllers?.refreshPresetsUi(),
   });
 
   bindResultsTableEvents({
