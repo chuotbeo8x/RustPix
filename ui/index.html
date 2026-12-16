@@ -951,82 +951,94 @@
 
   <!-- Before / After + Zoom Comparison Modal -->
   <div id="compare-modal" class="compare-modal hidden" role="dialog" aria-modal="true" aria-labelledby="cmp-title">
-    <div class="compare-header">
-      <div class="row-center-10">
-        <h3 id="cmp-title" class="title-sm truncate">So sánh ảnh</h3>
-        <span id="cmp-meta" class="tabular-nums text-xs-muted"></span>
-      </div>
-
-      <div class="inline-group flex-wrap">
-        <div class="rp-seg rp-seg-sm segmented segmented-sm" id="cmp-bg-switcher" data-i18n-title="cmp.bgTitle" title="Đổi nền soi ảnh trong suốt">
-          <button type="button" class="rp-seg-btn seg-btn active cmp-bg-btn" data-bg="checker" data-i18n="cmp.bgChecker">Caro</button>
-          <button type="button" class="rp-seg-btn seg-btn cmp-bg-btn" data-bg="dark" data-i18n="cmp.bgDark">Tối</button>
-          <button type="button" class="rp-seg-btn seg-btn cmp-bg-btn" data-bg="light" data-i18n="cmp.bgLight">Sáng</button>
+    <div class="compare-dialog">
+      <div class="compare-header">
+        <div class="row-center-10">
+          <button id="cmp-back" type="button" class="btn btn-sm cmp-back-btn" data-i18n-title="cmp.backTitle" title="Quay lại không gian làm việc (Esc)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span data-i18n="cmp.back">Quay lại</span>
+          </button>
+          <h3 id="cmp-title" class="title-sm truncate">So sánh ảnh</h3>
+          <span id="cmp-meta" class="tabular-nums text-xs-muted"></span>
         </div>
 
-        <div class="rp-seg rp-seg-sm segmented segmented-sm">
-          <button id="cmp-zoom-out" type="button" class="rp-seg-btn seg-btn" data-i18n-title="cmp.zoomOut" title="Thu nhỏ (-)">−</button>
-          <span id="cmp-zoom-label" class="tabular-nums cmp-zoom-readout">100%</span>
-          <button id="cmp-zoom-in" type="button" class="rp-seg-btn seg-btn" data-i18n-title="cmp.zoomIn" title="Phóng to (+)">+</button>
-          <button type="button" data-zoom="fit" class="rp-seg-btn seg-btn cmp-preset">Fit</button>
-          <button type="button" data-zoom="1" class="rp-seg-btn seg-btn cmp-preset">100%</button>
-          <button type="button" data-zoom="2" class="rp-seg-btn seg-btn cmp-preset">200%</button>
-          <button type="button" data-zoom="4" class="rp-seg-btn seg-btn cmp-preset">400%</button>
-        </div>
+        <div class="inline-group flex-wrap">
+          <div class="rp-seg rp-seg-sm segmented segmented-sm" id="cmp-bg-switcher" data-i18n-title="cmp.bgTitle" title="Đổi nền soi ảnh trong suốt">
+            <button type="button" class="rp-seg-btn seg-btn active cmp-bg-btn" data-bg="checker" data-i18n="cmp.bgChecker">Caro</button>
+            <button type="button" class="rp-seg-btn seg-btn cmp-bg-btn" data-bg="dark" data-i18n="cmp.bgDark">Tối</button>
+            <button type="button" class="rp-seg-btn seg-btn cmp-bg-btn" data-bg="light" data-i18n="cmp.bgLight">Sáng</button>
+          </div>
 
-        <button id="cmp-close" type="button" class="btn btn-sm" data-i18n="cmp.closeEsc">Đóng (Esc)</button>
-      </div>
-    </div>
+          <div class="rp-seg rp-seg-sm segmented segmented-sm">
+            <button id="cmp-zoom-out" type="button" class="rp-seg-btn seg-btn" data-i18n-title="cmp.zoomOut" title="Thu nhỏ (-)">−</button>
+            <span id="cmp-zoom-label" class="tabular-nums cmp-zoom-readout">100%</span>
+            <button id="cmp-zoom-in" type="button" class="rp-seg-btn seg-btn" data-i18n-title="cmp.zoomIn" title="Phóng to (+)">+</button>
+            <button type="button" data-zoom="fit" class="rp-seg-btn seg-btn cmp-preset">Fit</button>
+            <button type="button" data-zoom="1" class="rp-seg-btn seg-btn cmp-preset">100%</button>
+            <button type="button" data-zoom="2" class="rp-seg-btn seg-btn cmp-preset">200%</button>
+            <button type="button" data-zoom="4" class="rp-seg-btn seg-btn cmp-preset">400%</button>
+          </div>
 
-    <div class="cmp-live-bar">
-      <div class="inline-group flex-wrap gap-2h">
-        <label for="cmp-live-format" class="text-xs-strong text-accent" data-i18n="cmp.liveLabel">Live Tuning:</label>
-        <div class="w-138">
-          <select id="cmp-live-format" class="rp-native-select input-sm">
-            <option value="original" data-i18n="opt.fmt.original">Định dạng gốc</option>
-            <option value="jpeg">JPEG</option>
-            <option value="png">PNG</option>
-            <option value="webp">WebP</option>
-            <option value="avif">AVIF</option>
-          </select>
-        </div>
-        <div class="inline-group gap-2">
-          <label for="cmp-live-quality" class="text-xs-secondary">Quality</label>
-          <input id="cmp-live-quality" type="range" min="1" max="100" value="80" class="range-slider w-120" />
-          <span id="cmp-live-qval" class="tabular-nums text-xs-strong min-w-34">80%</span>
-        </div>
-        <div class="input-adorn w-94">
-          <input id="cmp-live-kb" type="number" min="1" step="10" placeholder="Max" class="input input-sm tabular-nums" data-i18n-title="cmp.kbTitle" title="Mục tiêu dung lượng tối đa (KB)" />
-          <span class="input-unit">KB</span>
-        </div>
-      </div>
-      <div class="inline-group flex-wrap">
-        <span id="cmp-live-result" class="tabular-nums text-xs-secondary" data-i18n="cmp.liveHint">Kéo thông số để xem thử trực tiếp</span>
-        <button id="cmp-live-apply" type="button" class="btn btn-sm btn-primary" data-i18n="cmp.applyBtn">Áp dụng cấu hình này</button>
-      </div>
-    </div>
-
-    <div id="cmp-stage" class="compare-stage stage-checker">
-      <div id="cmp-loading" class="card cmp-loading-pill" data-i18n="cmp.loading">Đang tải ảnh so sánh...</div>
-
-      <div id="cmp-canvas" class="cmp-canvas hidden">
-        <img id="cmp-after-img" alt="After" draggable="false" class="cmp-layer" />
-        <img id="cmp-before-img" alt="Before" draggable="false" class="cmp-layer cmp-before-layer" />
-      </div>
-
-      <div class="cmp-tag cmp-tag-left" data-i18n="cmp.tagBefore">BEFORE (Gốc)</div>
-      <div class="cmp-tag cmp-tag-right" data-i18n="cmp.tagAfter">AFTER (Tối ưu)</div>
-
-      <div id="cmp-divider" class="cmp-divider hidden">
-        <div id="cmp-handle" class="cmp-handle">
-          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
-          </svg>
+          <button id="cmp-close" type="button" class="btn btn-sm cmp-close-btn" data-i18n-title="cmp.closeEsc" data-i18n-aria="cmp.closeEsc" title="Đóng (Esc)" aria-label="Đóng (Esc)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div class="cmp-hint-pill" data-i18n="cmp.hint">
-        Cuộn chuột để Zoom &bull; Kéo ảnh để di chuyển &bull; Kéo thanh giữa để so sánh Before/After
+      <div class="cmp-live-bar">
+        <div class="inline-group flex-wrap gap-2h">
+          <label for="cmp-live-format" class="text-xs-strong text-accent" data-i18n="cmp.liveLabel">Live Tuning:</label>
+          <div class="w-138">
+            <select id="cmp-live-format" class="rp-native-select input-sm">
+              <option value="original" data-i18n="opt.fmt.original">Định dạng gốc</option>
+              <option value="jpeg">JPEG</option>
+              <option value="png">PNG</option>
+              <option value="webp">WebP</option>
+              <option value="avif">AVIF</option>
+            </select>
+          </div>
+          <div class="inline-group gap-2">
+            <label for="cmp-live-quality" class="text-xs-secondary">Quality</label>
+            <input id="cmp-live-quality" type="range" min="1" max="100" value="80" class="range-slider w-120" />
+            <span id="cmp-live-qval" class="tabular-nums text-xs-strong min-w-34">80%</span>
+          </div>
+          <div class="input-adorn w-94">
+            <input id="cmp-live-kb" type="number" min="1" step="10" placeholder="Max" class="input input-sm tabular-nums" data-i18n-title="cmp.kbTitle" title="Mục tiêu dung lượng tối đa (KB)" />
+            <span class="input-unit">KB</span>
+          </div>
+        </div>
+        <div class="inline-group flex-wrap">
+          <span id="cmp-live-result" class="tabular-nums text-xs-secondary" data-i18n="cmp.liveHint">Kéo thông số để xem thử trực tiếp</span>
+          <button id="cmp-live-apply" type="button" class="btn btn-sm btn-primary" data-i18n="cmp.applyBtn">Áp dụng cấu hình này</button>
+        </div>
+      </div>
+
+      <div id="cmp-stage" class="compare-stage stage-checker">
+        <div id="cmp-loading" class="card cmp-loading-pill" data-i18n="cmp.loading">Đang tải ảnh so sánh...</div>
+
+        <div id="cmp-canvas" class="cmp-canvas hidden">
+          <img id="cmp-after-img" alt="After" draggable="false" class="cmp-layer" />
+          <img id="cmp-before-img" alt="Before" draggable="false" class="cmp-layer cmp-before-layer" />
+        </div>
+
+        <div class="cmp-tag cmp-tag-left" data-i18n="cmp.tagBefore">BEFORE (Gốc)</div>
+        <div class="cmp-tag cmp-tag-right" data-i18n="cmp.tagAfter">AFTER (Tối ưu)</div>
+
+        <div id="cmp-divider" class="cmp-divider hidden">
+          <div id="cmp-handle" class="cmp-handle">
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="cmp-hint-pill" data-i18n="cmp.hint">
+          Cuộn chuột để Zoom &bull; Kéo ảnh để di chuyển &bull; Kéo thanh giữa để so sánh &bull; Bấm nền ngoài hoặc Esc để đóng
+        </div>
       </div>
     </div>
   </div>

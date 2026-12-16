@@ -7,6 +7,7 @@ import {
   updateSliderFill,
   setCompressionMode,
   invoke,
+  syncOverlayStateToBackend,
 } from "./state.js";
 
 let releaseCompareTrap = null;
@@ -179,6 +180,7 @@ export function closeCompareModal() {
   }
 
   els.compareModal?.classList.add("hidden");
+  syncOverlayStateToBackend();
   if (els.cmpAfterImg) els.cmpAfterImg.src = "";
   if (els.cmpBeforeImg) els.cmpBeforeImg.src = "";
 }
@@ -215,6 +217,7 @@ export async function openCompareModal(res, readOptionsFromUi) {
   }
 
   els.compareModal.classList.remove("hidden");
+  syncOverlayStateToBackend();
   if (els.cmpLoading) {
     els.cmpLoading.classList.remove("hidden");
     els.cmpLoading.textContent = t("cmp.loading");
@@ -223,7 +226,8 @@ export async function openCompareModal(res, readOptionsFromUi) {
   els.cmpDivider?.classList.add("hidden");
 
   if (releaseCompareTrap) releaseCompareTrap();
-  releaseCompareTrap = window.RustPixUI?.trapFocus?.(els.compareModal, closeCompareModal) || null;
+  const compareDialog = els.compareModal.querySelector(".compare-dialog") || els.compareModal;
+  releaseCompareTrap = window.RustPixUI?.trapFocus?.(compareDialog, closeCompareModal) || null;
 
   if (els.cmpTitle) els.cmpTitle.textContent = res.file_name;
   if (res.status === "queued") {
@@ -385,7 +389,19 @@ export function bindCompareModalEvents({
     showToast(hasQueued ? t("toast.liveAppliedQueued") : t("toast.liveApplied"), "success");
   });
 
+  els.cmpBack?.addEventListener("click", closeCompareModal);
   els.cmpClose?.addEventListener("click", closeCompareModal);
+
+  let backdropPointerDown = false;
+  els.compareModal?.addEventListener("pointerdown", (e) => {
+    backdropPointerDown = e.target === els.compareModal;
+  });
+  els.compareModal?.addEventListener("click", (e) => {
+    if (backdropPointerDown && e.target === els.compareModal) {
+      closeCompareModal();
+    }
+    backdropPointerDown = false;
+  });
   els.cmpZoomIn?.addEventListener("click", () => setCompareZoom(cmpState.zoom * 1.25));
   els.cmpZoomOut?.addEventListener("click", () => setCompareZoom(cmpState.zoom / 1.25));
 

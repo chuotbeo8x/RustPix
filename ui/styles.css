@@ -2102,10 +2102,43 @@ kbd {
   position: fixed;
   inset: 0;
   z-index: 60;
+  padding: 16px;
   background: var(--modal-backdrop);
   backdrop-filter: blur(8px);
   display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.compare-dialog {
+  width: 100%;
+  height: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
   flex-direction: column;
+  overflow: hidden;
+  animation: dialogIn 0.15s ease-out;
+}
+
+.cmp-back-btn {
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.cmp-close-btn {
+  width: var(--ctrl-h-sm);
+  min-width: var(--ctrl-h-sm);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.cmp-close-btn:hover {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
 }
 
 .compare-header {
@@ -2603,6 +2636,14 @@ kbd {
 
   .mono-chip {
     max-width: 100% !important;
+  }
+
+  .compare-modal {
+    padding: 8px;
+  }
+
+  .compare-dialog {
+    border-radius: 12px;
   }
 
   .compare-header {

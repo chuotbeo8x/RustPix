@@ -783,6 +783,18 @@ async function setupTauriListeners() {
     }
   });
 
+  await listen("dismiss-active-overlay", () => {
+    if (appState.cmpState.open) {
+      closeCompareModal();
+      showToast(t("toast.cmpDismissedByClose"), "info");
+      return;
+    }
+    if (els.exifModal && !els.exifModal.classList.contains("hidden")) {
+      closeExifModal();
+      showToast(t("toast.exifDismissedByClose"), "info");
+    }
+  });
+
   await getCurrentWebview().onDragDropEvent((event) => {
     const type = event.payload?.type;
     if (type === "enter" || type === "over") {

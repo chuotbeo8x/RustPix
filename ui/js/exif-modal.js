@@ -1,4 +1,4 @@
-import { els, t, formatBytes, escapeHtml, invoke } from "./state.js";
+import { els, t, formatBytes, escapeHtml, invoke, syncOverlayStateToBackend } from "./state.js";
 
 let releaseExifTrap = null;
 let exifLoadSeq = 0;
@@ -10,10 +10,16 @@ export function closeExifModal() {
     rel();
   }
   els.exifModal?.classList.add("hidden");
+  syncOverlayStateToBackend();
 }
 
-export async function openExifModal(res) {
-  if (!invoke || !res?.input_path || !els.exifModal) return;
+export async function openExifModal(target) {
+  const inputPath = typeof target === "string" ? target : target?.input_path;
+  if (!invoke || !inputPath || !els.exifModal) return;
+  const fileName =
+    (typeof target === "object" && target?.file_name) ||
+    inputPath.split(/[/\\]/).pop() ||
+    inputPath;
   const seq = ++exifLoadSeq;
 
   if (releaseExifTrap) {
@@ -23,7 +29,8 @@ export async function openExifModal(res) {
   }
 
   els.exifModal.classList.remove("hidden");
-  if (els.exifTitle) els.exifTitle.textContent = t("exif.titleFile", { name: res.file_name });
+  syncOverlayStateToBackend();
+  if (els.exifTitle) els.exifTitle.textContent = t("exif.titleFile", { name: fileName });
   els.exifGpsAlert?.classList.add("hidden");
   if (els.exifSummaryGrid) {
     els.exifSummaryGrid.innerHTML = `<div class="shortcut-item"><span>${escapeHtml(t("exif.loading"))}</span></div>`;
@@ -34,7 +41,7 @@ export async function openExifModal(res) {
   releaseExifTrap = window.RustPixUI?.trapFocus?.(dialogBox, closeExifModal) || null;
 
   try {
-    const info = await invoke("inspect_image_metadata", { path: res.input_path });
+    const info = await invoke("inspect_image_metadata", { path: inputPath });
     if (seq !== exifLoadSeq || els.exifModal.classList.contains("hidden")) return;
 
     els.exifGpsAlert?.classList.toggle("hidden", !info.has_gps);

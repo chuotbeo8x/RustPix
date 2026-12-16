@@ -43,6 +43,39 @@ impl CancelManager {
     }
 }
 
+/// Tracks whether an in-app fullscreen lightbox/modal overlay is currently open so
+/// the first window `[X]` click dismisses the overlay instead of exiting/hiding the app.
+pub struct OverlayState {
+    open: AtomicBool,
+}
+
+impl Default for OverlayState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl OverlayState {
+    pub fn new() -> Self {
+        Self {
+            open: AtomicBool::new(false),
+        }
+    }
+
+    pub fn set_open(&self, open: bool) {
+        self.open.store(open, Ordering::Release);
+    }
+
+    pub fn take_open(&self) -> bool {
+        self.open.swap(false, Ordering::AcqRel)
+    }
+}
+
+#[tauri::command]
+pub fn set_overlay_open(open: bool, state: tauri::State<'_, OverlayState>) {
+    state.set_open(open);
+}
+
 struct BatchRunGuard(Arc<AtomicBool>);
 
 impl Drop for BatchRunGuard {
@@ -722,4 +755,23 @@ pub async fn optimize_images(
     })
     .await
     .map_err(|e| format!("Optimization task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlay_state_take_open_resets_atomically() {
+        let state = OverlayState::new();
+        assert!(!state.take_open());
+
+        state.set_open(true);
+        assert!(state.take_open());
+        assert!(!state.take_open());
+
+        state.set_open(true);
+        state.set_open(false);
+        assert!(!state.take_open());
+    }
 }

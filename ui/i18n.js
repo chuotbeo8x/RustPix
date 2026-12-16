@@ -347,6 +347,8 @@
       "cmp.bgLight": "Sáng",
       "cmp.zoomOut": "Thu nhỏ (-)",
       "cmp.zoomIn": "Phóng to (+)",
+      "cmp.back": "Quay lại",
+      "cmp.backTitle": "Quay lại không gian làm việc (Esc)",
       "cmp.closeEsc": "Đóng (Esc)",
       "cmp.liveLabel": "Live Tuning:",
       "cmp.kbTitle": "Mục tiêu dung lượng tối đa (KB)",
@@ -360,7 +362,7 @@
       "cmp.loadErr": "Không thể tải ảnh so sánh: {err}",
       "cmp.tagBefore": "BEFORE (Gốc)",
       "cmp.tagAfter": "AFTER (Tối ưu)",
-      "cmp.hint": "Cuộn chuột để Zoom • Kéo ảnh để di chuyển • Kéo thanh giữa để so sánh Before/After",
+      "cmp.hint": "Cuộn chuột để Zoom • Kéo ảnh để di chuyển • Kéo thanh giữa để so sánh • Bấm nền ngoài hoặc Esc để đóng",
       "exif.title": "Metadata ảnh",
       "exif.titleFile": "Metadata: {name}",
       "exif.close": "Đóng",
@@ -490,6 +492,8 @@
       "toast.portableOpenErr": "Không thể mở thư mục Portable: {err}",
       "toast.cfgReset": "Đã khôi phục toàn bộ cài đặt về mặc định.",
       "toast.cfgResetErr": "Không thể đặt lại cấu hình: {err}",
+      "toast.cmpDismissedByClose": "Đã đóng cửa sổ So sánh (bấm × lần nữa để đóng RustPix).",
+      "toast.exifDismissedByClose": "Đã đóng cửa sổ Metadata (bấm × lần nữa để đóng RustPix).",
     },
 
     en: {
@@ -839,6 +843,8 @@
       "cmp.bgLight": "Light",
       "cmp.zoomOut": "Zoom out (-)",
       "cmp.zoomIn": "Zoom in (+)",
+      "cmp.back": "Back",
+      "cmp.backTitle": "Return to workspace (Esc)",
       "cmp.closeEsc": "Close (Esc)",
       "cmp.liveLabel": "Live Tuning:",
       "cmp.kbTitle": "Target max file size (KB)",
@@ -852,7 +858,7 @@
       "cmp.loadErr": "Failed to load comparison preview: {err}",
       "cmp.tagBefore": "BEFORE (Original)",
       "cmp.tagAfter": "AFTER (Optimized)",
-      "cmp.hint": "Scroll to Zoom • Drag image to Pan • Drag center bar to compare Before/After",
+      "cmp.hint": "Scroll to Zoom • Drag image to Pan • Drag center bar to compare • Click outside or press Esc to close",
       "exif.title": "Image Metadata",
       "exif.titleFile": "Metadata: {name}",
       "exif.close": "Close",
@@ -982,6 +988,8 @@
       "toast.portableOpenErr": "Could not open Portable folder: {err}",
       "toast.cfgReset": "All settings reset to defaults.",
       "toast.cfgResetErr": "Failed to reset settings: {err}",
+      "toast.cmpDismissedByClose": "Closed Comparison view (click × again to close RustPix).",
+      "toast.exifDismissedByClose": "Closed Metadata view (click × again to close RustPix).",
     },
   };
 

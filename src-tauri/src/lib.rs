@@ -80,6 +80,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
     let watch_manager = watcher::WatchManager::new(initial_cfg.clone());
     let api_manager = api::ApiManager::new(initial_cfg.clone());
     let cancel_manager = commands::CancelManager::new();
+    let overlay_state = commands::OverlayState::new();
     let preview_cache = processor::PreviewCache::new();
     let startup_state = commands::StartupPaths(std::sync::Mutex::new(startup_paths));
 
@@ -110,6 +111,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
         .manage(watch_manager)
         .manage(api_manager)
         .manage(cancel_manager)
+        .manage(overlay_state)
         .manage(preview_cache)
         .manage(startup_state)
         .setup(move |app| {
@@ -205,6 +207,15 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window
                     .app_handle()
+                    .state::<commands::OverlayState>()
+                    .take_open()
+                {
+                    api.prevent_close();
+                    let _ = window.emit("dismiss-active-overlay", ());
+                    return;
+                }
+                if window
+                    .app_handle()
                     .state::<watcher::WatchManager>()
                     .minimize_to_tray()
                 {
@@ -230,6 +241,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::regenerate_api_token,
             commands::update_tray_language,
             commands::cancel_optimization,
+            commands::set_overlay_open,
             commands::reveal_in_explorer,
             commands::open_portable_dir,
             commands::reset_config,

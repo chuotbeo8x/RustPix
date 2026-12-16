@@ -336,6 +336,7 @@ export const els = {
 
   // Comparison Modal
   compareModal: document.getElementById("compare-modal"),
+  cmpBack: document.getElementById("cmp-back"),
   cmpTitle: document.getElementById("cmp-title"),
   cmpMeta: document.getElementById("cmp-meta"),
   cmpBgSwitcher: document.getElementById("cmp-bg-switcher"),
@@ -559,4 +560,12 @@ export function compareSemver(a, b) {
   if (!pa.pre) return 1;
   if (!pb.pre) return -1;
   return pa.pre.localeCompare(pb.pre);
+}
+
+export function syncOverlayStateToBackend() {
+  if (!invoke) return;
+  const hasOpen =
+    Boolean(appState.cmpState?.open) ||
+    Boolean(els.exifModal && !els.exifModal.classList.contains("hidden"));
+  invoke("set_overlay_open", { open: hasOpen }).catch(() => {});
 }
