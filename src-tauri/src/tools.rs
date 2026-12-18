@@ -271,10 +271,14 @@ pub fn strip_png_metadata(bytes: &[u8]) -> Result<(Vec<u8>, Vec<String>), String
     let mut pos = 8usize;
 
     while pos + 12 <= bytes.len() {
-        let len =
-            u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
-                as usize;
-        let chunk_type: [u8; 4] = [bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]];
+        let len = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+            as usize;
+        let chunk_type: [u8; 4] = [
+            bytes[pos + 4],
+            bytes[pos + 5],
+            bytes[pos + 6],
+            bytes[pos + 7],
+        ];
         let total = len
             .checked_add(12)
             .ok_or_else(|| "PNG chunk size overflow".to_string())?;
@@ -312,9 +316,12 @@ pub fn strip_webp_metadata(bytes: &[u8]) -> Result<(Vec<u8>, Vec<String>), Strin
 
     while pos + 8 <= bytes.len() {
         let fourcc = &bytes[pos..pos + 4];
-        let size =
-            u32::from_le_bytes([bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]])
-                as usize;
+        let size = u32::from_le_bytes([
+            bytes[pos + 4],
+            bytes[pos + 5],
+            bytes[pos + 6],
+            bytes[pos + 7],
+        ]) as usize;
         let data_start = pos + 8;
         let data_end = data_start
             .checked_add(size)
@@ -362,10 +369,13 @@ pub fn strip_metadata_lossless(
     overwrite: bool,
 ) -> Result<StripMetadataResult, String> {
     if !input_path.exists() {
-        return Err(format!("Input file does not exist: {}", input_path.display()));
+        return Err(format!(
+            "Input file does not exist: {}",
+            input_path.display()
+        ));
     }
-    let bytes =
-        fs::read(input_path).map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
+    let bytes = fs::read(input_path)
+        .map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
     let original_size = bytes.len() as u64;
 
     let (format, stripped_bytes, removed_chunks) =
@@ -434,12 +444,17 @@ pub fn extract_color_palette(
     max_colors: u8,
 ) -> Result<ColorPaletteResult, String> {
     if !input_path.exists() {
-        return Err(format!("Input file does not exist: {}", input_path.display()));
+        return Err(format!(
+            "Input file does not exist: {}",
+            input_path.display()
+        ));
     }
-    let bytes =
-        fs::read(input_path).map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
+    let bytes = fs::read(input_path)
+        .map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
     if svg_opt::is_svg(&bytes, Some(input_path)) {
-        return Err("Palette extraction requires a raster image (PNG, JPEG, WebP, etc.)".to_string());
+        return Err(
+            "Palette extraction requires a raster image (PNG, JPEG, WebP, etc.)".to_string(),
+        );
     }
 
     let decoded = decode_oriented_srgb(&bytes)?;
@@ -616,7 +631,9 @@ pub fn images_to_pdf(
     offsets[1] = pdf.len();
     let _ = write!(pdf, "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-    let kids: Vec<String> = (0..page_count).map(|i| format!("{} 0 R", 3 + i * 3)).collect();
+    let kids: Vec<String> = (0..page_count)
+        .map(|i| format!("{} 0 R", 3 + i * 3))
+        .collect();
     offsets[2] = pdf.len();
     let _ = write!(
         pdf,
@@ -699,58 +716,56 @@ pub fn generate_web_embed(
     max_width: Option<u32>,
 ) -> Result<WebEmbedResult, String> {
     if !input_path.exists() {
-        return Err(format!("Input file does not exist: {}", input_path.display()));
+        return Err(format!(
+            "Input file does not exist: {}",
+            input_path.display()
+        ));
     }
-    let raw =
-        fs::read(input_path).map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
+    let raw = fs::read(input_path)
+        .map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
     let is_svg_input = svg_opt::is_svg(&raw, Some(input_path));
     let requested_fmt = format.trim().to_ascii_lowercase();
 
-    let (encoded, fmt_label, mime_type, width, height) = if is_svg_input
-        && (requested_fmt == "original" || requested_fmt == "svg")
-    {
-        let optimized = svg_opt::optimize_svg(&raw, quality, false)?;
-        let (w, h) = parse_svg_dimensions(&optimized);
-        (
-            optimized,
-            "SVG".to_string(),
-            "image/svg+xml".to_string(),
-            w,
-            h,
-        )
-    } else if is_svg_input {
-        return Err("SVG inputs only support SVG / Original inline embed".to_string());
-    } else {
-        let img = decode_oriented_srgb(&raw)?;
-        let (resized, _) = resize_with_bounds(
-            img,
-            max_width.filter(|&w| w > 0),
-            None,
-            ResizeMode::Fit,
-        )?;
-        let resolved_fmt = if requested_fmt == "original" {
-            match input_path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|s| s.to_ascii_lowercase())
-                .as_deref()
-            {
-                Some("jpg") | Some("jpeg") => "jpeg",
-                Some("png") => "png",
-                _ => "webp",
-            }
+    let (encoded, fmt_label, mime_type, width, height) =
+        if is_svg_input && (requested_fmt == "original" || requested_fmt == "svg") {
+            let optimized = svg_opt::optimize_svg(&raw, quality, false)?;
+            let (w, h) = parse_svg_dimensions(&optimized);
+            (
+                optimized,
+                "SVG".to_string(),
+                "image/svg+xml".to_string(),
+                w,
+                h,
+            )
+        } else if is_svg_input {
+            return Err("SVG inputs only support SVG / Original inline embed".to_string());
         } else {
-            requested_fmt.as_str()
+            let img = decode_oriented_srgb(&raw)?;
+            let (resized, _) =
+                resize_with_bounds(img, max_width.filter(|&w| w > 0), None, ResizeMode::Fit)?;
+            let resolved_fmt = if requested_fmt == "original" {
+                match input_path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|s| s.to_ascii_lowercase())
+                    .as_deref()
+                {
+                    Some("jpg") | Some("jpeg") => "jpeg",
+                    Some("png") => "png",
+                    _ => "webp",
+                }
+            } else {
+                requested_fmt.as_str()
+            };
+            let (bytes, ext, mime) = encode_by_format_tag(&resized, resolved_fmt, quality)?;
+            (
+                bytes,
+                ext.to_ascii_uppercase(),
+                mime.to_string(),
+                resized.width(),
+                resized.height(),
+            )
         };
-        let (bytes, ext, mime) = encode_by_format_tag(&resized, resolved_fmt, quality)?;
-        (
-            bytes,
-            ext.to_ascii_uppercase(),
-            mime.to_string(),
-            resized.width(),
-            resized.height(),
-        )
-    };
 
     let b64 = BASE64_STANDARD.encode(&encoded);
     let data_uri = format!("data:{mime_type};base64,{b64}");
@@ -782,12 +797,17 @@ pub fn generate_social_kit(
     quality: u8,
 ) -> Result<SocialKitResult, String> {
     if !input_path.exists() {
-        return Err(format!("Input file does not exist: {}", input_path.display()));
+        return Err(format!(
+            "Input file does not exist: {}",
+            input_path.display()
+        ));
     }
-    let raw =
-        fs::read(input_path).map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
+    let raw = fs::read(input_path)
+        .map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
     if svg_opt::is_svg(&raw, Some(input_path)) {
-        return Err("Social Kit generator requires a raster image (PNG, JPEG, WebP, etc.)".to_string());
+        return Err(
+            "Social Kit generator requires a raster image (PNG, JPEG, WebP, etc.)".to_string(),
+        );
     }
     let decoded = decode_oriented_srgb(&raw)?;
 

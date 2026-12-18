@@ -22,8 +22,8 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 use transforms::{
-    apply_exif_and_decoder_orientation, apply_manual_orientation, auto_trim_borders, crop_to_aspect,
-    resize_with_bounds,
+    apply_exif_and_decoder_orientation, apply_manual_orientation, auto_trim_borders,
+    crop_to_aspect, resize_with_bounds,
 };
 
 pub use metadata::inspect_image_metadata;

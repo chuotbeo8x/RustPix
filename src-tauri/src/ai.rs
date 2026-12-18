@@ -382,10 +382,13 @@ pub fn delete_model(cache: &AiModelCache, model_id: &str) -> Result<AiModelStatu
 
 fn decode_raster_srgb(input_path: &Path) -> Result<(DynamicImage, u64), String> {
     if !input_path.exists() {
-        return Err(format!("Input file does not exist: {}", input_path.display()));
+        return Err(format!(
+            "Input file does not exist: {}",
+            input_path.display()
+        ));
     }
-    let bytes =
-        fs::read(input_path).map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
+    let bytes = fs::read(input_path)
+        .map_err(|e| format!("Failed to read {}: {e}", input_path.display()))?;
     if svg_opt::is_svg(&bytes, Some(input_path)) {
         return Err("AI tools require a raster image (PNG, JPEG, WebP, etc.)".to_string());
     }
@@ -472,7 +475,11 @@ pub fn remove_background(
     let (orig_img, orig_size) = decode_raster_srgb(input_path)?;
     let (orig_w, orig_h) = orig_img.dimensions();
 
-    let resized = resize_to_exact(&orig_img, U2NETP_INPUT_SIZE as u32, U2NETP_INPUT_SIZE as u32)?;
+    let resized = resize_to_exact(
+        &orig_img,
+        U2NETP_INPUT_SIZE as u32,
+        U2NETP_INPUT_SIZE as u32,
+    )?;
     let rgb320 = resized.to_rgb8();
 
     let plane = U2NETP_INPUT_SIZE * U2NETP_INPUT_SIZE;
@@ -486,11 +493,8 @@ pub fn remove_background(
         input_buf[plane * 2 + i] = ((px[2] as f32 / 255.0) - mean[2]) / std[2];
     }
 
-    let tensor = Tensor::from_shape(
-        &[1, 3, U2NETP_INPUT_SIZE, U2NETP_INPUT_SIZE],
-        &input_buf,
-    )
-    .map_err(|e| format!("Failed to prepare u2netp input tensor: {e}"))?;
+    let tensor = Tensor::from_shape(&[1, 3, U2NETP_INPUT_SIZE, U2NETP_INPUT_SIZE], &input_buf)
+        .map_err(|e| format!("Failed to prepare u2netp input tensor: {e}"))?;
     let outputs = plan
         .run(tvec!(tensor.into()))
         .map_err(|e| format!("u2netp inference failed: {e}"))?;
@@ -519,11 +523,7 @@ pub fn remove_background(
     let src_rgba = orig_img.to_rgba8();
     let mut out_rgba = RgbaImage::new(orig_w, orig_h);
 
-    for (idx, (src_px, out_px)) in src_rgba
-        .pixels()
-        .zip(out_rgba.pixels_mut())
-        .enumerate()
-    {
+    for (idx, (src_px, out_px)) in src_rgba.pixels().zip(out_rgba.pixels_mut()).enumerate() {
         let mask_a = matte_full.as_raw()[idx * 3] as u16;
         let combined_a = (src_px[3] as u16 * mask_a) / 255;
         if solid {
@@ -643,11 +643,11 @@ pub fn upscale_image(
                 .map_err(|e| format!("Unexpected Real-ESRGAN output tensor type: {e}"))?;
 
             let oy_start = valid_top * ESRGAN_OUT_SCALE;
-            let oy_end = (valid_bottom * ESRGAN_OUT_SCALE)
-                .min(out_h4.saturating_sub(ty * ESRGAN_OUT_SCALE));
+            let oy_end =
+                (valid_bottom * ESRGAN_OUT_SCALE).min(out_h4.saturating_sub(ty * ESRGAN_OUT_SCALE));
             let ox_start = valid_left * ESRGAN_OUT_SCALE;
-            let ox_end = (valid_right * ESRGAN_OUT_SCALE)
-                .min(out_w4.saturating_sub(tx * ESRGAN_OUT_SCALE));
+            let ox_end =
+                (valid_right * ESRGAN_OUT_SCALE).min(out_w4.saturating_sub(tx * ESRGAN_OUT_SCALE));
 
             for oy in oy_start..oy_end {
                 let dst_y = ty * ESRGAN_OUT_SCALE + oy;
