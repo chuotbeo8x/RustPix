@@ -752,7 +752,7 @@ pub async fn create_image_collage(
                 .dialog()
                 .file()
                 .set_title(dialog_title)
-                .set_file_name(&format!("rustpix-collage.{ext}"))
+                .set_file_name(format!("rustpix-collage.{ext}"))
                 .add_filter("Image", &[ext])
                 .blocking_save_file()
             else {
@@ -892,7 +892,7 @@ pub async fn ai_remove_background(
                 .dialog()
                 .file()
                 .set_title(dialog_title)
-                .set_file_name(&format!("{stem}-nobg.{ext}"))
+                .set_file_name(format!("{stem}-nobg.{ext}"))
                 .add_filter("Image", &[ext])
                 .blocking_save_file()
             else {
@@ -954,7 +954,7 @@ pub async fn ai_upscale_image(
                 .dialog()
                 .file()
                 .set_title(dialog_title)
-                .set_file_name(&format!("{stem}-x{sc}.{ext}"))
+                .set_file_name(format!("{stem}-x{sc}.{ext}"))
                 .add_filter("Image", &[ext])
                 .blocking_save_file()
             else {

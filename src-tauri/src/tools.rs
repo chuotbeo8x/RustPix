@@ -510,7 +510,7 @@ pub fn extract_color_palette(
         .filter(|(_, &cnt)| cnt > 0)
         .map(|(idx, &cnt)| (idx, cnt))
         .collect();
-    entries.sort_by(|a, b| b.1.cmp(&a.1));
+    entries.sort_by_key(|a| std::cmp::Reverse(a.1));
 
     let colors: Vec<PaletteSwatch> = entries
         .into_iter()
