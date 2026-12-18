@@ -159,7 +159,8 @@ export function renderWatermarkPreview() {
 export function updateWatermarkUi() {
   const enabled = Boolean(els.watermarkEnabled?.checked);
   if (els.watermarkPanel) {
-    els.watermarkPanel.classList.toggle("hidden", !enabled);
+    els.watermarkPanel.classList.remove("hidden");
+    els.watermarkPanel.classList.toggle("wm-panel-inactive", !enabled);
   }
   const mode = els.wmMode?.value || "text";
   if (els.wmTextWrap) els.wmTextWrap.classList.toggle("hidden", mode !== "text");

@@ -22,7 +22,8 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 use transforms::{
-    apply_exif_and_decoder_orientation, auto_trim_borders, crop_to_aspect, resize_with_bounds,
+    apply_exif_and_decoder_orientation, apply_manual_orientation, auto_trim_borders, crop_to_aspect,
+    resize_with_bounds,
 };
 
 pub use metadata::inspect_image_metadata;
@@ -359,10 +360,17 @@ pub(crate) fn run_raster_from_predecoded(
     let original_size = original_bytes.len() as u64;
     let copyright_ref = copyright_meta.filter(|m| !m.is_empty());
 
+    let (oriented_img, did_manual_orient) = apply_manual_orientation(
+        img_after_srgb,
+        clean_opts.rotate_deg,
+        clean_opts.flip_horizontal,
+        clean_opts.flip_vertical,
+    );
+
     let (trimmed_img, did_trim) = if clean_opts.auto_trim {
-        auto_trim_borders(img_after_srgb)
+        auto_trim_borders(oriented_img)
     } else {
-        (img_after_srgb, false)
+        (oriented_img, false)
     };
 
     let (cropped_img, did_crop) = crop_to_aspect(trimmed_img, clean_opts.crop_aspect.as_deref());
@@ -407,8 +415,13 @@ pub(crate) fn run_raster_from_predecoded(
             | (DetectedFormat::Webp, TargetFormat::Webp)
             | (DetectedFormat::Avif, TargetFormat::Avif)
     );
-    let has_visual_transform =
-        did_resize || did_crop || did_trim || watermark_applied || exif_rotated || srgb_converted;
+    let has_visual_transform = did_resize
+        || did_crop
+        || did_trim
+        || did_manual_orient
+        || watermark_applied
+        || exif_rotated
+        || srgb_converted;
     let kept_original =
         same_format && !has_visual_transform && (encoded_bytes.len() as u64) >= original_size;
 

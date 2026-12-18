@@ -8,7 +8,10 @@ import {
   escapeHtml,
   showToast,
   invoke,
+  syncOverlayStateToBackend,
 } from "./state.js";
+
+let releasePresetTrap = null;
 
 export function summarizePresetSettings(s = {}) {
   const tags = [];
@@ -34,19 +37,52 @@ export function summarizePresetSettings(s = {}) {
   return tags;
 }
 
-export function renderQuickPresetStrip(onApply) {
-  if (!els.quickPresetStrip) return;
-  const list = appState.currentConfig.presets || DEFAULT_PRESETS;
-  els.quickPresetStrip.innerHTML = "";
-  for (const preset of list.slice(0, 6)) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `preset-chip ${appState.currentConfig.active_preset_id === preset.id ? "active" : ""}`;
-    btn.textContent = getPresetDisplayName(preset);
-    btn.title = getPresetDisplayDesc(preset) || getPresetDisplayName(preset);
-    btn.addEventListener("click", () => onApply?.(preset));
-    els.quickPresetStrip.appendChild(btn);
+export function populateInspectorPresetSelect() {
+  const selectEl = els.insPresetSelect;
+  if (!selectEl) return;
+  const presets = appState.currentConfig.presets || DEFAULT_PRESETS;
+  const activeId = appState.currentConfig.active_preset_id || "";
+
+  selectEl.innerHTML = "";
+  const customOpt = document.createElement("option");
+  customOpt.value = "";
+  customOpt.textContent = t("pre.customOption");
+  selectEl.appendChild(customOpt);
+
+  for (const preset of presets) {
+    const opt = document.createElement("option");
+    opt.value = preset.id;
+    opt.textContent = `Preset: ${getPresetDisplayName(preset)}`;
+    selectEl.appendChild(opt);
   }
+
+  const exists = presets.some((p) => p.id === activeId);
+  selectEl.value = exists ? activeId : "";
+  window.RustPixUI?.syncSelect?.(selectEl);
+}
+
+export function closePresetModal() {
+  if (releasePresetTrap) {
+    const rel = releasePresetTrap;
+    releasePresetTrap = null;
+    rel();
+  }
+  els.presetModal?.classList.add("hidden");
+  syncOverlayStateToBackend();
+}
+
+export function openPresetModal(refreshFn) {
+  if (!els.presetModal) return;
+  refreshFn?.();
+  if (releasePresetTrap) {
+    const rel = releasePresetTrap;
+    releasePresetTrap = null;
+    rel();
+  }
+  els.presetModal.classList.remove("hidden");
+  syncOverlayStateToBackend();
+  const dialogBox = els.presetModal.querySelector(".modal-dialog") || els.presetModal;
+  releasePresetTrap = window.RustPixUI?.trapFocus?.(dialogBox, closePresetModal) || null;
 }
 
 export function renderPresetList({ onApply, onDuplicate, onDelete }) {
@@ -133,18 +169,39 @@ export function bindPresetEvents({
     }
     applyConfigToUi(next);
     scheduleSaveConfig(false);
-    if (jumpToOptimize) setActiveView("optimize");
+    if (jumpToOptimize) {
+      closePresetModal();
+      setActiveView("optimize");
+    }
     showToast(t("toast.presetApplied", { name: getPresetDisplayName(preset) }), "success");
   };
 
   const refreshPresetsUi = () => {
-    renderQuickPresetStrip((preset) => applyPreset(preset, false));
+    populateInspectorPresetSelect();
     renderPresetList({
       onApply: (preset, jump) => applyPreset(preset, jump),
       onDuplicate: duplicatePreset,
       onDelete: deleteCustomPreset,
     });
   };
+
+  els.insPresetSelect?.addEventListener("change", () => {
+    const id = els.insPresetSelect.value;
+    if (!id) {
+      appState.currentConfig.active_preset_id = null;
+      refreshPresetsUi();
+      scheduleSaveConfig(false);
+      return;
+    }
+    const preset = (appState.currentConfig.presets || DEFAULT_PRESETS).find((p) => p.id === id);
+    if (preset) applyPreset(preset, false);
+  });
+
+  els.btnManagePresets?.addEventListener("click", () => openPresetModal(refreshPresetsUi));
+  els.presetModalClose?.addEventListener("click", closePresetModal);
+  els.presetModal?.addEventListener("click", (e) => {
+    if (e.target === els.presetModal) closePresetModal();
+  });
 
   function duplicatePreset(preset) {
     const id = `custom-${Date.now()}`;
@@ -223,6 +280,9 @@ export function bindPresetEvents({
         resize_mode: opts.resize_mode,
         crop_aspect: opts.crop_aspect,
         auto_trim: opts.auto_trim,
+        rotate_deg: opts.rotate_deg || 0,
+        flip_horizontal: Boolean(opts.flip_horizontal),
+        flip_vertical: Boolean(opts.flip_vertical),
         target_size_kb: opts.target_size_kb,
         jpeg_bg_color: opts.jpeg_bg_color,
         rename_pattern: opts.rename_pattern,
@@ -319,5 +379,5 @@ export function bindPresetEvents({
     }
   });
 
-  return { refreshPresetsUi, applyPreset };
+  return { refreshPresetsUi, applyPreset, closePresetModal };
 }

@@ -9,277 +9,141 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Collapsible Left Sidebar -->
-    <aside id="app-sidebar" class="sidebar">
-      <div>
-        <button id="btn-toggle-sidebar" type="button" class="brand-box brand-toggle-btn" data-i18n-title="sidebar.toggleTitle" data-i18n-aria="sidebar.toggleTitle" title="Thu gọn / Mở rộng thanh bên" aria-label="Thu gọn hoặc mở rộng thanh bên">
-          <span class="brand-left">
-            <img src="logo.png" alt="RustPix" class="brand-logo" />
-            <span class="brand-text min-w-0">
-              <span class="brand-title">RustPix</span>
-              <span class="brand-sub truncate" data-i18n="brand.sub">Portable Optimizer</span>
-            </span>
-          </span>
-          <svg class="brand-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+  <div class="studio-shell">
+    <!-- Single-Row Top Chrome (52px) -->
+    <header class="studio-chrome">
+      <div class="chrome-brand">
+        <img src="logo.png" alt="RustPix" class="brand-logo" />
+        <span class="chrome-brand-name">RustPix</span>
+      </div>
+
+      <nav class="rp-tab-strip" data-i18n-aria="nav.mainAria" aria-label="Điều hướng chính">
+        <button type="button" class="rp-tab-btn active" data-view="optimize" data-i18n-title="nav.optimize" title="Tối ưu ảnh">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
+          <span data-i18n="nav.optimizeShort">Tối ưu</span>
         </button>
 
-        <nav class="nav-list" aria-label="Chức năng chính">
-          <button type="button" class="nav-item active" data-view="optimize" data-i18n-title="nav.optimize" title="Tối ưu ảnh">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        <button type="button" class="rp-tab-btn" data-view="automation" data-i18n-title="nav.automation" title="Tự động hóa">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span data-i18n="nav.automation">Tự động hóa</span>
+          <span id="nav-dot-automation" class="nav-badge-dot hidden" data-i18n-title="nav.dotAutomationTitle" title="Watch Folder hoặc API đang chạy"></span>
+        </button>
+
+        <button type="button" class="rp-tab-btn" data-view="tools" data-i18n-title="nav.tools" title="Công cụ">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
+          </svg>
+          <span data-i18n="nav.tools">Công cụ</span>
+        </button>
+
+        <button type="button" class="rp-tab-btn" data-view="settings" data-i18n-title="nav.settings" title="Cài đặt">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span data-i18n="nav.settings">Cài đặt</span>
+        </button>
+      </nav>
+
+      <div class="chrome-right">
+        <button id="pill-watch-nav" type="button" class="chrome-status-pill" title="Watch: Tắt">
+          <span id="header-watch-dot" class="dot dot-idle"></span>
+          <span id="header-watch-text" class="chrome-pill-label">Watch: Tắt</span>
+        </button>
+        <button id="pill-api-nav" type="button" class="chrome-status-pill" title="API: Tắt">
+          <span id="header-api-dot" class="dot dot-idle"></span>
+          <span id="header-api-text" class="chrome-pill-label tabular-nums">API: Tắt</span>
+        </button>
+        <button id="btn-theme-cycle" type="button" class="btn btn-sm chrome-icon-btn" data-i18n-title="theme.buttonTitle" data-i18n-aria="theme.buttonTitle" title="Đổi giao diện: Hệ thống / Sáng / Tối" aria-label="Đổi giao diện">
+          <span id="theme-cycle-icon" class="inline-group" aria-hidden="true">
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="12" rx="2" />
+              <path stroke-linecap="round" d="M8 20h8M12 16v4" />
             </svg>
-            <span class="nav-label" data-i18n="nav.optimize">Tối ưu ảnh</span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="transform" data-i18n-title="nav.transform" title="Biến đổi & Đầu ra">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-            </svg>
-            <span class="nav-label" data-i18n="nav.transform">Biến đổi &amp; Đầu ra</span>
-            <span id="nav-dot-transform" class="nav-badge-dot hidden" data-i18n-title="nav.dotTransformTitle" title="Đang bật Crop, Trim, Watermark, srcset hoặc Resize nâng cao"></span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="tools" data-i18n-title="nav.tools" title="Công cụ">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
-            </svg>
-            <span class="nav-label" data-i18n="nav.tools">Công cụ</span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="automation" data-i18n-title="nav.automation" title="Tự động hóa">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            <span class="nav-label" data-i18n="nav.automation">Tự động hóa</span>
-            <span id="nav-dot-automation" class="nav-badge-dot hidden" data-i18n-title="nav.dotAutomationTitle" title="Watch Folder hoặc API đang chạy"></span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="presets" data-i18n-title="nav.presets" title="Presets">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-            <span class="nav-label" data-i18n="nav.presets">Presets</span>
-          </button>
-
-          <button type="button" class="nav-item" data-view="settings" data-i18n-title="nav.settings" title="Cài đặt">
-            <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span class="nav-label" data-i18n="nav.settings">Cài đặt</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="sidebar-footer">
-        <div class="sidebar-status-group">
-          <button id="pill-watch-nav" type="button" class="status-pill-btn" title="Watch: Tắt">
-            <span class="status-icon-wrap" aria-hidden="true">
-              <svg class="status-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-                <circle cx="12" cy="13" r="2.2" />
-              </svg>
-              <span id="header-watch-dot" class="dot dot-idle"></span>
-            </span>
-            <span id="header-watch-text" class="status-pill-text truncate">Watch: Tắt</span>
-          </button>
-          <button id="pill-api-nav" type="button" class="status-pill-btn" title="API: Tắt">
-            <span class="status-icon-wrap" aria-hidden="true">
-              <svg class="status-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18" />
-              </svg>
-              <span id="header-api-dot" class="dot dot-idle"></span>
-            </span>
-            <span id="header-api-text" class="status-pill-text truncate tabular-nums">API: Tắt</span>
-          </button>
-        </div>
-
-        <button id="btn-theme-cycle" type="button" class="theme-cycle-btn" data-i18n-title="theme.buttonTitle" title="Đổi giao diện: Hệ thống / Sáng / Tối">
-          <span class="inline-group gap-1q">
-            <span id="theme-cycle-icon" class="inline-group" aria-hidden="true">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="4" width="18" height="12" rx="2" />
-                <path stroke-linecap="round" d="M8 20h8M12 16v4" />
-              </svg>
-            </span>
-            <span class="theme-label-text" data-i18n="theme.buttonLabel">Giao diện</span>
           </span>
-          <span id="theme-cycle-label" class="badge badge-neutral">Hệ thống</span>
         </button>
       </div>
-    </aside>
+    </header>
 
-    <!-- Right Workspace -->
-    <div class="main-area">
-      <!-- Top Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <div class="topbar-head">
-            <div class="topbar-title-group">
-              <img src="logo.png" alt="RustPix" class="mobile-brand-logo" />
-              <h2 id="topbar-view-title" class="topbar-title truncate">Tối ưu ảnh</h2>
+    <!-- =================================================================
+         VIEW 1: OPTIMIZE STUDIO (2-Column Workspace)
+         ================================================================= -->
+    <main id="view-optimize" class="view-panel studio-grid">
+      <!-- LEFT PANE: Drop Canvas, Sample Preview & Queue -->
+      <section class="studio-left">
+        <!-- EMPTY STATE -->
+        <div id="stage-empty" class="stage-empty">
+          <div id="drop-zone" class="empty-drop-card">
+            <div class="empty-drop-icon" aria-hidden="true">
+              <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
             </div>
+            <div class="stack-xs">
+              <h2 class="empty-drop-title" data-i18n="drop.emptyTitle">Kéo thả ảnh hoặc thư mục vào đây</h2>
+              <p class="empty-drop-sub" data-i18n="drop.emptySub">
+                Ảnh sẽ được xếp vào hàng đợi và tạo xem thử tạm trên RAM (chưa ghi ra đĩa) cho đến khi bạn bấm Bắt đầu nén.
+              </p>
+            </div>
+            <div class="empty-drop-actions">
+              <button id="btn-pick-files" type="button" class="btn btn-primary" data-i18n="drop.pickFiles" data-i18n-title="drop.pickFilesTitle" title="Chọn một hoặc nhiều ảnh đưa vào hàng đợi (Ctrl+O)">Chọn ảnh</button>
+              <button id="btn-pick-folder" type="button" class="btn" data-i18n="drop.pickFolder" data-i18n-title="drop.pickFolderTitle" title="Quét thư mục đưa vào hàng đợi (Ctrl+Shift+O)">Chọn thư mục</button>
+              <button id="btn-paste-clipboard" type="button" class="btn btn-warning-soft" data-i18n="drop.paste" data-i18n-title="drop.pasteTitle" title="Dán ảnh từ Clipboard (Ctrl+V)">Dán Clipboard</button>
+            </div>
+            <p class="empty-drop-formats" data-i18n="drop.supportedShort">
+              JPG · PNG · WebP · AVIF · HEIC/HEIF · GIF động · SVG · BMP · TIFF
+            </p>
           </div>
-          <div id="quick-preset-strip" class="quick-preset-strip" title="Áp dụng nhanh Preset"></div>
         </div>
 
-        <div id="topbar-reminders" class="topbar-reminders">
-          <button id="rem-crop" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.crop" data-i18n-title="rem.cropTitle" title="Bấm để chỉnh Crop">Crop đang bật</button>
-          <button id="rem-trim" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.trim" data-i18n-title="rem.trimTitle" title="Bấm để chỉnh Auto-Trim">Auto-Trim đang bật</button>
-          <button id="rem-resize-adv" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.resizeAdv" data-i18n-title="rem.resizeAdvTitle" title="Bấm để chỉnh Resize nâng cao">Resize nâng cao</button>
-          <button id="rem-watermark" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.watermark" data-i18n-title="rem.watermarkTitle" title="Bấm để chỉnh Watermark">Watermark đang bật</button>
-          <button id="rem-srcset" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.srcset" data-i18n-title="rem.srcsetTitle" title="Bấm để chỉnh srcset">srcset đang bật</button>
-          <button id="rem-rename" type="button" class="reminder-pill reminder-info hidden" data-i18n="rem.rename" data-i18n-title="rem.renameTitle" title="Bấm để chỉnh mẫu tên file">Đổi tên tùy chỉnh</button>
-          <button id="rem-custom-dir" type="button" class="reminder-pill reminder-ok hidden" data-i18n="rem.customDir" data-i18n-title="rem.customDirTitle" title="Bấm để đổi thư mục xuất">Xuất thư mục riêng</button>
-          <button id="rem-overwrite" type="button" class="reminder-pill reminder-warn hidden" data-i18n="rem.overwrite" data-i18n-title="rem.overwriteTitle" title="Cẩn thận: sẽ ghi đè lên file ảnh gốc">Ghi đè gốc</button>
-        </div>
-      </header>
-
-      <!-- Views Container -->
-      <div class="view-container">
-        <!-- ===============================================================
-             VIEW 1: OPTIMIZE WORKSPACE
-             =============================================================== -->
-        <section id="view-optimize" class="view-panel custom-scrollbar">
-          <!-- Clean Responsive Quick-Compression Card -->
-          <div class="card">
-            <div class="grid-quick">
-              <div class="field">
-                <label for="output-format" class="field-label" data-i18n="opt.outputFormat">Định dạng đầu ra</label>
-                <select id="output-format" class="rp-native-select">
-                  <option value="original" data-i18n="opt.fmt.original">Giữ định dạng gốc</option>
-                  <option value="auto" data-i18n="opt.fmt.auto">Tự động (Photo→JPG / Graphic→PNG)</option>
-                  <option value="jpeg" data-i18n="opt.fmt.jpeg">JPEG (MozJPEG)</option>
-                  <option value="png" data-i18n="opt.fmt.png">PNG (ImageQuant + Oxipng)</option>
-                  <option value="webp" data-i18n="opt.fmt.webp">WebP (libwebp)</option>
-                  <option value="avif" data-i18n="opt.fmt.avif">AVIF (ravif — siêu nén)</option>
-                </select>
-              </div>
-
-              <!-- 3-Way Compression Strategy (Custom Radio Segmented) -->
-              <div class="field">
-                <div class="field-label">
-                  <span data-i18n="opt.qualityLabel">Chất lượng nén</span>
-                  <div class="rp-radio-seg rp-radio-seg-sm" id="compression-mode-seg" role="radiogroup" data-i18n-aria="opt.compMode.aria" aria-label="Chế độ nén">
-                    <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="manual" checked /><span data-i18n="opt.compMode.manual">Chất lượng</span></label>
-                    <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="dssim" /><span data-i18n="opt.compMode.dssim">DSSIM</span></label>
-                    <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="target-kb" /><span data-i18n="opt.compMode.targetKb">Max KB</span></label>
-                  </div>
-                </div>
-
-                <!-- Mode: Manual Quality -->
-                <div id="comp-wrap-manual" class="inline-group min-h-ctrl">
-                  <input id="quality-slider" type="range" min="1" max="100" value="80" class="range-slider" aria-label="Compression quality" />
-                  <span id="quality-value" class="tabular-nums qval-readout">80%</span>
-                </div>
-
-                <!-- Mode: DSSIM -->
-                <div id="comp-wrap-dssim" class="inline-group hidden min-h-ctrl gap-2 flex-wrap">
-                  <input id="dssim-target" type="number" min="0.0005" max="0.05" step="0.001" value="0.006" class="input tabular-nums w-94" data-i18n-title="opt.dssimTitle" title="Ngưỡng DSSIM mục tiêu (nhỏ hơn = nét hơn)" aria-label="DSSIM target" />
-                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.003">0.003</button>
-                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.006">0.006</button>
-                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.012">0.012</button>
-                  <div id="avif-dssim-hint" class="field-hint field-hint-warn w-full hidden" data-i18n="opt.avifDssimHint">
-                    AVIF sử dụng Quality thủ công (không chạy dò DSSIM).
-                  </div>
-                </div>
-
-                <!-- Mode: Target Size KB -->
-                <div id="comp-wrap-kb" class="inline-group hidden min-h-ctrl gap-2 flex-wrap">
-                  <div class="input-adorn w-116">
-                    <input id="target-size-kb" type="number" min="1" step="10" placeholder="200" class="input tabular-nums" aria-label="Target max size in KB" />
-                    <span class="input-unit">KB</span>
-                  </div>
-                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="100">100</button>
-                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="200">200</button>
-                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="500">500</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="max-width" class="field-label" data-i18n="opt.maxWidth">Chiều rộng tối đa</label>
-                <div class="input-adorn">
-                  <input id="max-width" type="number" min="1" step="1" data-i18n-placeholder="opt.unlimited" placeholder="Không giới hạn" class="input tabular-nums" />
-                  <span class="input-unit">px</span>
-                </div>
-              </div>
-
-              <div class="field">
-                <label for="save-mode-select" class="field-label" data-i18n="opt.saveMode">Cách lưu đầu ra</label>
-                <select id="save-mode-select" class="rp-native-select">
-                  <option value="dedicated" data-i18n="opt.save.dedicated">Thư mục đầu ra riêng (Tách biệt)</option>
-                  <option value="sibling" data-i18n="opt.save.sibling">Thư mục ngang cấp (&lt;tên&gt;_optimized/)</option>
-                  <option value="overwrite" data-i18n="opt.save.overwrite">Ghi đè trực tiếp file gốc</option>
-                </select>
-              </div>
+        <!-- POPULATED WORKSPACE -->
+        <div id="stage-populated" class="stage-populated hidden">
+          <!-- Single-Row Queue Toolbar -->
+          <div class="results-toolbar">
+            <div class="filter-pills">
+              <button type="button" class="filter-pill active" data-filter="all"><span data-i18n="filter.all">Tất cả</span> (<span id="count-all">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="queued"><span data-i18n="filter.queued">Chờ nén</span> (<span id="count-queued">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="ok"><span data-i18n="filter.ok">Đã nén</span> (<span id="count-ok">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="kept_original"><span data-i18n="filter.kept">Giữ gốc</span> (<span id="count-kept">0</span>)</button>
+              <button type="button" class="filter-pill" data-filter="error"><span data-i18n="filter.error">Lỗi</span> (<span id="count-err">0</span>)</button>
             </div>
 
-            <div id="custom-dir-inline" class="row-center flex-wrap mt-2h">
-              <span class="text-xs-semibold" data-i18n="opt.outDirLabel">Thư mục đầu ra:</span>
-              <code id="custom-dir-inline-label" class="mono-chip truncate max-w-440">RustPix_Output/</code>
-              <button id="btn-pick-output-dir-inline" type="button" class="btn btn-sm" data-i18n="opt.changeFolder">Đổi thư mục</button>
-              <button id="btn-open-output-dir-inline" type="button" class="btn btn-sm" data-i18n="opt.open">Mở</button>
-              <button id="btn-clear-output-dir-inline" type="button" class="btn btn-sm hidden" data-i18n="opt.resetDir">Dùng mặc định</button>
-            </div>
-
-            <div id="overwrite-warning-box" class="rp-alert rp-alert-warning hidden mt-2h">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-              <span><span data-i18n="opt.overwriteWarn.prefix">Đang bật chế độ </span><strong data-i18n="opt.overwriteWarn.bold">Ghi đè trực tiếp file gốc</strong><span data-i18n="opt.overwriteWarn.suffix"> — ảnh sau khi tối ưu sẽ thay thế file ban đầu.</span></span>
-            </div>
-          </div>
-
-          <!-- Drag & Drop Zone -->
-          <div id="drop-zone" class="drop-zone">
-            <div class="drop-info">
-              <div class="drop-icon" aria-hidden="true">
-                <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            <div class="results-toolbar-actions">
+              <div class="results-search-wrap">
+                <svg class="results-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.5 5.5a7.5 7.5 0 0011.15 11.15z" />
                 </svg>
+                <input id="results-search" type="search" class="input results-search-input" data-i18n-placeholder="tbl.searchPh" data-i18n-aria="tbl.searchAria" placeholder="Tìm theo tên file..." aria-label="Tìm kiếm trong danh sách kết quả" />
               </div>
-              <div class="min-w-0">
-                <p class="drop-title"><span data-i18n="drop.titleBefore">Kéo thả ảnh / thư mục để xem thử tạm (chưa ghi file) hoặc nhấn </span><kbd>Ctrl+V</kbd><span data-i18n="drop.titleAfter"> nén Clipboard</span></p>
-                <p class="drop-sub" data-i18n="drop.sub">Hỗ trợ JPG, PNG, WebP, AVIF, HEIC/HEIF (iPhone), GIF động, SVG, BMP, TIFF &bull; Tự xoay EXIF &amp; sRGB</p>
-              </div>
-            </div>
-
-            <div class="drop-actions">
-              <button id="btn-paste-clipboard" type="button" class="btn btn-warning-soft" data-i18n="drop.paste" data-i18n-title="drop.pasteTitle" title="Dán ảnh từ Clipboard (Ctrl+V)">
-                Dán Clipboard
-              </button>
-              <button id="btn-pick-files" type="button" class="btn btn-primary" data-i18n="drop.pickFiles" data-i18n-title="drop.pickFilesTitle" title="Chọn một hoặc nhiều ảnh đưa vào hàng đợi (Ctrl+O)">
-                Chọn ảnh
-              </button>
-              <button id="btn-pick-folder" type="button" class="btn" data-i18n="drop.pickFolder" data-i18n-title="drop.pickFolderTitle" title="Quét thư mục đưa vào hàng đợi (Ctrl+Shift+O)">
-                Chọn thư mục
-              </button>
+              <button id="btn-add-more" type="button" class="btn btn-sm" data-i18n="tbl.addMore" data-i18n-title="tbl.addMoreTitle" title="Thêm ảnh vào hàng đợi (Ctrl+O)">+ Thêm</button>
+              <button id="btn-retry-failed" type="button" class="btn btn-sm btn-warning-soft hidden" data-i18n="tbl.retryFailed" data-i18n-title="tbl.retryFailedTitle" title="Nén lại các ảnh đang báo lỗi trong danh sách">Thử lại lỗi</button>
+              <button id="btn-clear" type="button" class="btn btn-sm" data-i18n="tbl.clearShort" data-i18n-title="tbl.clear" title="Xóa danh sách">Xóa</button>
             </div>
           </div>
 
-          <!-- Sample Preview & Batch Run Bar -->
-          <div id="sample-preview-card" class="card sample-preview-card hidden">
+          <!-- Pinned Live Sample Preview Banner -->
+          <div id="sample-preview-card" class="sample-preview-banner hidden">
             <div class="sample-preview-left">
               <img id="sample-preview-thumb" src="" alt="Xem thử tạm" class="sample-thumb" />
               <div class="sample-preview-info">
                 <div class="row-center gap-1q flex-wrap">
                   <span id="sample-preview-name" class="truncate sample-name-label" data-i18n="sample.loadingTitle">Đang xem thử...</span>
-                  <span class="badge badge-info" data-i18n="sample.badge">Xem thử tạm &mdash; chưa lưu ra đĩa</span>
+                  <span id="sample-preview-pill" class="badge badge-info" data-i18n="sample.pillRam">Xem thử RAM · Chưa lưu đĩa</span>
                 </div>
                 <div id="sample-preview-stats" class="tabular-nums sample-stats-line" data-i18n="sample.loading">
-                  Đang tính toán bản xem thử trên RAM...
+                  Đang tạo bản xem thử trên RAM...
                 </div>
               </div>
             </div>
-            <div class="sample-preview-actions">
-              <button id="btn-sample-compare" type="button" class="btn" data-i18n="sample.compare">So sánh Before/After</button>
-              <button id="btn-start-batch" type="button" class="btn btn-primary" data-i18n="sample.start">Bắt đầu nén</button>
-            </div>
+            <button id="btn-sample-compare" type="button" class="btn btn-sm shrink-0" data-i18n="sample.compare">So sánh Before/After</button>
           </div>
 
-          <!-- Progress Bar -->
-          <div id="progress-panel" class="card progress-card hidden">
+          <!-- Batch Progress Strip -->
+          <div id="progress-panel" class="progress-strip hidden">
             <div class="progress-top">
               <span id="progress-label" class="text-primary-strong" data-i18n="prog.processing">Đang xử lý...</span>
               <div class="inline-group">
@@ -292,91 +156,150 @@
             </div>
           </div>
 
-          <!-- Results Table -->
-          <div class="card results-card">
-            <div class="results-toolbar">
-              <div class="filter-pills">
-                <button type="button" class="filter-pill active" data-filter="all"><span data-i18n="filter.all">Tất cả</span> (<span id="count-all">0</span>)</button>
-                <button type="button" class="filter-pill" data-filter="queued"><span data-i18n="filter.queued">Chờ nén</span> (<span id="count-queued">0</span>)</button>
-                <button type="button" class="filter-pill" data-filter="ok"><span data-i18n="filter.ok">Đã nén</span> (<span id="count-ok">0</span>)</button>
-                <button type="button" class="filter-pill" data-filter="kept_original"><span data-i18n="filter.kept">Giữ gốc</span> (<span id="count-kept">0</span>)</button>
-                <button type="button" class="filter-pill" data-filter="error"><span data-i18n="filter.error">Lỗi</span> (<span id="count-err">0</span>)</button>
-              </div>
-
-              <div class="results-toolbar-actions">
-                <div class="results-search-wrap">
-                  <svg class="results-search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.5 5.5a7.5 7.5 0 0011.15 11.15z" />
-                  </svg>
-                  <input id="results-search" type="search" class="input results-search-input" data-i18n-placeholder="tbl.searchPh" data-i18n-aria="tbl.searchAria" placeholder="Tìm theo tên file..." aria-label="Tìm kiếm trong danh sách kết quả" />
-                </div>
-                <button id="btn-retry-failed" type="button" class="btn btn-sm btn-warning-soft hidden" data-i18n="tbl.retryFailed" data-i18n-title="tbl.retryFailedTitle" title="Nén lại các ảnh đang báo lỗi trong danh sách">
-                  Thử lại lỗi
-                </button>
-                <button id="btn-reoptimize" type="button" class="btn btn-sm hidden" data-i18n="tbl.reoptimize" data-i18n-title="tbl.reoptimizeTitle" title="Nén lại các ảnh hiện có theo cấu hình mới">
-                  Nén lại tất cả
-                </button>
-                <button id="btn-open-results-dir" type="button" class="btn btn-sm hidden" data-i18n="tbl.openDir" data-i18n-title="tbl.openDirTitle" title="Mở thư mục chứa ảnh kết quả mới nhất">
-                  Mở thư mục KQ
-                </button>
-                <button id="btn-clear" type="button" class="btn btn-sm" data-i18n="tbl.clear">
-                  Xóa danh sách
-                </button>
-              </div>
-            </div>
-
-            <div class="table-wrap custom-scrollbar">
-              <table class="results-table">
-                <thead>
-                  <tr>
-                    <th class="th-sort" data-sort="name"><span data-i18n="tbl.colName">Tên file</span> <span id="sort-ind-name"></span></th>
-                    <th class="th-sort text-right" data-sort="original"><span data-i18n="tbl.colOriginal">Dung lượng gốc</span> <span id="sort-ind-original"></span></th>
-                    <th class="th-sort text-right" data-sort="new"><span data-i18n="tbl.colNew">Dung lượng mới</span> <span id="sort-ind-new"></span></th>
-                    <th class="th-sort text-right" data-sort="saved"><span data-i18n="tbl.colSaved">% Tiết kiệm</span> <span id="sort-ind-saved"></span></th>
-                    <th class="text-right" data-i18n="tbl.colActions">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="results-body">
-                  <tr id="empty-row">
-                    <td colspan="5" class="empty-cell">
-                      <span data-i18n="tbl.emptyBefore">Chưa có ảnh nào được xử lý. Kéo thả ảnh/thư mục vào khung trên, nhấn </span><kbd>Ctrl+V</kbd><span data-i18n="tbl.emptyAfter"> hoặc bật Watch Folder.</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <footer id="summary-footer" class="results-footer hidden tabular-nums">
-              <div id="footer-stats" class="footer-stats-group"></div>
-              <div id="footer-saved" class="text-success-strong"></div>
-            </footer>
+          <!-- Scrollable Queue / Results Table -->
+          <div class="studio-table-wrap custom-scrollbar">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th class="th-sort" data-sort="name"><span data-i18n="tbl.colImage">Ảnh</span> <span id="sort-ind-name"></span></th>
+                  <th class="th-sort text-right" data-sort="original"><span data-i18n="tbl.colOrigShort">Gốc</span> <span id="sort-ind-original"></span></th>
+                  <th class="th-sort text-right" data-sort="new"><span data-i18n="tbl.colEstNew">Kết quả / Mới</span> <span id="sort-ind-new"></span></th>
+                  <th class="th-sort text-right" data-sort="saved"><span data-i18n="tbl.colSavedShort">Tiết kiệm</span> <span id="sort-ind-saved"></span></th>
+                  <th class="text-right" data-i18n="tbl.colActions">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="results-body">
+                <tr id="empty-row">
+                  <td colspan="5" class="empty-cell">
+                    <span data-i18n="tbl.emptyBefore">Chưa có ảnh nào được xử lý. Kéo thả ảnh/thư mục vào khung trên, nhấn </span><kbd>Ctrl+V</kbd><span data-i18n="tbl.emptyAfter"> hoặc bật Watch Folder.</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </section>
 
-        <!-- ===============================================================
-             VIEW 2: TRANSFORM & OUTPUT RULES
-             =============================================================== -->
-        <section id="view-transform" class="view-panel custom-scrollbar hidden">
-          <!-- Card 1: Geometry & Sizing -->
-          <div id="card-geometry" class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="tf.geo.title">Kích thước &amp; Hình học</h3>
-                <p class="card-desc" data-i18n="tf.geo.desc">Kiểm soát giới hạn chiều cao, chế độ co giãn tỷ lệ, cắt tâm và tự động cắt viền thừa.</p>
+          <!-- Sticky Primary Action Footer -->
+          <footer id="studio-footer" class="studio-footer tabular-nums">
+            <div class="studio-footer-meta">
+              <div id="footer-summary" class="studio-footer-summary"></div>
+              <div id="footer-dest" class="studio-footer-dest truncate">
+                <span data-i18n="footer.destLabel">Đích xuất:</span>
+                <code id="footer-dest-path">RustPix_Output/</code>
               </div>
             </div>
+            <div class="inline-group shrink-0 flex-wrap">
+              <button id="btn-open-results-dir" type="button" class="btn hidden" data-i18n="tbl.openDir" data-i18n-title="tbl.openDirTitle" title="Mở thư mục chứa ảnh kết quả mới nhất">Mở thư mục KQ</button>
+              <button id="btn-reoptimize" type="button" class="btn hidden" data-i18n="tbl.reoptimize" data-i18n-title="tbl.reoptimizeTitle" title="Nén lại các ảnh hiện có theo cấu hình mới">Nén lại tất cả</button>
+              <button id="btn-start-batch" type="button" class="btn btn-primary" data-i18n="sample.start">Bắt đầu nén</button>
+            </div>
+          </footer>
+        </div>
+      </section>
 
-            <div class="grid-3 mb-3">
+      <!-- RIGHT PANE: Unified Collapsible Inspector (336px) -->
+      <aside class="studio-inspector">
+        <!-- Inspector Preset Bar -->
+        <div class="inspector-preset-bar">
+          <div class="flex-1-min">
+            <select id="ins-preset" class="rp-native-select input-sm" data-i18n-aria="pre.selectAria" aria-label="Chọn Preset cấu hình">
+              <option value="" data-i18n="pre.customOption">Cấu hình tùy chỉnh</option>
+            </select>
+          </div>
+          <button id="btn-manage-presets" type="button" class="btn btn-sm shrink-0" data-i18n="pre.manageBtn" data-i18n-title="pre.manageTitle" title="Lưu & quản lý danh sách Preset">Presets</button>
+        </div>
+
+        <!-- Scrollable Accordion Stack -->
+        <div class="inspector-scroll custom-scrollbar">
+          <!-- Accordion 1: Compression & Format -->
+          <div class="rp-acc" data-open="true" data-acc="compression">
+            <button type="button" class="rp-acc-trigger">
+              <span class="rp-acc-title" data-i18n="ins.comp">Nén &amp; Định dạng</span>
+              <span class="rp-acc-right">
+                <span id="badge-comp" class="badge badge-info tabular-nums">Gốc · Q80</span>
+                <svg class="rp-acc-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </span>
+            </button>
+            <div class="rp-acc-body stack-md">
               <div class="field">
-                <label for="max-height" class="field-label" data-i18n="tf.resize.maxHeight">Chiều cao tối đa</label>
-                <div class="input-adorn">
-                  <input id="max-height" type="number" min="1" step="1" data-i18n-placeholder="opt.unlimited" placeholder="Không giới hạn" class="input tabular-nums" />
-                  <span class="input-unit">px</span>
-                </div>
-                <span id="max-height-longest-hint" class="field-hint hidden" data-i18n="tf.resize.longestHint">
-                  Đang dùng cạnh dài nhất từ Chiều rộng tối đa.
-                </span>
+                <label for="output-format" class="field-label" data-i18n="opt.outputFormat">Định dạng đầu ra</label>
+                <select id="output-format" class="rp-native-select">
+                  <option value="original" data-i18n="opt.fmt.original">Giữ định dạng gốc</option>
+                  <option value="auto" data-i18n="opt.fmt.auto">Tự động (Photo→JPG / Graphic→PNG)</option>
+                  <option value="jpeg" data-i18n="opt.fmt.jpeg">JPEG (MozJPEG)</option>
+                  <option value="png" data-i18n="opt.fmt.png">PNG (ImageQuant + Oxipng)</option>
+                  <option value="webp" data-i18n="opt.fmt.webp">WebP (libwebp)</option>
+                  <option value="avif" data-i18n="opt.fmt.avif">AVIF (ravif — siêu nén)</option>
+                </select>
               </div>
+
+              <div class="field">
+                <div class="field-label">
+                  <span data-i18n="ins.compStrategy">Chiến lược nén</span>
+                  <span id="ins-comp-readout" class="tabular-nums text-accent fw-700">80%</span>
+                </div>
+                <div class="rp-radio-seg rp-radio-seg-3" id="compression-mode-seg" role="radiogroup" data-i18n-aria="opt.compMode.aria" aria-label="Chế độ nén">
+                  <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="manual" checked /><span data-i18n="opt.compMode.manual">Chất lượng</span></label>
+                  <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="dssim" /><span data-i18n="opt.compMode.dssim">DSSIM</span></label>
+                  <label class="rp-radio-pill"><input type="radio" name="compression-mode" value="target-kb" /><span data-i18n="opt.compMode.targetKb">Max KB</span></label>
+                </div>
+
+                <div id="comp-wrap-manual" class="inline-group pt-1">
+                  <input id="quality-slider" type="range" min="1" max="100" value="80" class="range-slider" aria-label="Compression quality" />
+                  <span id="quality-value" class="hidden">80%</span>
+                </div>
+
+                <div id="comp-wrap-dssim" class="inline-group hidden gap-1h flex-wrap pt-1">
+                  <input id="dssim-target" type="number" min="0.0005" max="0.05" step="0.001" value="0.006" class="input input-sm tabular-nums w-86" data-i18n-title="opt.dssimTitle" title="Ngưỡng DSSIM mục tiêu (nhỏ hơn = nét hơn)" aria-label="DSSIM target" />
+                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.003">0.003</button>
+                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.006">0.006</button>
+                  <button type="button" class="quick-chip-btn dssim-chip-btn" data-dssim="0.012">0.012</button>
+                  <div id="avif-dssim-hint" class="field-hint field-hint-warn w-full hidden" data-i18n="opt.avifDssimHint">
+                    AVIF sử dụng Quality thủ công (không chạy dò DSSIM).
+                  </div>
+                </div>
+
+                <div id="comp-wrap-kb" class="inline-group hidden gap-1h flex-wrap pt-1">
+                  <div class="input-adorn w-108">
+                    <input id="target-size-kb" type="number" min="1" step="10" placeholder="200" class="input input-sm tabular-nums" aria-label="Target max size in KB" />
+                    <span class="input-unit">KB</span>
+                  </div>
+                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="100">100</button>
+                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="200">200</button>
+                  <button type="button" class="quick-chip-btn kb-chip-btn" data-kb="500">500</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accordion 2: Dimensions & Crop -->
+          <div class="rp-acc" data-open="false" data-acc="geometry">
+            <button type="button" class="rp-acc-trigger">
+              <span class="rp-acc-title" data-i18n="ins.geo">Kích thước &amp; Cắt ảnh</span>
+              <span class="rp-acc-right">
+                <span id="badge-geo" class="badge badge-neutral tabular-nums" data-i18n="ins.geoBadgeNone">Kích thước gốc</span>
+                <svg class="rp-acc-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </span>
+            </button>
+            <div class="rp-acc-body stack-md">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="max-width" class="field-label" data-i18n="ins.geoMaxW">Rộng tối đa</label>
+                  <div class="input-adorn">
+                    <input id="max-width" type="number" min="1" step="1" data-i18n-placeholder="ins.geoOrig" placeholder="Gốc" class="input tabular-nums" />
+                    <span class="input-unit">px</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="max-height" class="field-label" data-i18n="ins.geoMaxH">Cao tối đa</label>
+                  <div class="input-adorn">
+                    <input id="max-height" type="number" min="1" step="1" data-i18n-placeholder="ins.geoOrig" placeholder="Gốc" class="input tabular-nums" />
+                    <span class="input-unit">px</span>
+                  </div>
+                </div>
+              </div>
+              <span id="max-height-longest-hint" class="field-hint hidden" data-i18n="tf.resize.longestHint">
+                Đang dùng cạnh dài nhất từ Chiều rộng tối đa.
+              </span>
 
               <div class="field">
                 <label for="resize-mode" class="field-label" data-i18n="tf.resize.mode">Chế độ Resize</label>
@@ -397,56 +320,67 @@
                   <option value="9:16" data-i18n="tf.crop.9_16">9:16 (Story / Reels)</option>
                 </select>
               </div>
-            </div>
 
-            <label class="rp-switch-card" for="auto-trim">
-              <span>
-                <span class="check-title" data-i18n="tf.trim.title">Tự cắt viền thừa (Auto-Trim)</span>
-                <span class="check-sub" data-i18n="tf.trim.sub">Cắt bỏ vùng trong suốt hoặc viền đồng màu bao quanh logo / ảnh chụp.</span>
-              </span>
-              <span class="rp-switch">
-                <input id="auto-trim" type="checkbox" />
-                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-              </span>
-            </label>
-          </div>
-
-          <!-- Card 2: Watermark -->
-          <div id="card-watermark" class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="tf.wm.title">Đóng dấu bản quyền (Watermark)</h3>
-                <p class="card-desc" data-i18n="tf.wm.desc">Chèn chữ hoặc logo PNG/WebP lên ảnh chính và toàn bộ biến thể srcset / GIF động.</p>
+              <div class="field">
+                <span class="field-label" data-i18n="ins.orientLabel">Xoay &amp; Lật thủ công</span>
+                <div class="orient-chip-row" role="group" aria-label="Rotate degrees">
+                  <button type="button" class="orient-chip rotate-deg-btn active" data-rotate-deg="0" aria-pressed="true" data-i18n="ins.rot0">0°</button>
+                  <button type="button" class="orient-chip rotate-deg-btn" data-rotate-deg="90" aria-pressed="false" data-i18n="ins.rot90">90°</button>
+                  <button type="button" class="orient-chip rotate-deg-btn" data-rotate-deg="180" aria-pressed="false" data-i18n="ins.rot180">180°</button>
+                  <button type="button" class="orient-chip rotate-deg-btn" data-rotate-deg="270" aria-pressed="false" data-i18n="ins.rot270">270°</button>
+                </div>
+                <div class="orient-flip-row mt-1">
+                  <button id="flip-horizontal" type="button" class="orient-chip" aria-pressed="false" data-i18n="ins.flipH">Lật ngang</button>
+                  <button id="flip-vertical" type="button" class="orient-chip" aria-pressed="false" data-i18n="ins.flipV">Lật dọc</button>
+                </div>
               </div>
-              <label class="rp-switch" for="watermark-enabled">
-                <input id="watermark-enabled" type="checkbox" />
-                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                <span data-i18n="tf.wm.enable">Bật Watermark</span>
+
+              <label class="row-between pt-1 cursor-pointer" for="auto-trim">
+                <span class="text-xs-semibold" data-i18n="tf.trim.title">Tự cắt viền thừa (Auto-Trim)</span>
+                <span class="rp-switch">
+                  <input id="auto-trim" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
               </label>
             </div>
+          </div>
 
-            <div id="watermark-panel" class="wm-split-grid hidden">
-              <div class="stack-lg">
-                <div class="grid-2">
-                  <div class="field">
-                    <label for="wm-mode" class="field-label" data-i18n="tf.wm.mode">Loại dấu</label>
-                    <select id="wm-mode" class="rp-native-select">
-                      <option value="text" data-i18n="tf.wm.modeText">Chữ (Text)</option>
-                      <option value="image" data-i18n="tf.wm.modeImage">Ảnh Logo</option>
-                    </select>
-                  </div>
+          <!-- Accordion 3: Watermark (Inline Quick Switch) -->
+          <div class="rp-acc" data-open="false" data-acc="watermark">
+            <div class="rp-acc-trigger rp-acc-trigger-split">
+              <button type="button" class="rp-acc-inner-btn" data-acc-inner="watermark">
+                <span class="rp-acc-title" data-i18n="ins.wm">Watermark</span>
+              </button>
+              <div class="rp-acc-right">
+                <label class="rp-switch" for="watermark-enabled" data-i18n-title="ins.wmToggleTitle" title="Bật / tắt Watermark nhanh">
+                  <input id="watermark-enabled" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </label>
+                <button type="button" class="rp-acc-chevron-btn" data-acc-inner="watermark" data-i18n-aria="ins.wmOpenAria" aria-label="Mở cài đặt Watermark">
+                  <svg class="rp-acc-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="rp-acc-body">
+              <div id="watermark-panel" class="stack-md">
+                <div class="field">
+                  <label for="wm-mode" class="field-label" data-i18n="tf.wm.mode">Loại dấu</label>
+                  <select id="wm-mode" class="rp-native-select">
+                    <option value="text" data-i18n="tf.wm.modeText">Chữ (Text)</option>
+                    <option value="image" data-i18n="tf.wm.modeImage">Ảnh Logo</option>
+                  </select>
+                </div>
 
-                  <div id="wm-text-wrap" class="field">
-                    <label for="wm-text" class="field-label" data-i18n="tf.wm.textLabel">Nội dung chữ</label>
-                    <input id="wm-text" type="text" value="© RustPix" placeholder="© RustPix" class="input" />
-                  </div>
+                <div id="wm-text-wrap" class="field">
+                  <label for="wm-text" class="field-label" data-i18n="tf.wm.textLabel">Nội dung chữ</label>
+                  <input id="wm-text" type="text" value="© RustPix" placeholder="© RustPix" class="input" />
+                </div>
 
-                  <div id="wm-image-wrap" class="field hidden">
-                    <span class="field-label" data-i18n="tf.wm.logoLabel">File logo PNG / WebP</span>
-                    <div class="inline-group">
-                      <button id="btn-pick-wm" type="button" class="btn" data-i18n="tf.wm.pickLogo">Chọn logo</button>
-                      <span id="wm-image-label" class="truncate text-xs-muted" data-i18n="tf.wm.noLogo">Chưa chọn ảnh</span>
-                    </div>
+                <div id="wm-image-wrap" class="field hidden">
+                  <span class="field-label" data-i18n="tf.wm.logoLabel">File logo PNG / WebP</span>
+                  <div class="inline-group">
+                    <button id="btn-pick-wm" type="button" class="btn btn-sm" data-i18n="tf.wm.pickLogo">Chọn logo</button>
+                    <span id="wm-image-label" class="truncate text-xs-muted" data-i18n="tf.wm.noLogo">Chưa chọn ảnh</span>
                   </div>
                 </div>
 
@@ -456,28 +390,24 @@
                       <label for="wm-opacity" data-i18n="tf.wm.opacity">Độ mờ</label>
                       <span id="wm-opacity-val" class="tabular-nums text-accent">45%</span>
                     </div>
-                    <input id="wm-opacity" type="range" min="1" max="100" value="45" class="range-slider mt-2" />
+                    <input id="wm-opacity" type="range" min="1" max="100" value="45" class="range-slider mt-1" />
                   </div>
-
                   <div class="field">
                     <div class="field-label">
                       <label for="wm-scale" data-i18n="tf.wm.scale">Tỷ lệ</label>
                       <span id="wm-scale-val" class="tabular-nums text-accent">18%</span>
                     </div>
-                    <input id="wm-scale" type="range" min="5" max="50" value="18" class="range-slider mt-2" />
+                    <input id="wm-scale" type="range" min="5" max="50" value="18" class="range-slider mt-1" />
                   </div>
-
                   <div class="field">
                     <div class="field-label">
                       <label for="wm-margin" data-i18n="tf.wm.margin">Lề (px)</label>
                       <span id="wm-margin-val" class="tabular-nums text-accent">24px</span>
                     </div>
-                    <input id="wm-margin" type="range" min="0" max="200" step="2" value="24" class="range-slider mt-2" />
+                    <input id="wm-margin" type="range" min="0" max="200" step="2" value="24" class="range-slider mt-1" />
                   </div>
                 </div>
-              </div>
 
-              <div class="stack-md">
                 <div class="field">
                   <div class="wm-preview-head">
                     <span class="field-label" data-i18n="tf.wm.posLabel">Vị trí đặt dấu</span>
@@ -497,49 +427,41 @@
                   </div>
                 </div>
 
-                <div class="wm-preview-stage wm-bg-dark" id="wm-preview-stage">
+                <div class="wm-preview-stage wm-preview-stage-compact wm-bg-dark" id="wm-preview-stage">
                   <div id="wm-preview-stamp" class="wm-preview-stamp">© RustPix</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Card 3: Color, Metadata & Codec -->
-          <div id="card-color-codec" class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="tf.color.title">Màu sắc, Metadata &amp; Codec</h3>
-                <p class="card-desc" data-i18n="tf.color.desc">Tinh chỉnh không gian màu ICC, thông tin bản quyền, Oxipng và màu nền ghép JPEG.</p>
-              </div>
-            </div>
-
-            <div class="grid-2 mb-3">
-              <label class="rp-switch-card" for="normalize-srgb">
-                <span>
-                  <span class="check-title" data-i18n="tf.srgb.title">Chuẩn hóa sRGB (LittleCMS2)</span>
-                  <span class="check-sub" data-i18n="tf.srgb.sub">Chuyển Display P3, Adobe RGB về sRGB chuẩn web, giữ nguyên kênh trong suốt.</span>
-                </span>
+          <!-- Accordion 4: Color, Metadata & Codec -->
+          <div class="rp-acc" data-open="false" data-acc="color">
+            <button type="button" class="rp-acc-trigger">
+              <span class="rp-acc-title" data-i18n="ins.color">Màu sắc &amp; Codec</span>
+              <span class="rp-acc-right">
+                <span id="badge-color" class="badge badge-neutral tabular-nums">sRGB · PNG L2</span>
+                <svg class="rp-acc-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </span>
+            </button>
+            <div class="rp-acc-body stack-md">
+              <label class="row-between cursor-pointer" for="normalize-srgb">
+                <span class="text-xs-semibold" data-i18n="tf.srgb.title">Chuẩn hóa sRGB (LittleCMS2)</span>
                 <span class="rp-switch">
                   <input id="normalize-srgb" type="checkbox" checked />
                   <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
                 </span>
               </label>
 
-              <label class="rp-switch-card" for="preserve-copyright">
-                <span>
-                  <span class="check-title" data-i18n="tf.copy.title">Giữ Copyright / Tác giả</span>
-                  <span class="check-sub" data-i18n="tf.copy.sub">Bảo toàn thông tin Artist &amp; Copyright vào JPEG COM, PNG tEXt và SVG metadata.</span>
-                </span>
+              <label class="row-between cursor-pointer" for="preserve-copyright">
+                <span class="text-xs-semibold" data-i18n="tf.copy.title">Giữ Copyright / Tác giả</span>
                 <span class="rp-switch">
                   <input id="preserve-copyright" type="checkbox" />
                   <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
                 </span>
               </label>
-            </div>
 
-            <div class="grid-2">
-              <div class="card subcard-alt">
-                <div class="field-label mb-2">
+              <div class="field pt-1">
+                <div class="field-label">
                   <label for="png-preset-slider" data-i18n="tf.png.label">Mức nén Oxipng (0–6)</label>
                   <span id="png-preset-val" class="badge badge-info tabular-nums">Mức 2</span>
                 </div>
@@ -550,30 +472,49 @@
                 </div>
               </div>
 
-              <div class="card subcard-alt">
-                <div class="field">
-                  <label for="jpeg-bg-color" class="field-label" data-i18n="tf.bg.label">Nền ghép PNG → JPEG</label>
-                  <div class="inline-group flex-wrap">
-                    <input id="jpeg-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Pick matte color" />
-                    <input id="jpeg-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums w-86" />
-                    <button type="button" class="quick-chip-btn bg-quick-btn" data-color="#FFFFFF" data-i18n="tf.bg.white">Trắng</button>
-                    <button type="button" class="quick-chip-btn bg-quick-btn" data-color="#000000" data-i18n="tf.bg.black">Đen</button>
-                  </div>
+              <div class="field pt-1">
+                <label for="jpeg-bg-color" class="field-label" data-i18n="tf.bg.label">Nền ghép PNG → JPEG</label>
+                <div class="inline-group flex-wrap">
+                  <input id="jpeg-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Pick matte color" />
+                  <input id="jpeg-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input input-sm tabular-nums w-86" />
+                  <button type="button" class="quick-chip-btn bg-quick-btn" data-color="#FFFFFF" data-i18n="tf.bg.white">Trắng</button>
+                  <button type="button" class="quick-chip-btn bg-quick-btn" data-color="#000000" data-i18n="tf.bg.black">Đen</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Card 4: Output File Naming, Folder Structure & srcset -->
-          <div id="card-output-rules" class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="tf.out.title">Quy tắc xuất file &amp; Responsive srcset</h3>
-                <p class="card-desc" data-i18n="tf.out.desc">Định dạng tên đầu ra, bảo toàn cây thư mục con và xuất thêm bộ ảnh đa kích thước.</p>
+          <!-- Accordion 5: Output Destination, Naming & srcset -->
+          <div class="rp-acc" data-open="true" data-acc="output">
+            <button type="button" class="rp-acc-trigger">
+              <span class="rp-acc-title" data-i18n="ins.out">Đầu ra &amp; Tên file</span>
+              <span class="rp-acc-right">
+                <span id="badge-out" class="badge badge-success" data-i18n="ins.outDedicated">Thư mục riêng</span>
+                <svg class="rp-acc-chevron" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </span>
+            </button>
+            <div class="rp-acc-body stack-md">
+              <div class="field">
+                <label for="save-mode-select" class="field-label" data-i18n="opt.saveMode">Cách lưu đầu ra</label>
+                <select id="save-mode-select" class="rp-native-select">
+                  <option value="dedicated" data-i18n="opt.save.dedicated">Thư mục đầu ra riêng (Tách biệt)</option>
+                  <option value="sibling" data-i18n="opt.save.sibling">Thư mục ngang cấp (&lt;tên&gt;_optimized/)</option>
+                  <option value="overwrite" data-i18n="opt.save.overwrite">Ghi đè trực tiếp file gốc</option>
+                </select>
               </div>
-            </div>
 
-            <div class="grid-2 mb-4">
+              <div id="custom-dir-inline" class="inline-group flex-wrap">
+                <code id="custom-dir-inline-label" class="mono-chip flex-1-min truncate">RustPix_Output/</code>
+                <button id="btn-pick-output-dir-inline" type="button" class="btn btn-sm" data-i18n="opt.changeFolder">Đổi</button>
+                <button id="btn-open-output-dir-inline" type="button" class="btn btn-sm" data-i18n="opt.open">Mở</button>
+                <button id="btn-clear-output-dir-inline" type="button" class="btn btn-sm hidden" data-i18n="opt.resetDir">Mặc định</button>
+              </div>
+
+              <div id="overwrite-warning-box" class="rp-alert rp-alert-danger hidden">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                <span><strong data-i18n="opt.overwriteWarn.bold">Ghi đè trực tiếp file gốc</strong><span data-i18n="opt.overwriteWarn.suffix"> — ảnh sau khi tối ưu sẽ thay thế file ban đầu.</span></span>
+              </div>
+
               <div class="field">
                 <label for="rename-pattern" class="field-label" data-i18n="tf.rename.label">Mẫu tên file ({name}, {w}, {h}, {fmt})</label>
                 <input id="rename-pattern" type="text" value="{name}" placeholder="{name}" class="input" />
@@ -584,10 +525,9 @@
                 </div>
               </div>
 
-              <label id="tree-switch-card" class="rp-switch-card" for="preserve-folder-structure">
-                <span>
-                  <span class="check-title" data-i18n="tf.tree.title">Giữ cây thư mục con</span>
-                  <span class="check-sub" data-i18n="tf.tree.sub">Bảo toàn cấu trúc thư mục khi xuất vào thư mục đích tùy chọn.</span>
+              <label id="tree-switch-card" class="row-between cursor-pointer pt-1" for="preserve-folder-structure">
+                <span class="flex-1-min">
+                  <span class="text-xs-semibold" data-i18n="tf.tree.title">Giữ cây thư mục con</span>
                   <span id="tree-overwrite-hint" class="field-hint field-hint-warn hidden" data-i18n="tf.tree.overwriteHint">Không áp dụng khi đang bật chế độ Ghi đè file gốc.</span>
                 </span>
                 <span class="rp-switch">
@@ -595,44 +535,214 @@
                   <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
                 </span>
               </label>
-            </div>
 
-            <div class="card-sub-divider stack-md">
-              <div class="row-between">
-                <div>
-                  <div class="check-title" data-i18n="tf.srcset.title">Xuất bộ ảnh đa kích thước (Responsive srcset)</div>
-                  <p class="card-desc"><span data-i18n="tf.srcset.descBefore">Tự động xuất thêm các phiên bản chiều rộng nhỏ hơn để nhúng HTML </span><code>srcset</code>.</p>
-                </div>
-                <label class="rp-switch" for="srcset-enabled">
-                  <input id="srcset-enabled" type="checkbox" />
-                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                  <span data-i18n="tf.srcset.enable">Bật srcset</span>
+              <div class="card-sub-divider stack-xs">
+                <label class="row-between cursor-pointer" for="srcset-enabled">
+                  <span class="text-xs-semibold" data-i18n="tf.srcset.enable">Xuất thêm Responsive srcset</span>
+                  <span class="rp-switch">
+                    <input id="srcset-enabled" type="checkbox" />
+                    <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                  </span>
                 </label>
-              </div>
-
-              <div class="inline-group flex-wrap">
-                <input id="srcset-widths" type="text" value="480, 768, 1200" placeholder="480, 768, 1200" class="input tabular-nums max-w-340" aria-label="srcset widths" />
-                <button type="button" class="quick-chip-btn srcset-quick-btn" data-widths="480, 768, 1200" data-i18n="tf.srcset.blog">Blog (480, 768, 1200)</button>
-                <button type="button" class="quick-chip-btn srcset-quick-btn" data-widths="320, 640, 1024, 1600" data-i18n="tf.srcset.full">Full Web (320..1600)</button>
+                <input id="srcset-widths" type="text" value="480, 768, 1200" placeholder="480, 768, 1200" class="input input-sm tabular-nums" aria-label="srcset widths" />
+                <div class="inline-group gap-1h flex-wrap">
+                  <button type="button" class="quick-chip-btn srcset-quick-btn" data-widths="480, 768, 1200" data-i18n="tf.srcset.blog">Blog (480, 768, 1200)</button>
+                  <button type="button" class="quick-chip-btn srcset-quick-btn" data-widths="320, 640, 1024, 1600" data-i18n="tf.srcset.full">Full Web (320..1600)</button>
+                </div>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </aside>
+    </main>
 
-        <!-- ===============================================================
-             VIEW 3: STANDALONE TOOLS (Favicon Generator & EXIF Inspector)
-             =============================================================== -->
-        <section id="view-tools" class="view-panel custom-scrollbar hidden">
-          <div class="card">
-            <div class="card-header">
+    <!-- =================================================================
+         VIEW 2: AUTOMATION (Balanced 2-Column Layout)
+         ================================================================= -->
+    <main id="view-automation" class="view-panel studio-scroll-view custom-scrollbar hidden">
+      <div class="two-col-view">
+        <!-- Watch Folder Card -->
+        <div class="card stack-lg">
+          <div class="card-header mb-0">
+            <div>
+              <h3 class="card-title" data-i18n="auto.watch.title">Watch Folder chạy ngầm</h3>
+              <p class="card-desc" data-i18n="auto.watch.desc">Tự động phát hiện và nén mọi ảnh mới thêm vào thư mục giám sát (tự khởi chạy khi mở app).</p>
+            </div>
+            <label class="rp-switch" for="watch-enabled">
+              <input id="watch-enabled" type="checkbox" />
+              <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+            </label>
+          </div>
+
+          <div class="field">
+            <span class="field-label" data-i18n="auto.watch.pick">Thư mục giám sát</span>
+            <div class="inline-group">
+              <code id="watch-folder-path" class="mono-chip flex-1-min truncate" data-i18n="auto.watch.noFolder">Chưa chọn thư mục</code>
+              <button id="btn-pick-watch" type="button" class="btn btn-sm" data-i18n="auto.watch.pick">Chọn thư mục</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="watch-preset-select" class="field-label" data-i18n="auto.watch.presetLabel">Cấu hình áp dụng cho Watch Folder</label>
+            <select id="watch-preset-select" class="rp-native-select">
+              <option value="" data-i18n="auto.profile.workspace">Theo cấu hình Workspace hiện tại</option>
+            </select>
+            <span class="field-hint" data-i18n="auto.watch.presetHint">Ghim 1 Preset cố định để thao tác nháp trên Workspace không ảnh hưởng Watch Folder.</span>
+          </div>
+
+          <div class="field">
+            <span class="field-label" data-i18n="auto.watch.outDirLabel">Thư mục xuất riêng cho Watch (tùy chọn)</span>
+            <div class="inline-group flex-wrap">
+              <code id="watch-output-dir-path" class="mono-chip flex-1-min truncate" data-i18n="auto.watch.outDefault">Theo chế độ đầu ra của Profile</code>
+              <button id="btn-pick-watch-out" type="button" class="btn btn-sm" data-i18n="auto.watch.pickOut">Đổi</button>
+              <button id="btn-clear-watch-out" type="button" class="btn btn-sm hidden" data-i18n="auto.watch.clearOut">Mặc định</button>
+            </div>
+          </div>
+
+          <div class="card-sub-divider row-between">
+            <div id="watch-status-badge" class="text-xs-secondary" data-i18n="auto.watch.waiting">Chờ kích hoạt</div>
+            <label class="rp-checkbox" for="watch-recursive">
+              <input id="watch-recursive" type="checkbox" checked />
+              <span class="rp-checkbox-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </span>
+              <span data-i18n="auto.watch.recursive">Quét cả thư mục con</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Local HTTP API Card -->
+        <div class="card stack-lg">
+          <div class="card-header mb-0">
+            <div>
+              <h3 class="card-title" data-i18n="auto.api.title">Local HTTP API</h3>
+              <p class="card-desc" data-i18n="auto.api.desc">Mở server nội bộ để các công cụ, script hoặc ứng dụng khác gọi nén ảnh tự động.</p>
+            </div>
+            <label class="rp-switch" for="api-enabled">
+              <input id="api-enabled" type="checkbox" />
+              <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+            </label>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="api-port" class="field-label" data-i18n="auto.api.port">Port</label>
+              <input id="api-port" type="number" min="1024" max="65535" value="3845" class="input tabular-nums" />
+            </div>
+            <div class="field grid-col-span-2">
+              <label for="api-preset-select" class="field-label" data-i18n="auto.api.presetLabel">Cấu hình mặc định cho HTTP API</label>
+              <select id="api-preset-select" class="rp-native-select">
+                <option value="" data-i18n="auto.profile.workspace">Theo cấu hình Workspace hiện tại</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="inline-group flex-wrap">
+            <code id="api-url-display" class="mono-chip text-info flex-1-min truncate">http://127.0.0.1:3845/optimize</code>
+            <button id="btn-copy-api-url" type="button" class="btn btn-sm" data-i18n="auto.api.copyUrl">Copy URL</button>
+            <button id="btn-test-api" type="button" class="btn btn-sm" data-i18n="auto.api.test">Kiểm tra /health</button>
+          </div>
+
+          <div class="field">
+            <span class="field-label" data-i18n="auto.api.tokenLabel">Bearer Token</span>
+            <div class="inline-group flex-wrap">
+              <code id="api-token-display" class="mono-chip flex-1-min truncate" data-i18n="auto.api.tokenEmpty">Tự tạo khi kích hoạt API</code>
+              <button id="btn-toggle-api-token" type="button" class="btn btn-sm" data-i18n="auto.api.show">Hiện</button>
+              <button id="btn-copy-api-token" type="button" class="btn btn-sm" data-i18n="auto.api.copyToken">Copy</button>
+              <button id="btn-regen-api-token" type="button" class="btn btn-sm btn-danger-soft" data-i18n="auto.api.regen">Tạo lại</button>
+            </div>
+          </div>
+
+          <label class="rp-switch-card" for="api-allow-paths">
+            <span>
+              <span class="check-title" data-i18n="auto.api.allowPathsTitle">Cho phép endpoint /optimize-paths (đọc/ghi file trên đĩa)</span>
+              <span class="check-sub" data-i18n="auto.api.allowPathsSub">Chỉ bật cho script nội bộ tin cậy; ưu tiên gửi multipart POST /optimize.</span>
+            </span>
+            <span class="rp-switch">
+              <input id="api-allow-paths" type="checkbox" />
+              <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+            </span>
+          </label>
+
+          <div id="api-status-badge" class="text-xs-secondary" data-i18n="auto.api.off">Đang tắt</div>
+
+          <div class="stack-xs">
+            <div class="code-snippet-box">
+              <code id="api-curl-binary">curl -X POST "http://127.0.0.1:3845/optimize?format=webp&amp;quality=80" -H "Authorization: Bearer &lt;TOKEN&gt;" --data-binary "@photo.jpg" -o out.webp</code>
+              <button id="btn-copy-curl-binary" type="button" class="btn btn-sm" data-i18n="auto.copy">Copy</button>
+            </div>
+            <div class="code-snippet-box">
+              <code id="api-curl-paths">curl -X POST "http://127.0.0.1:3845/optimize-paths" -H "Authorization: Bearer &lt;TOKEN&gt;" -H "Content-Type: application/json" -d "{\"paths\":[\"D:/images\"]}"</code>
+              <button id="btn-copy-curl-paths" type="button" class="btn btn-sm" data-i18n="auto.copy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================
+         VIEW 3: STANDALONE TOOLS (Categorized Sub-Pages · 2 Tools / Page)
+         ================================================================= -->
+    <main id="view-tools" class="view-panel studio-scroll-view custom-scrollbar hidden">
+      <div class="tools-shell">
+        <div class="tools-subnav-wrap">
+          <div class="tools-subnav" role="tablist" data-i18n-aria="tools.nav.aria" aria-label="Nhóm công cụ">
+            <button type="button" class="tools-subtab active" role="tab" data-tool-tab="web" aria-selected="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18" />
+              </svg>
+              <span data-i18n="tools.nav.web">Web &amp; Dev</span>
+              <span class="tools-subtab-count tabular-nums">2</span>
+            </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="privacy" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4z" />
+              </svg>
+              <span data-i18n="tools.nav.privacy">Bảo mật &amp; Metadata</span>
+              <span class="tools-subtab-count tabular-nums">2</span>
+            </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="design" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 000 18h1.5a2.5 2.5 0 002.4-3.2c-.3-1 .4-1.8 1.4-1.8H19a3 3 0 002-5.2A9 9 0 0012 3z" />
+              </svg>
+              <span data-i18n="tools.nav.design">Thiết kế &amp; Social</span>
+              <span class="tools-subtab-count tabular-nums">2</span>
+            </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="compose" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="8" height="8" rx="1.5" />
+                <rect x="13" y="3" width="8" height="8" rx="1.5" />
+                <rect x="3" y="13" width="8" height="8" rx="1.5" />
+                <rect x="13" y="13" width="8" height="8" rx="1.5" />
+              </svg>
+              <span data-i18n="tools.nav.compose">Đóng gói &amp; Ghép ảnh</span>
+              <span class="tools-subtab-count tabular-nums">2</span>
+            </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="ai" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3zM5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9L5 18zM19 16l1 2.2 2.2 1-2.2 1L19 22.4l-1-2.2-2.2-1 2.2-1L19 16z" />
+              </svg>
+              <span data-i18n="tools.nav.ai">AI Studio</span>
+              <span class="tools-subtab-count tabular-nums">2</span>
+            </button>
+          </div>
+          <p id="tools-subpage-desc" class="tools-subpage-desc" data-i18n="tools.nav.webDesc">
+            Tạo bộ Favicon/PWA và chuyển đổi ảnh thành chuỗi Data URI Base64 / CSS / &lt;img&gt;.
+          </p>
+        </div>
+
+        <!-- Sub-page 1: Web & Dev -->
+        <section class="tools-subpage two-col-view" role="tabpanel" data-tool-panel="web">
+          <!-- Favicon Generator -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
               <div>
                 <h3 class="card-title" data-i18n="tf.fav.title">Tạo bộ Favicon &amp; App Icon (Web / PWA)</h3>
                 <p class="card-desc"><span data-i18n="tf.fav.descPrefix">Công cụ độc lập (không phụ thuộc cấu hình nén): chọn logo để xuất bộ </span><code>favicon.ico</code> (16/32/48px), <code>apple-touch-icon.png</code>, <code>192/512px</code><span data-i18n="tf.fav.descAnd"> và </span><code>site.webmanifest</code>.</p>
               </div>
-              <button id="btn-gen-favicon" type="button" class="btn btn-primary" data-i18n="tf.fav.btn">Chọn ảnh &amp; Tạo Favicon</button>
             </div>
 
-            <div class="grid-3 mb-3">
+            <div class="grid-2">
               <div class="field">
                 <label for="fav-app-name" class="field-label" data-i18n="tools.fav.appNameLabel">Tên ứng dụng (Manifest)</label>
                 <input id="fav-app-name" type="text" class="input" data-i18n-placeholder="tools.fav.appNamePh" placeholder="Tự lấy từ tên file ảnh" />
@@ -640,21 +750,23 @@
 
               <div class="field">
                 <label for="fav-theme-color" class="field-label" data-i18n="tools.fav.themeColorLabel">Màu chủ đạo (theme_color)</label>
-                <div class="inline-group flex-wrap">
+                <div class="inline-group">
                   <input id="fav-theme-picker" type="color" value="#C2410C" class="color-swatch-input" aria-label="Pick manifest theme color" />
-                  <input id="fav-theme-color" type="text" value="#C2410C" maxlength="7" class="input tabular-nums w-94" />
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="field-label" data-i18n="tools.fav.outDirLabel">Thư mục xuất riêng</span>
-                <div class="inline-group flex-wrap">
-                  <button id="btn-pick-fav-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn thư mục</button>
-                  <code id="fav-output-dir-label" class="mono-chip truncate max-w-260" data-i18n="tools.fav.defaultDir">Cạnh file ảnh nguồn (/rustpix_favicons)</code>
-                  <button id="btn-clear-fav-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
+                  <input id="fav-theme-color" type="text" value="#C2410C" maxlength="7" class="input tabular-nums flex-1-min" />
                 </div>
               </div>
             </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="tools.fav.outDirLabel">Thư mục xuất riêng</span>
+              <div class="inline-group flex-wrap">
+                <code id="fav-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.fav.defaultDir">Cạnh file ảnh nguồn (/rustpix_favicons)</code>
+                <button id="btn-pick-fav-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
+                <button id="btn-clear-fav-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
+              </div>
+            </div>
+
+            <button id="btn-gen-favicon" type="button" class="btn btn-primary w-full" data-i18n="tf.fav.btn">Chọn ảnh &amp; Tạo Favicon</button>
 
             <div id="favicon-result" class="hidden stack-md">
               <div class="row-between">
@@ -668,180 +780,438 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-header mb-0 align-center">
+          <!-- Base64 / CSS Data URI Generator -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title" data-i18n="tools.embed.title">Xuất Data URI Base64 / CSS / HTML</h3>
+                <p class="card-desc" data-i18n="tools.embed.desc">Chuyển ảnh hoặc SVG sạch thành chuỗi Base64 nhúng trực tiếp vào CSS background hoặc thẻ &lt;img&gt;.</p>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="field">
+                <label for="embed-format" class="field-label" data-i18n="tools.embed.format">Định dạng nhúng</label>
+                <select id="embed-format" class="rp-native-select">
+                  <option value="webp">WebP</option>
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="original" data-i18n="tools.embed.fmtOriginal">Giữ định dạng gốc</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="embed-max-width" class="field-label" data-i18n="tools.embed.maxW">Chiều rộng tối đa (px)</label>
+                <input id="embed-max-width" type="number" min="8" step="8" class="input tabular-nums" data-i18n-placeholder="tools.embed.maxWPh" placeholder="Giữ nguyên (hoặc vd: 64)" />
+              </div>
+
+              <div class="field">
+                <div class="field-label">
+                  <label for="embed-quality" data-i18n="tools.embed.quality">Chất lượng</label>
+                  <span id="embed-quality-val" class="tabular-nums text-accent">82%</span>
+                </div>
+                <input id="embed-quality" type="range" min="10" max="100" value="82" class="range-slider mt-1" />
+              </div>
+            </div>
+
+            <button id="btn-gen-embed" type="button" class="btn btn-primary w-full" data-i18n="tools.embed.btn">Chọn ảnh &amp; Tạo mã nhúng</button>
+
+            <div id="embed-result" class="hidden stack-md">
+              <div class="row-between">
+                <span id="embed-stats-text" class="text-xs-secondary tabular-nums"></span>
+                <div class="inline-group flex-wrap">
+                  <button id="btn-copy-embed-uri" type="button" class="btn btn-sm" data-i18n="tools.embed.copyDataUri">Copy Data URI</button>
+                  <button id="btn-copy-embed-css" type="button" class="btn btn-sm" data-i18n="tools.embed.copyCss">Copy CSS</button>
+                  <button id="btn-copy-embed-html" type="button" class="btn btn-sm" data-i18n="tools.embed.copyHtml">Copy &lt;img&gt;</button>
+                </div>
+              </div>
+              <pre id="embed-preview-code" class="snippet-pre"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sub-page 2: Privacy & Metadata -->
+        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="privacy">
+          <!-- Quick EXIF / GPS Inspector -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
               <div>
                 <h3 class="card-title" data-i18n="tools.exif.title">Kiểm tra Metadata / EXIF &amp; GPS nhanh</h3>
                 <p class="card-desc" data-i18n="tools.exif.desc">Soi trực tiếp thông số máy ảnh, hồ sơ màu ICC và tọa độ GPS từ file bất kỳ mà không đưa vào hàng đợi nén.</p>
               </div>
-              <button id="btn-pick-exif-file" type="button" class="btn" data-i18n="tools.exif.btn">Chọn ảnh để kiểm tra</button>
             </div>
-          </div>
-        </section>
 
-        <!-- ===============================================================
-             VIEW 4: AUTOMATION (Watch Folder & Local HTTP API)
-             =============================================================== -->
-        <section id="view-automation" class="view-panel custom-scrollbar hidden">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="auto.watch.title">Watch Folder chạy ngầm</h3>
-                <p class="card-desc" data-i18n="auto.watch.desc">Tự động phát hiện và nén mọi ảnh mới thêm vào thư mục giám sát (tự khởi chạy khi mở app).</p>
+            <div class="card subcard-alt stack-xs">
+              <div class="row-between">
+                <span class="text-xs-muted" data-i18n="exif.kFormat">Định dạng</span>
+                <strong class="text-xs-strong">JPEG · PNG · WebP · AVIF · HEIC · TIFF</strong>
               </div>
-              <label class="rp-switch" for="watch-enabled">
-                <input id="watch-enabled" type="checkbox" />
-                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                <span data-i18n="auto.watch.enable">Kích hoạt Watch Folder</span>
-              </label>
-            </div>
-
-            <div class="inline-group flex-wrap gap-2h mb-3">
-              <button id="btn-pick-watch" type="button" class="btn btn-sm" data-i18n="auto.watch.pick">Chọn thư mục giám sát</button>
-              <code id="watch-folder-path" class="mono-chip truncate max-w-460" data-i18n="auto.watch.noFolder">Chưa chọn thư mục</code>
-              <label class="rp-checkbox" for="watch-recursive">
-                <input id="watch-recursive" type="checkbox" checked />
-                <span class="rp-checkbox-box">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </span>
-                <span data-i18n="auto.watch.recursive">Quét cả thư mục con</span>
-              </label>
-            </div>
-
-            <div class="grid-2 mb-3">
-              <div class="field">
-                <label for="watch-preset-select" class="field-label" data-i18n="auto.watch.presetLabel">Cấu hình áp dụng cho Watch Folder</label>
-                <select id="watch-preset-select" class="rp-native-select">
-                  <option value="" data-i18n="auto.profile.workspace">Theo cấu hình Workspace hiện tại</option>
-                </select>
-                <span class="field-hint" data-i18n="auto.watch.presetHint">Ghim 1 Preset cố định để thao tác nháp trên Workspace không ảnh hưởng Watch Folder.</span>
-              </div>
-
-              <div class="field">
-                <span class="field-label" data-i18n="auto.watch.outDirLabel">Thư mục xuất riêng cho Watch (tùy chọn)</span>
-                <div class="inline-group flex-wrap">
-                  <button id="btn-pick-watch-out" type="button" class="btn btn-sm" data-i18n="auto.watch.pickOut">Chọn thư mục xuất</button>
-                  <code id="watch-output-dir-path" class="mono-chip truncate max-w-340" data-i18n="auto.watch.outDefault">Theo chế độ đầu ra của Profile</code>
-                  <button id="btn-clear-watch-out" type="button" class="btn btn-sm hidden" data-i18n="auto.watch.clearOut">Mặc định</button>
-                </div>
+              <div class="row-between">
+                <span class="text-xs-muted">Privacy</span>
+                <span class="badge badge-warn">GPS Check</span>
               </div>
             </div>
 
-            <div id="watch-status-badge" class="text-sm-secondary" data-i18n="auto.watch.waiting">Chờ kích hoạt</div>
+            <button id="btn-pick-exif-file" type="button" class="btn btn-primary w-full" data-i18n="tools.exif.btn">Chọn ảnh để kiểm tra</button>
           </div>
 
-          <div class="card">
-            <div class="card-header">
+          <!-- Lossless Metadata Stripper -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
               <div>
-                <h3 class="card-title" data-i18n="auto.api.title">Local HTTP API</h3>
-                <p class="card-desc" data-i18n="auto.api.desc">Mở server nội bộ để các công cụ, script hoặc ứng dụng khác gọi nén ảnh tự động.</p>
+                <h3 class="card-title" data-i18n="tools.strip.title">Xóa sạch Metadata Lossless</h3>
+                <p class="card-desc" data-i18n="tools.strip.desc">Xóa EXIF, GPS, XMP, IPTC, Comment khỏi JPEG/PNG/WebP ở mức container nhị phân — giữ nguyên 100% chất lượng pixel gốc.</p>
               </div>
-              <label class="rp-switch" for="api-enabled">
-                <input id="api-enabled" type="checkbox" />
-                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                <span data-i18n="auto.api.enable">Mở HTTP API</span>
-              </label>
             </div>
 
-            <div class="inline-group flex-wrap gap-2h mb-3">
-              <label for="api-port" class="text-sm-semibold" data-i18n="auto.api.port">Port:</label>
-              <input id="api-port" type="number" min="1024" max="65535" value="3845" class="input input-sm tabular-nums w-96" />
-              <code id="api-url-display" class="mono-chip text-info">http://127.0.0.1:3845/optimize</code>
-              <button id="btn-copy-api-url" type="button" class="btn btn-sm" data-i18n="auto.api.copyUrl">Copy URL</button>
-              <button id="btn-test-api" type="button" class="btn btn-sm" data-i18n="auto.api.test">Kiểm tra /health</button>
-            </div>
-
-            <div class="field mb-3 max-w-340">
-              <label for="api-preset-select" class="field-label" data-i18n="auto.api.presetLabel">Cấu hình mặc định cho HTTP API</label>
-              <select id="api-preset-select" class="rp-native-select">
-                <option value="" data-i18n="auto.profile.workspace">Theo cấu hình Workspace hiện tại</option>
+            <div class="field">
+              <label for="strip-mode" class="field-label" data-i18n="tools.strip.modeLabel">Chế độ lưu</label>
+              <select id="strip-mode" class="rp-native-select">
+                <option value="copy" data-i18n="tools.strip.modeCopy">Tạo bản sao sạch (_clean)</option>
+                <option value="overwrite" data-i18n="tools.strip.modeOverwrite">Ghi đè trực tiếp file gốc</option>
               </select>
             </div>
 
-            <div class="api-token-row">
-              <span class="text-sm-semibold shrink-0" data-i18n="auto.api.tokenLabel">Bearer Token:</span>
-              <code id="api-token-display" class="mono-chip truncate api-token-chip" data-i18n="auto.api.tokenEmpty">Tự tạo khi kích hoạt API</code>
-              <button id="btn-toggle-api-token" type="button" class="btn btn-sm" data-i18n="auto.api.show">Hiện</button>
-              <button id="btn-copy-api-token" type="button" class="btn btn-sm" data-i18n="auto.api.copyToken">Copy Token</button>
-              <button id="btn-regen-api-token" type="button" class="btn btn-sm btn-danger-soft" data-i18n="auto.api.regen">Tạo lại</button>
-            </div>
+            <button id="btn-strip-metadata" type="button" class="btn btn-warning-soft w-full" data-i18n="tools.strip.btn">Chọn ảnh &amp; Xóa Metadata</button>
 
-            <label class="rp-switch-card mb-3" for="api-allow-paths">
-              <span>
-                <span class="check-title" data-i18n="auto.api.allowPathsTitle">Cho phép endpoint /optimize-paths (đọc/ghi file trên đĩa)</span>
-                <span class="check-sub" data-i18n="auto.api.allowPathsSub">Chỉ bật cho script nội bộ tin cậy; ưu tiên gửi multipart POST /optimize.</span>
-              </span>
-              <span class="rp-switch">
-                <input id="api-allow-paths" type="checkbox" />
-                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-              </span>
-            </label>
-
-            <div id="api-status-badge" class="text-sm-secondary mb-4" data-i18n="auto.api.off">Đang tắt</div>
-
-            <div class="stack-sm">
-              <div class="code-snippet-box">
-                <code id="api-curl-binary">curl -X POST "http://127.0.0.1:3845/optimize?format=webp&amp;quality=80" -H "Authorization: Bearer &lt;TOKEN&gt;" --data-binary "@photo.jpg" -o out.webp</code>
-                <button id="btn-copy-curl-binary" type="button" class="btn btn-sm" data-i18n="auto.copy">Copy</button>
-              </div>
-              <div class="code-snippet-box">
-                <code id="api-curl-paths">curl -X POST "http://127.0.0.1:3845/optimize-paths" -H "Authorization: Bearer &lt;TOKEN&gt;" -H "Content-Type: application/json" -d "{\"paths\":[\"D:/images\"]}"</code>
-                <button id="btn-copy-curl-paths" type="button" class="btn btn-sm" data-i18n="auto.copy">Copy</button>
+            <div id="strip-result" class="tool-result-box hidden stack-md">
+              <div class="row-between">
+                <span id="strip-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-strip-file" type="button" class="btn btn-sm" data-i18n="tools.strip.openFile">Mở vị trí file</button>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- ===============================================================
-             VIEW 5: PRESETS
-             =============================================================== -->
-        <section id="view-presets" class="view-panel custom-scrollbar hidden">
-          <div class="card">
-            <div class="card-header">
+        <!-- Sub-page 3: Design & Social -->
+        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="design">
+          <!-- Social Media Kit Exporter -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
               <div>
-                <h3 class="card-title" data-i18n="pre.createTitle">Lưu cấu hình hiện tại thành Preset mới</h3>
-                <p class="card-desc" data-i18n="pre.createDesc">Dùng làm mẫu cho tác vụ thủ công, gắn riêng cho Watch Folder, HTTP API hoặc gọi qua CLI.</p>
+                <h3 class="card-title" data-i18n="tools.social.title">Bộ kích thước Mạng xã hội (Social Kit)</h3>
+                <p class="card-desc" data-i18n="tools.social.desc">Tự động crop tâm &amp; resize 4 chuẩn phổ biến: OG (1200×630), IG Square (1080×1080), Story/Reels (1080×1920), YouTube (1280×720).</p>
               </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="social-format" class="field-label" data-i18n="tools.social.format">Định dạng xuất</label>
+                <select id="social-format" class="rp-native-select">
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <div class="field-label">
+                  <label for="social-quality" data-i18n="tools.social.quality">Chất lượng</label>
+                  <span id="social-quality-val" class="tabular-nums text-accent">85%</span>
+                </div>
+                <input id="social-quality" type="range" min="30" max="100" value="85" class="range-slider mt-1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="tools.social.outDirLabel">Thư mục xuất</span>
               <div class="inline-group flex-wrap">
-                <button id="btn-export-presets" type="button" class="btn btn-sm" data-i18n="pre.export">Xuất Presets (.json)</button>
-                <button id="btn-import-presets" type="button" class="btn btn-sm" data-i18n="pre.import">Nhập Presets (.json)</button>
-                <input id="import-presets-file" type="file" accept=".json,application/json" class="hidden" />
+                <code id="social-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.social.defaultDir">Cạnh file ảnh nguồn (&lt;tên&gt;-social-kit/)</code>
+                <button id="btn-pick-social-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
+                <button id="btn-clear-social-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
               </div>
             </div>
-            <div class="inline-group preset-create-row">
-              <input id="new-preset-name" type="text" data-i18n-placeholder="pre.namePh" placeholder="Tên preset (vd: Ảnh sản phẩm WebP)" class="input preset-name-input" aria-label="Preset name" />
-              <input id="new-preset-desc" type="text" data-i18n-placeholder="pre.descPh" placeholder="Mô tả ngắn (tùy chọn)" class="input preset-desc-input" aria-label="Preset description" />
-              <button id="btn-save-preset" type="button" class="btn btn-primary" data-i18n="pre.save">Lưu Preset</button>
+
+            <button id="btn-gen-social" type="button" class="btn btn-primary w-full" data-i18n="tools.social.btn">Chọn ảnh &amp; Xuất bộ Social Kit</button>
+
+            <div id="social-result" class="hidden stack-md">
+              <div class="row-between">
+                <span id="social-result-text" class="text-xs-secondary"></span>
+                <div class="inline-group">
+                  <button id="btn-copy-social-meta" type="button" class="btn btn-sm" data-i18n="tools.social.copyMeta">Copy OG Meta HTML</button>
+                  <button id="btn-open-social-dir" type="button" class="btn btn-sm" data-i18n="tools.social.openDir">Mở thư mục</button>
+                </div>
+              </div>
+              <div id="social-kit-list" class="tool-result-box social-kit-list"></div>
             </div>
           </div>
 
-          <div id="preset-list" class="presets-grid"></div>
+          <!-- Color Palette Extractor -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title" data-i18n="tools.palette.title">Trích xuất Bảng màu (Palette)</h3>
+                <p class="card-desc" data-i18n="tools.palette.desc">Lấy tối đa 3–12 màu chủ đạo từ ảnh bằng ImageQuant kèm mã Hex, RGB, CSS Variables và Tailwind config.</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="palette-count" class="field-label" data-i18n="tools.palette.count">Số lượng màu</label>
+              <select id="palette-count" class="rp-native-select">
+                <option value="5">5</option>
+                <option value="6" selected>6</option>
+                <option value="8">8</option>
+                <option value="10">10</option>
+                <option value="12">12</option>
+              </select>
+            </div>
+
+            <button id="btn-extract-palette" type="button" class="btn btn-primary w-full" data-i18n="tools.palette.btn">Chọn ảnh &amp; Trích xuất màu</button>
+
+            <div id="palette-result" class="hidden stack-md">
+              <div id="palette-swatches" class="palette-swatches"></div>
+              <div class="inline-group flex-wrap">
+                <button id="btn-copy-palette-css" type="button" class="btn btn-sm" data-i18n="tools.palette.copyCss">Copy CSS Vars</button>
+                <button id="btn-copy-palette-tw" type="button" class="btn btn-sm" data-i18n="tools.palette.copyTw">Copy Tailwind</button>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <!-- ===============================================================
-             VIEW 6: SETTINGS
-             =============================================================== -->
-        <section id="view-settings" class="view-panel custom-scrollbar hidden">
-          <div class="card">
-            <div class="card-header mb-0 align-center">
+        <!-- Sub-page 4: Compose & PDF -->
+        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="compose">
+          <!-- Images to PDF Bundle -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
               <div>
-                <h3 class="card-title" data-i18n="set.theme.title">Giao diện (Light / Dark Mode)</h3>
-                <p class="card-desc"><span data-i18n="set.theme.descBefore">Tùy chọn được lưu trực tiếp trong </span><code>config.json</code><span data-i18n="set.theme.descAfter"> chuẩn 100% Portable.</span></p>
+                <h3 class="card-title" data-i18n="tools.pdf.title">Đóng gói Nhiều ảnh → PDF</h3>
+                <p class="card-desc" data-i18n="tools.pdf.desc">Gộp hàng loạt ảnh theo thứ tự chọn thành 1 tài liệu PDF chuẩn (/DCTDecode baseline, tự động xoay EXIF).</p>
               </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="pdf-page-mode" class="field-label" data-i18n="tools.pdf.pageMode">Khổ trang PDF</label>
+                <select id="pdf-page-mode" class="rp-native-select">
+                  <option value="auto" data-i18n="tools.pdf.modeAuto">Theo từng ảnh (Full Bleed)</option>
+                  <option value="a4" data-i18n="tools.pdf.modeA4">Khổ chuẩn A4 (210×297mm)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <div class="field-label">
+                  <label for="pdf-quality" data-i18n="tools.pdf.quality">Chất lượng nén trang</label>
+                  <span id="pdf-quality-val" class="tabular-nums text-accent">85%</span>
+                </div>
+                <input id="pdf-quality" type="range" min="40" max="100" value="85" class="range-slider mt-1" />
+              </div>
+            </div>
+
+            <button id="btn-images-to-pdf" type="button" class="btn btn-primary w-full" data-i18n="tools.pdf.btn">Chọn các ảnh &amp; Xuất PDF</button>
+
+            <div id="pdf-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="pdf-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-pdf" type="button" class="btn btn-sm" data-i18n="tools.pdf.open">Mở file PDF</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Collage & Contact Sheet Maker -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title" data-i18n="tools.collage.title">Ghép ảnh (Collage / Contact Sheet)</h3>
+                <p class="card-desc" data-i18n="tools.collage.desc">Ghép 2–36 ảnh thành Lưới (Grid) hoặc Dải dọc/ngang với viền, nền tùy chỉnh.</p>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="collage-layout" class="field-label" data-i18n="tools.collage.layout">Bố cục ghép</label>
+                <select id="collage-layout" class="rp-native-select">
+                  <option value="grid" data-i18n="tools.collage.layoutGrid">Lưới (Grid)</option>
+                  <option value="horizontal" data-i18n="tools.collage.layoutHoriz">Dải ngang (1 hàng)</option>
+                  <option value="vertical" data-i18n="tools.collage.layoutVert">Dải dọc (1 cột)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="collage-format" class="field-label" data-i18n="tools.collage.format">Định dạng</label>
+                <select id="collage-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="field">
+                <label for="collage-columns" class="field-label" data-i18n="tools.collage.cols">Số cột</label>
+                <input id="collage-columns" type="number" min="1" max="8" value="3" class="input tabular-nums" />
+              </div>
+
+              <div class="field">
+                <label for="collage-gap" class="field-label" data-i18n="tools.collage.gap">Khoảng hở (px)</label>
+                <input id="collage-gap" type="number" min="0" max="64" step="2" value="16" class="input tabular-nums" />
+              </div>
+
+              <div class="field">
+                <label for="collage-cell-size" class="field-label" data-i18n="tools.collage.cellSize">Kích thước ô (px)</label>
+                <input id="collage-cell-size" type="number" min="120" max="1200" step="16" value="512" class="input tabular-nums" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="collage-bg-color" class="field-label" data-i18n="tools.collage.bgColor">Màu nền</label>
+              <div class="inline-group">
+                <input id="collage-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Collage background color" />
+                <input id="collage-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
+              </div>
+            </div>
+
+            <button id="btn-create-collage" type="button" class="btn btn-primary w-full" data-i18n="tools.collage.btn">Chọn các ảnh &amp; Ghép ngay</button>
+
+            <div id="collage-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="collage-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-collage" type="button" class="btn btn-sm" data-i18n="tools.collage.open">Mở ảnh vừa ghép</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sub-page 5: AI Studio (On-Demand Pure-Rust ONNX) -->
+        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="ai">
+          <!-- AI Background Removal -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title" data-i18n="tools.aiBg.title">Xóa phông nền AI (U2Netp)</h3>
+                <p class="card-desc" data-i18n="tools.aiBg.desc">Tách chủ thể khỏi nền ảnh tự động 100% offline bằng U2Netp (~4.7 MB, Apache-2.0) với tùy chọn nền trong suốt hoặc màu đơn sắc.</p>
+              </div>
+            </div>
+
+            <div class="ai-model-bar">
+              <span id="ai-bg-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.7 MB · Apache-2.0)</span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-ai-bg-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
+                <button id="btn-ai-bg-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
+                <button id="btn-ai-bg-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
+              </div>
+            </div>
+
+            <div id="ai-bg-progress-wrap" class="ai-progress-wrap hidden">
+              <div class="ai-progress-track"><div id="ai-bg-progress-bar" class="ai-progress-fill"></div></div>
+              <span id="ai-bg-progress-label" class="text-xs-muted tabular-nums">0%</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="ai-bg-mode" class="field-label" data-i18n="tools.aiBg.modeLabel">Kiểu nền đầu ra</label>
+                <select id="ai-bg-mode" class="rp-native-select">
+                  <option value="transparent" data-i18n="tools.aiBg.modeTransparent">Trong suốt (Alpha)</option>
+                  <option value="solid" data-i18n="tools.aiBg.modeSolid">Thay nền màu đơn sắc</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="ai-bg-format" class="field-label" data-i18n="tools.aiBg.format">Định dạng lưu</label>
+                <select id="ai-bg-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="ai-bg-color-wrap" class="field hidden">
+              <label for="ai-bg-color" class="field-label" data-i18n="tools.aiBg.bgColorLabel">Màu nền thay thế</label>
+              <div class="inline-group">
+                <input id="ai-bg-color-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Pick cutout background color" />
+                <input id="ai-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
+              </div>
+            </div>
+
+            <button id="btn-ai-remove-bg" type="button" class="btn btn-primary w-full" data-i18n="tools.aiBg.btn" disabled>Chọn ảnh &amp; Xóa phông ngay</button>
+
+            <div id="ai-bg-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="ai-bg-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-ai-bg" type="button" class="btn btn-sm" data-i18n="tools.aiBg.open">Mở ảnh kết quả</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Upscale 2x / 4x -->
+          <div class="card stack-lg">
+            <div class="card-header mb-0">
+              <div>
+                <h3 class="card-title" data-i18n="tools.aiUp.title">Tăng nét ảnh AI (Real-ESRGAN 2x / 4x)</h3>
+                <p class="card-desc" data-i18n="tools.aiUp.desc">Phóng to và tái tạo chi tiết ảnh bị vỡ/mờ bằng Real-ESRGAN General x4v3 (~4.8 MB, BSD-3-Clause) chạy thuần CPU.</p>
+              </div>
+            </div>
+
+            <div class="ai-model-bar">
+              <span id="ai-up-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.8 MB · BSD-3-Clause)</span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-ai-up-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
+                <button id="btn-ai-up-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
+                <button id="btn-ai-up-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
+              </div>
+            </div>
+
+            <div id="ai-up-progress-wrap" class="ai-progress-wrap hidden">
+              <div class="ai-progress-track"><div id="ai-up-progress-bar" class="ai-progress-fill"></div></div>
+              <span id="ai-up-progress-label" class="text-xs-muted tabular-nums">0%</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="ai-up-scale" class="field-label" data-i18n="tools.aiUp.scaleLabel">Hệ số phóng to</label>
+                <select id="ai-up-scale" class="rp-native-select">
+                  <option value="2" data-i18n="tools.aiUp.scale2x">2× (Nhanh hơn)</option>
+                  <option value="4" data-i18n="tools.aiUp.scale4x">4× (Nét tối đa)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="ai-up-format" class="field-label" data-i18n="tools.aiUp.format">Định dạng lưu</label>
+                <select id="ai-up-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                </select>
+              </div>
+            </div>
+
+            <p class="field-hint" data-i18n="tools.aiUp.cpuHint">Chạy hoàn toàn trên CPU (hỗ trợ ảnh gốc tối đa 2048px / 2.5MP, chia ô 128×128 không lộ viền).</p>
+
+            <button id="btn-ai-upscale" type="button" class="btn btn-primary w-full" data-i18n="tools.aiUp.btn" disabled>Chọn ảnh &amp; Phóng to AI</button>
+
+            <div id="ai-up-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="ai-up-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-ai-up" type="button" class="btn btn-sm" data-i18n="tools.aiUp.open">Mở ảnh vừa phóng to</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =================================================================
+         VIEW 4: SETTINGS (Compact 2-Column Layout)
+         ================================================================= -->
+    <main id="view-settings" class="view-panel studio-scroll-view custom-scrollbar hidden">
+      <div class="two-col-view">
+        <!-- Left Column: Appearance + Portable Behavior -->
+        <div class="stack-lg">
+          <div class="card stack-md">
+            <h3 class="card-title" data-i18n="set.appearTitle">Giao diện &amp; Ngôn ngữ</h3>
+
+            <div class="row-between">
+              <span class="text-xs-semibold" data-i18n="set.colorMode">Chế độ màu</span>
               <div class="rp-radio-seg" id="theme-segmented" role="radiogroup" aria-label="Theme">
                 <label class="rp-radio-pill"><input type="radio" name="theme-mode" value="system" checked /><span data-i18n="set.theme.system">Theo hệ thống</span></label>
                 <label class="rp-radio-pill"><input type="radio" name="theme-mode" value="light" /><span data-i18n="set.theme.light">Sáng (Light)</span></label>
                 <label class="rp-radio-pill"><input type="radio" name="theme-mode" value="dark" /><span data-i18n="set.theme.dark">Tối (Dark)</span></label>
               </div>
             </div>
-          </div>
 
-          <div class="card">
-            <div class="card-header mb-0 align-center">
-              <div>
-                <h3 class="card-title" data-i18n="set.lang.title">Ngôn ngữ (Language)</h3>
-                <p class="card-desc" data-i18n="set.lang.desc">Tự động theo hệ điều hành hoặc chọn cố định Tiếng Việt / English (100% Offline).</p>
-              </div>
+            <div class="row-between">
+              <span class="text-xs-semibold" data-i18n="set.langMode">Ngôn ngữ (100% Offline)</span>
               <div class="rp-radio-seg" id="lang-segmented" role="radiogroup" aria-label="Language">
                 <label class="rp-radio-pill"><input type="radio" name="lang-mode" value="auto" checked /><span data-i18n="set.lang.system">Theo hệ thống</span></label>
                 <label class="rp-radio-pill"><input type="radio" name="lang-mode" value="vi" /><span data-i18n="set.lang.vi">Tiếng Việt</span></label>
@@ -850,52 +1220,51 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="set.port.title">Hành vi ứng dụng &amp; Portable</h3>
-                <p class="card-desc"><span data-i18n="set.port.descBefore">Kiểm soát khay hệ thống và quản lý file cấu hình di động cạnh </span><code>RustPix.exe</code>.</p>
-              </div>
+          <div class="card stack-lg">
+            <div>
+              <h3 class="card-title" data-i18n="set.port.title">Hành vi ứng dụng &amp; Portable</h3>
+              <p class="card-desc"><span data-i18n="set.port.descBefore">Kiểm soát khay hệ thống và quản lý file cấu hình di động cạnh </span><code>RustPix.exe</code>.</p>
             </div>
 
-            <div class="stack-lg">
-              <label class="rp-switch-card" for="minimize-to-tray">
-                <span>
-                  <span class="check-title" data-i18n="set.port.trayTitle">Thu gọn xuống khay hệ thống khi bấm nút đóng (X)</span>
-                  <span class="check-sub" data-i18n="set.port.traySub">Giữ Watch Folder và Local HTTP API tiếp tục chạy ngầm; bấm chuột phải icon khay để thoát hẳn.</span>
-                </span>
-                <span class="rp-switch">
-                  <input id="minimize-to-tray" type="checkbox" checked />
-                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                </span>
-              </label>
+            <label class="rp-switch-card" for="minimize-to-tray">
+              <span>
+                <span class="check-title" data-i18n="set.port.trayTitle">Thu gọn xuống khay hệ thống khi bấm nút đóng (X)</span>
+                <span class="check-sub" data-i18n="set.port.traySub">Giữ Watch Folder và Local HTTP API tiếp tục chạy ngầm; bấm chuột phải icon khay để thoát hẳn.</span>
+              </span>
+              <span class="rp-switch">
+                <input id="minimize-to-tray" type="checkbox" checked />
+                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+              </span>
+            </label>
 
-              <label class="rp-switch-card" for="context-menu-enabled">
-                <span>
-                  <span class="check-title" data-i18n="set.port.ctxTitle">Menu chuột phải Windows Explorer (&ldquo;Tối ưu bằng RustPix&rdquo;)</span>
-                  <span class="check-sub"><span data-i18n="set.port.ctxSub">Ghi vào HKCU của user hiện tại (không cần quyền Admin); </span><strong id="context-menu-status">Chưa bật</strong>.</span>
-                </span>
-                <span class="rp-switch">
-                  <input id="context-menu-enabled" type="checkbox" />
-                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-                </span>
-              </label>
+            <label class="rp-switch-card" for="context-menu-enabled">
+              <span>
+                <span class="check-title" data-i18n="set.port.ctxTitle">Menu chuột phải Windows Explorer (&ldquo;Tối ưu bằng RustPix&rdquo;)</span>
+                <span class="check-sub"><span data-i18n="set.port.ctxSub">Ghi vào HKCU của user hiện tại (không cần quyền Admin); </span><strong id="context-menu-status">Chưa bật</strong>.</span>
+              </span>
+              <span class="rp-switch">
+                <input id="context-menu-enabled" type="checkbox" />
+                <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+              </span>
+            </label>
 
-              <div class="row-between pt-1 gap-2h">
-                <div class="inline-group flex-1-min">
-                  <span class="text-xs-semibold shrink-0" data-i18n="set.port.configLabel">Config:</span>
-                  <code id="config-path" class="mono-chip truncate max-w-420">config.json</code>
-                </div>
-                <div class="inline-group flex-wrap">
-                  <button id="btn-open-portable-dir" type="button" class="btn btn-sm" data-i18n="set.port.openDir">Mở thư mục Portable</button>
-                  <button id="btn-reset-config" type="button" class="btn btn-sm btn-danger-soft" data-i18n="set.port.resetBtn">Đặt lại mặc định</button>
-                </div>
+            <div class="card-sub-divider row-between gap-2h">
+              <div class="inline-group flex-1-min">
+                <span class="text-xs-semibold shrink-0" data-i18n="set.port.configLabel">Config:</span>
+                <code id="config-path" class="mono-chip truncate">config.json</code>
+              </div>
+              <div class="inline-group flex-wrap">
+                <button id="btn-open-portable-dir" type="button" class="btn btn-sm" data-i18n="set.port.openDir">Mở thư mục Portable</button>
+                <button id="btn-reset-config" type="button" class="btn btn-sm btn-danger-soft" data-i18n="set.port.resetBtn">Đặt lại mặc định</button>
               </div>
             </div>
           </div>
+        </div>
 
-          <div class="card">
-            <div class="card-header">
+        <!-- Right Column: Stats + Shortcuts & Version -->
+        <div class="stack-lg">
+          <div class="card stack-md">
+            <div class="card-header mb-0 align-center">
               <div>
                 <h3 class="card-title" data-i18n="set.stats.title">Thống kê tiết kiệm tích lũy</h3>
                 <p class="card-desc"><span data-i18n="set.stats.descBefore">Lưu nhẹ trong </span><code>config.json</code><span data-i18n="set.stats.descAfter"> qua mỗi lần tối ưu bằng RustPix.</span></p>
@@ -918,10 +1287,10 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card stack-md">
             <div class="card-header mb-0 align-center">
               <div>
-                <h3 class="card-title" data-i18n="set.upd.title">Phiên bản &amp; Cập nhật</h3>
+                <h3 class="card-title" data-i18n="set.scAndVer">Phím tắt &amp; Phiên bản</h3>
                 <p id="update-status-text" class="card-desc" data-i18n="set.upd.descIdle">Chỉ kiểm tra GitHub Releases khi bạn chủ động bấm nút.</p>
               </div>
               <div class="inline-group">
@@ -929,24 +1298,16 @@
                 <button id="btn-check-update" type="button" class="btn btn-sm" data-i18n="set.upd.btn">Kiểm tra phiên bản mới</button>
               </div>
             </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title" data-i18n="set.sc.title">Phím tắt nhanh</h3>
-              </div>
-            </div>
-            <div class="shortcut-grid">
+            <div class="shortcut-list">
               <div class="shortcut-item"><span data-i18n="set.sc.paste">Dán &amp; nén ảnh Clipboard</span><kbd>Ctrl + V</kbd></div>
               <div class="shortcut-item"><span data-i18n="set.sc.pickFiles">Chọn ảnh để tối ưu</span><kbd>Ctrl + O</kbd></div>
               <div class="shortcut-item"><span data-i18n="set.sc.pickFolder">Chọn thư mục ảnh</span><kbd>Ctrl + Shift + O</kbd></div>
               <div class="shortcut-item"><span data-i18n="set.sc.compare">Zoom / Fit trong cửa sổ so sánh</span><kbd>+ / - / 0 / Esc</kbd></div>
             </div>
           </div>
-        </section>
+        </div>
       </div>
-    </div>
+    </main>
   </div>
 
   <!-- Before / After + Zoom Comparison Modal -->
@@ -1043,6 +1404,37 @@
     </div>
   </div>
 
+  <!-- Preset Manager Modal -->
+  <div id="preset-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="preset-modal-title">
+    <div class="modal-dialog modal-dialog-md">
+      <div class="modal-header">
+        <div>
+          <h3 id="preset-modal-title" class="title-sm" data-i18n="pre.modalTitle">Quản lý Presets</h3>
+          <p class="card-desc" data-i18n="pre.modalDesc">Áp dụng cho Workspace hoặc ghim riêng cho Watch Folder / HTTP API.</p>
+        </div>
+        <button id="preset-modal-close" type="button" class="btn btn-sm" data-i18n="exif.close">Đóng</button>
+      </div>
+      <div class="modal-body custom-scrollbar stack-md">
+        <div class="preset-create-row inline-group flex-wrap">
+          <input id="new-preset-name" type="text" data-i18n-placeholder="pre.namePh" placeholder="Tên preset (vd: Ảnh sản phẩm WebP)" class="input preset-name-input" aria-label="Preset name" />
+          <input id="new-preset-desc" type="text" data-i18n-placeholder="pre.descPh" placeholder="Mô tả ngắn (tùy chọn)" class="input preset-desc-input" aria-label="Preset description" />
+          <button id="btn-save-preset" type="button" class="btn btn-primary" data-i18n="pre.save">Lưu Preset</button>
+        </div>
+
+        <div id="preset-list" class="presets-modal-list"></div>
+
+        <div class="card-sub-divider row-between">
+          <span class="text-xs-muted" data-i18n="pre.backupHint">Sao lưu / chia sẻ cấu hình nhóm</span>
+          <div class="inline-group flex-wrap">
+            <button id="btn-export-presets" type="button" class="btn btn-sm" data-i18n="pre.export">Xuất Presets (.json)</button>
+            <button id="btn-import-presets" type="button" class="btn btn-sm" data-i18n="pre.import">Nhập Presets (.json)</button>
+            <input id="import-presets-file" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- EXIF / Metadata Inspector Modal -->
   <div id="exif-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exif-title">
     <div class="modal-dialog">
@@ -1050,7 +1442,10 @@
         <div class="inline-group">
           <h3 id="exif-title" class="title-sm truncate" data-i18n="exif.title">Metadata ảnh</h3>
         </div>
-        <button id="exif-close" type="button" class="btn btn-sm" data-i18n="exif.close">Đóng</button>
+        <div class="inline-group">
+          <button id="exif-strip-btn" type="button" class="btn btn-sm btn-warning-soft hidden" data-i18n="exif.stripBtn">Xóa sạch EXIF (Lossless)</button>
+          <button id="exif-close" type="button" class="btn btn-sm" data-i18n="exif.close">Đóng</button>
+        </div>
       </div>
       <div class="modal-body custom-scrollbar">
         <div id="exif-gps-alert" class="rp-alert rp-alert-warning hidden">

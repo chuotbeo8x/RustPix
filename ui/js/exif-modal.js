@@ -1,7 +1,14 @@
-import { els, t, formatBytes, escapeHtml, invoke, syncOverlayStateToBackend } from "./state.js";
+import { els, t, formatBytes, escapeHtml, invoke, showToast, syncOverlayStateToBackend } from "./state.js";
 
 let releaseExifTrap = null;
 let exifLoadSeq = 0;
+let currentExifPath = null;
+let currentExifTarget = null;
+
+function isLosslessStripFormat(fmtOrPath) {
+  const s = String(fmtOrPath || "").toLowerCase();
+  return /\.(jpe?g|png|webp)$/.test(s) || /^(jpeg|jpg|png|webp)$/.test(s);
+}
 
 export function closeExifModal() {
   if (releaseExifTrap) {
@@ -9,6 +16,8 @@ export function closeExifModal() {
     releaseExifTrap = null;
     rel();
   }
+  currentExifPath = null;
+  currentExifTarget = null;
   els.exifModal?.classList.add("hidden");
   syncOverlayStateToBackend();
 }
@@ -16,6 +25,8 @@ export function closeExifModal() {
 export async function openExifModal(target) {
   const inputPath = typeof target === "string" ? target : target?.input_path;
   if (!invoke || !inputPath || !els.exifModal) return;
+  currentExifPath = inputPath;
+  currentExifTarget = target;
   const fileName =
     (typeof target === "object" && target?.file_name) ||
     inputPath.split(/[/\\]/).pop() ||
@@ -30,6 +41,7 @@ export async function openExifModal(target) {
 
   els.exifModal.classList.remove("hidden");
   syncOverlayStateToBackend();
+  els.exifStripBtn?.classList.add("hidden");
   if (els.exifTitle) els.exifTitle.textContent = t("exif.titleFile", { name: fileName });
   els.exifGpsAlert?.classList.add("hidden");
   if (els.exifSummaryGrid) {
@@ -45,6 +57,14 @@ export async function openExifModal(target) {
     if (seq !== exifLoadSeq || els.exifModal.classList.contains("hidden")) return;
 
     els.exifGpsAlert?.classList.toggle("hidden", !info.has_gps);
+    if (els.exifStripBtn) {
+      els.exifStripBtn.disabled = false;
+      els.exifStripBtn.textContent = t("exif.stripBtn");
+      els.exifStripBtn.classList.toggle(
+        "hidden",
+        !isLosslessStripFormat(info.format) && !isLosslessStripFormat(inputPath),
+      );
+    }
     const summaryItems = [
       [t("exif.kFormat"), `${info.format} (${info.width}×${info.height})`],
       [t("exif.kSize"), formatBytes(info.file_size)],
@@ -88,5 +108,46 @@ export function bindExifModalEvents() {
   els.exifClose?.addEventListener("click", closeExifModal);
   els.exifModal?.addEventListener("click", (e) => {
     if (e.target === els.exifModal) closeExifModal();
+  });
+
+  els.exifStripBtn?.addEventListener("click", async () => {
+    if (!invoke || !currentExifPath) return;
+    const targetPath = currentExifPath;
+    const ok = await window.RustPixUI?.confirm({
+      title: t("dlg.stripExifTitle"),
+      message: t("dlg.stripExifMsg", { path: targetPath }),
+      tone: "warning",
+      confirmText: t("dlg.stripExifBtn"),
+    });
+    if (!ok) return;
+
+    els.exifStripBtn.disabled = true;
+    els.exifStripBtn.textContent = t("exif.stripping");
+    try {
+      const res = await invoke("strip_metadata_lossless", {
+        inputPath: targetPath,
+        outputPath: null,
+        overwrite: true,
+      });
+      if (res.removed_chunks && res.removed_chunks.length > 0) {
+        showToast(
+          t("toast.stripDone", {
+            chunks: res.removed_chunks.join(", "),
+            saved: formatBytes(res.saved_bytes),
+          }),
+          "success",
+        );
+      } else {
+        showToast(t("toast.stripNone", { out: res.output_path }), "info");
+      }
+      await openExifModal(currentExifTarget || targetPath);
+    } catch (err) {
+      showToast(t("toast.stripErr", { err }), "error");
+    } finally {
+      if (els.exifStripBtn) {
+        els.exifStripBtn.disabled = false;
+        els.exifStripBtn.textContent = t("exif.stripBtn");
+      }
+    }
   });
 }

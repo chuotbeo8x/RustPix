@@ -301,6 +301,13 @@ impl WatchFolderConfig {
     }
 }
 
+fn sanitize_rotate_deg(deg: u16) -> u16 {
+    match deg % 360 {
+        90 | 180 | 270 => deg % 360,
+        _ => 0,
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PresetSettings {
@@ -311,6 +318,9 @@ pub struct PresetSettings {
     pub resize_mode: ResizeMode,
     pub crop_aspect: Option<String>,
     pub auto_trim: bool,
+    pub rotate_deg: u16,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
     pub target_size_kb: Option<u32>,
     pub jpeg_bg_color: String,
     pub rename_pattern: String,
@@ -337,6 +347,9 @@ impl Default for PresetSettings {
             resize_mode: ResizeMode::Fit,
             crop_aspect: None,
             auto_trim: false,
+            rotate_deg: 0,
+            flip_horizontal: false,
+            flip_vertical: false,
             target_size_kb: None,
             jpeg_bg_color: "#FFFFFF".to_string(),
             rename_pattern: "{name}".to_string(),
@@ -371,6 +384,9 @@ impl PresetSettings {
             resize_mode: self.resize_mode,
             crop_aspect: sanitize_crop_aspect(self.crop_aspect.as_deref()),
             auto_trim: self.auto_trim,
+            rotate_deg: sanitize_rotate_deg(self.rotate_deg),
+            flip_horizontal: self.flip_horizontal,
+            flip_vertical: self.flip_vertical,
             target_size_kb: self.target_size_kb.filter(|&v| v > 0),
             jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
             rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
@@ -577,6 +593,9 @@ pub struct AppConfig {
     pub resize_mode: ResizeMode,
     pub crop_aspect: Option<String>,
     pub auto_trim: bool,
+    pub rotate_deg: u16,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
     pub target_size_kb: Option<u32>,
     pub jpeg_bg_color: String,
     pub rename_pattern: String,
@@ -616,6 +635,9 @@ impl Default for AppConfig {
             resize_mode: ResizeMode::Fit,
             crop_aspect: None,
             auto_trim: false,
+            rotate_deg: 0,
+            flip_horizontal: false,
+            flip_vertical: false,
             target_size_kb: None,
             jpeg_bg_color: "#FFFFFF".to_string(),
             rename_pattern: "{name}".to_string(),
@@ -675,6 +697,9 @@ impl AppConfig {
             resize_mode: self.resize_mode,
             crop_aspect: sanitize_crop_aspect(self.crop_aspect.as_deref()),
             auto_trim: self.auto_trim,
+            rotate_deg: sanitize_rotate_deg(self.rotate_deg),
+            flip_horizontal: self.flip_horizontal,
+            flip_vertical: self.flip_vertical,
             target_size_kb: self.target_size_kb.filter(|&v| v > 0),
             jpeg_bg_color: sanitize_hex_color(&self.jpeg_bg_color),
             rename_pattern: sanitize_rename_pattern(&self.rename_pattern),
@@ -728,6 +753,9 @@ impl AppConfig {
         self.resize_mode = s.resize_mode;
         self.crop_aspect = s.crop_aspect;
         self.auto_trim = s.auto_trim;
+        self.rotate_deg = s.rotate_deg;
+        self.flip_horizontal = s.flip_horizontal;
+        self.flip_vertical = s.flip_vertical;
         self.target_size_kb = s.target_size_kb;
         self.jpeg_bg_color = s.jpeg_bg_color;
         self.rename_pattern = s.rename_pattern;
@@ -989,7 +1017,7 @@ mod tests {
         cfg.output_dir = Some("   ".to_string());
         assert_eq!(cfg.sanitized().output_dir, None);
 
-        let raw = r#"{"theme":"light","language":"en","output_dir":" D:\\out ","crop_aspect":"16:9","jpeg_bg_color":"ff00aa","target_size_kb":0}"#;
+        let raw = r#"{"theme":"light","language":"en","output_dir":" D:\\out ","crop_aspect":"16:9","jpeg_bg_color":"ff00aa","target_size_kb":0,"rotate_deg":90,"flip_horizontal":true}"#;
         let parsed: AppConfig = serde_json::from_str(raw).unwrap();
         let clean = parsed.sanitized();
         assert_eq!(clean.theme, ThemeMode::Light);
@@ -998,6 +1026,13 @@ mod tests {
         assert_eq!(clean.crop_aspect.as_deref(), Some("16:9"));
         assert_eq!(clean.jpeg_bg_color, "#FF00AA");
         assert_eq!(clean.target_size_kb, None);
+        assert_eq!(clean.rotate_deg, 90);
+        assert!(clean.flip_horizontal);
+        assert!(!clean.flip_vertical);
+
+        let mut bad_rot = clean.clone();
+        bad_rot.rotate_deg = 45;
+        assert_eq!(bad_rot.sanitized().rotate_deg, 0);
     }
 
     #[test]

@@ -66,7 +66,8 @@ function renderRowContent(tr, item) {
   const { res, sourceTag } = item;
   const isQueued = res.status === "queued";
   const canCompare = isQueued || (res.status !== "error" && Boolean(res.output_path));
-  tr.className = canCompare ? "row-clickable" : "";
+  const isSelected = Boolean(res.input_path && res.input_path === appState.samplePreviewPath);
+  tr.className = `${canCompare ? "row-clickable" : ""}${isSelected ? " selected" : ""}`.trim();
   tr.dataset.rowKey = getItemRowKey(item);
 
   let badgeHtml = `<span class="badge badge-neutral">${escapeHtml(res.output_format)}</span>`;
@@ -147,11 +148,13 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
   let errCount = 0;
   let totalOrig = 0;
   let totalNew = 0;
+  let queuedOrig = 0;
 
   for (const item of appState.resultItems) {
     const r = item.res;
     if (r.status === "queued") {
       queuedCount += 1;
+      queuedOrig += Number(r.original_size || 0);
     } else if (r.status === "error") {
       errCount += 1;
     } else {
@@ -161,6 +164,10 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
       totalNew += Number(r.new_size || 0);
     }
   }
+
+  const hasItems = appState.resultItems.length > 0;
+  els.stageEmpty?.classList.toggle("hidden", hasItems);
+  els.stagePopulated?.classList.toggle("hidden", !hasItems);
 
   if (els.countAll) els.countAll.textContent = String(appState.resultItems.length);
   if (els.countQueued) els.countQueued.textContent = String(queuedCount);
@@ -172,9 +179,11 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
     els.btnRetryFailed.classList.toggle("hidden", errCount === 0 || appState.isProcessing);
   }
 
-  const hasReoptimizable = appState.resultItems.some(
-    (x) => x.res.status !== "queued" && x.res.input_path && x.sourceTag !== "clipboard",
-  );
+  const hasReoptimizable =
+    queuedCount === 0 &&
+    appState.resultItems.some(
+      (x) => x.res.status !== "queued" && x.res.input_path && x.sourceTag !== "clipboard",
+    );
   els.btnReoptimize?.classList.toggle("hidden", !hasReoptimizable);
 
   const hasValidOutput = appState.resultItems.some(
@@ -184,27 +193,23 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
 
   onQueuedCountChange?.(queuedCount);
 
-  if (!els.summaryFooter) return;
-  if (okCount + keptCount === 0) {
-    els.summaryFooter.classList.add("hidden");
-    return;
-  }
-
-  const saved = totalOrig - totalNew;
-  const pct = totalOrig > 0 ? (saved / totalOrig) * 100 : 0;
-  els.summaryFooter.classList.remove("hidden");
-  if (els.footerStats) {
-    els.footerStats.innerHTML = `
-      <span>${escapeHtml(t("footer.count"))} <strong>${okCount + keptCount}</strong></span>
-      <span>${escapeHtml(t("footer.orig"))} <strong>${formatBytes(totalOrig)}</strong></span>
-      <span>${escapeHtml(t("footer.new"))} <strong>${formatBytes(totalNew)}</strong></span>
-    `;
-  }
-  if (els.footerSaved) {
-    els.footerSaved.textContent = t("footer.saved", {
-      size: formatBytes(Math.max(0, saved)),
+  if (!els.footerSummary) return;
+  if (queuedCount > 0) {
+    els.footerSummary.textContent = t("footer.queuedSummary", {
+      count: queuedCount,
+      orig: formatBytes(queuedOrig + totalOrig),
+    });
+  } else if (okCount + keptCount > 0) {
+    const saved = totalOrig - totalNew;
+    const pct = totalOrig > 0 ? (saved / totalOrig) * 100 : 0;
+    els.footerSummary.textContent = t("footer.doneSummary", {
+      count: okCount + keptCount,
+      orig: formatBytes(totalOrig),
+      newSize: formatBytes(totalNew),
       pct: pct.toFixed(1),
     });
+  } else {
+    els.footerSummary.textContent = "";
   }
 }
 

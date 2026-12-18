@@ -18,15 +18,12 @@ export function onLocaleChange(fn) {
 
 export function setActiveView(viewName, scrollTargetId = null) {
   appState.activeView = VIEW_TITLES[viewName] ? viewName : "optimize";
-  document.querySelectorAll(".nav-item").forEach((btn) => {
+  document.querySelectorAll(".rp-tab-btn[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === appState.activeView);
   });
   document.querySelectorAll(".view-panel").forEach((panel) => {
     panel.classList.toggle("hidden", panel.id !== `view-${appState.activeView}`);
   });
-  if (els.topbarViewTitle) {
-    els.topbarViewTitle.textContent = t(`nav.${appState.activeView}`);
-  }
   if (scrollTargetId) {
     requestAnimationFrame(() => {
       document.getElementById(scrollTargetId)?.scrollIntoView({
@@ -37,19 +34,7 @@ export function setActiveView(viewName, scrollTargetId = null) {
   }
 }
 
-export function updateSidebarResponsive(forceCollapse = null) {
-  if (!els.appSidebar) return;
-  if (forceCollapse !== null) {
-    els.appSidebar.classList.toggle("collapsed", Boolean(forceCollapse));
-    return;
-  }
-  const narrow = window.innerWidth < 860 && window.innerWidth > 720;
-  let savedCollapsed = false;
-  try {
-    savedCollapsed = localStorage.getItem("rustpix_sidebar_collapsed") === "1";
-  } catch {}
-  els.appSidebar.classList.toggle("collapsed", appState.sidebarUserToggled ? savedCollapsed : savedCollapsed || narrow);
-}
+export function updateSidebarResponsive() {}
 
 function themeLabel(mode) {
   if (mode === "light") return t("theme.light");
@@ -72,8 +57,8 @@ export function applyThemeMode(mode) {
   if (els.themeCycleIcon) {
     els.themeCycleIcon.innerHTML = THEME_ICONS[cleanMode] || THEME_ICONS.system;
   }
-  if (els.themeCycleLabel) {
-    els.themeCycleLabel.textContent = themeLabel(cleanMode);
+  if (els.btnThemeCycle) {
+    els.btnThemeCycle.title = `${t("theme.buttonTitle")} (${themeLabel(cleanMode)})`;
   }
   if (els.themeSegmented) {
     els.themeSegmented.querySelectorAll('input[name="theme-mode"]').forEach((r) => {
@@ -98,11 +83,8 @@ export function applyLanguageSetting(mode) {
     });
   }
 
-  if (els.topbarViewTitle) {
-    els.topbarViewTitle.textContent = t(`nav.${appState.activeView}`);
-  }
-  if (els.themeCycleLabel) {
-    els.themeCycleLabel.textContent = themeLabel(appState.currentConfig.theme || "system");
+  if (els.btnThemeCycle) {
+    els.btnThemeCycle.title = `${t("theme.buttonTitle")} (${themeLabel(appState.currentConfig.theme || "system")})`;
   }
   if (els.pngPresetVal) {
     els.pngPresetVal.textContent = t("tf.png.val", { val: els.pngPresetSlider?.value || 2 });
@@ -140,18 +122,7 @@ function hasAdvancedResize() {
   return hasMaxH || isLongest;
 }
 
-export function updateTransformDot() {
-  if (!els.navDotTransform) return;
-  const active = Boolean(
-    els.watermarkEnabled?.checked ||
-      els.srcsetEnabled?.checked ||
-      els.autoTrim?.checked ||
-      (els.cropAspect && els.cropAspect.value) ||
-      hasAdvancedResize() ||
-      hasCustomRenamePattern(),
-  );
-  els.navDotTransform.classList.toggle("hidden", !active);
-}
+export function updateTransformDot() {}
 
 export function updateOutputDirLabels() {
   const customDir = appState.currentConfig.output_dir;
@@ -169,32 +140,6 @@ export function updateOutputDirLabels() {
 }
 
 export function updateReminders() {
-  if (els.remCrop) {
-    els.remCrop.classList.toggle("hidden", !els.cropAspect?.value);
-  }
-  if (els.remTrim) {
-    els.remTrim.classList.toggle("hidden", !els.autoTrim?.checked);
-  }
-  if (els.remResizeAdv) {
-    els.remResizeAdv.classList.toggle("hidden", !hasAdvancedResize());
-  }
-  if (els.remWatermark) {
-    els.remWatermark.classList.toggle("hidden", !els.watermarkEnabled?.checked);
-  }
-  if (els.remSrcset) {
-    els.remSrcset.classList.toggle("hidden", !els.srcsetEnabled?.checked);
-  }
-  if (els.remRename) {
-    els.remRename.classList.toggle("hidden", !hasCustomRenamePattern());
-  }
-  const mode = els.saveModeSelect?.value || "dedicated";
-  const hasCustomDir = mode === "dedicated" && Boolean(appState.currentConfig.output_dir);
-  if (els.remCustomDir) {
-    els.remCustomDir.classList.toggle("hidden", !hasCustomDir);
-  }
-  if (els.remOverwrite) {
-    els.remOverwrite.classList.toggle("hidden", mode !== "overwrite");
-  }
   updateTransformDot();
 }
 
@@ -252,26 +197,11 @@ export async function confirmAndSetSaveMode(nextMode, scheduleSave, onConfirmed)
 }
 
 export function bindThemeLangEvents(scheduleSave) {
-  document.querySelectorAll(".nav-item").forEach((btn) => {
+  document.querySelectorAll(".rp-tab-btn[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (btn.dataset.view) setActiveView(btn.dataset.view);
     });
   });
-
-  if (els.btnToggleSidebar) {
-    els.btnToggleSidebar.addEventListener("click", () => {
-      if (!els.appSidebar) return;
-      appState.sidebarUserToggled = true;
-      const collapsed = !els.appSidebar.classList.contains("collapsed");
-      els.appSidebar.classList.toggle("collapsed", collapsed);
-      try {
-        localStorage.setItem("rustpix_sidebar_collapsed", collapsed ? "1" : "0");
-      } catch {}
-    });
-  }
-
-  window.addEventListener("resize", () => updateSidebarResponsive(null));
-  updateSidebarResponsive(null);
 
   if (els.btnThemeCycle) {
     els.btnThemeCycle.addEventListener("click", () => {
@@ -312,13 +242,4 @@ export function bindThemeLangEvents(scheduleSave) {
       }
     });
   }
-
-  els.remCrop?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
-  els.remTrim?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
-  els.remResizeAdv?.addEventListener("click", () => setActiveView("transform", "card-geometry"));
-  els.remWatermark?.addEventListener("click", () => setActiveView("transform", "card-watermark"));
-  els.remSrcset?.addEventListener("click", () => setActiveView("transform", "card-output-rules"));
-  els.remRename?.addEventListener("click", () => setActiveView("transform", "card-output-rules"));
-  els.remCustomDir?.addEventListener("click", () => setActiveView("optimize", "custom-dir-inline"));
-  els.remOverwrite?.addEventListener("click", () => setActiveView("optimize", "save-mode-select"));
 }

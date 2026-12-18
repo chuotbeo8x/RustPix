@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod api;
 mod avif_dec;
 pub mod cli;
@@ -10,6 +11,7 @@ mod gif_opt;
 mod processor;
 mod shell_ext;
 mod svg_opt;
+pub mod tools;
 mod visual;
 mod watcher;
 mod watermark;
@@ -113,6 +115,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
         .manage(cancel_manager)
         .manage(overlay_state)
         .manage(preview_cache)
+        .manage(ai::AiModelCache::new())
         .manage(startup_state)
         .setup(move |app| {
             let tray_menu = build_tray_menu(app.handle(), &initial_lang_str)?;
@@ -252,6 +255,18 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::get_file_base64_data_uri,
             commands::inspect_image_metadata,
             commands::generate_favicon_bundle,
+            commands::strip_metadata_lossless,
+            commands::extract_color_palette,
+            commands::images_to_pdf,
+            commands::generate_web_embed,
+            commands::generate_social_kit,
+            commands::create_image_collage,
+            commands::get_ai_models_status,
+            commands::download_ai_model,
+            commands::import_ai_model,
+            commands::delete_ai_model,
+            commands::ai_remove_background,
+            commands::ai_upscale_image,
             commands::get_context_menu_status,
             commands::set_context_menu_enabled,
             commands::get_app_version,

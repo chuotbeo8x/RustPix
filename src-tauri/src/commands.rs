@@ -1,3 +1,4 @@
+use crate::ai::{self, AiImageResult, AiModelCache, AiModelStatus};
 use crate::api::{ApiManager, ApiStatus};
 use crate::clipboard;
 use crate::config::{
@@ -15,6 +16,10 @@ use crate::processor::{
     ScannedImageItem,
 };
 use crate::shell_ext;
+use crate::tools::{
+    self, CollageResult, ColorPaletteResult, PdfBundleResult, SocialKitResult, StripMetadataResult,
+    WebEmbedResult,
+};
 use crate::watcher::{WatchManager, WatchStatus};
 use rayon::prelude::*;
 use serde::Serialize;
@@ -577,6 +582,401 @@ pub async fn generate_favicon_bundle(
     })
     .await
     .map_err(|e| format!("Favicon generation task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn strip_metadata_lossless(
+    input_path: String,
+    output_path: Option<String>,
+    overwrite: Option<bool>,
+) -> Result<StripMetadataResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out_pb = output_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        tools::strip_metadata_lossless(
+            &PathBuf::from(input_path),
+            out_pb.as_deref(),
+            overwrite.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| format!("Lossless metadata strip task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn extract_color_palette(
+    input_path: String,
+    max_colors: Option<u8>,
+) -> Result<ColorPaletteResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::extract_color_palette(&PathBuf::from(input_path), max_colors.unwrap_or(6))
+    })
+    .await
+    .map_err(|e| format!("Palette extraction task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn images_to_pdf(
+    app: tauri::AppHandle,
+    input_paths: Vec<String>,
+    output_path: Option<String>,
+    page_mode: Option<String>,
+    quality: Option<u8>,
+    title: Option<String>,
+) -> Result<Option<PdfBundleResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let explicit_out = output_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+
+        let target_path = if let Some(pb) = explicit_out {
+            pb
+        } else {
+            let dialog_title = title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Save PDF document");
+            let Some(fp) = app
+                .dialog()
+                .file()
+                .set_title(dialog_title)
+                .set_file_name("rustpix-bundle.pdf")
+                .add_filter("PDF", &["pdf"])
+                .blocking_save_file()
+            else {
+                return Ok(None);
+            };
+            fp.into_path()
+                .map_err(|e| format!("Invalid PDF save path: {e}"))?
+        };
+
+        let inputs: Vec<PathBuf> = input_paths.into_iter().map(PathBuf::from).collect();
+        let res = tools::images_to_pdf(
+            &inputs,
+            &target_path,
+            page_mode.as_deref().unwrap_or("auto"),
+            quality.unwrap_or(85),
+        )?;
+        Ok(Some(res))
+    })
+    .await
+    .map_err(|e| format!("PDF generation task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn generate_web_embed(
+    input_path: String,
+    format: Option<String>,
+    quality: Option<u8>,
+    max_width: Option<u32>,
+) -> Result<WebEmbedResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tools::generate_web_embed(
+            &PathBuf::from(input_path),
+            format.as_deref().unwrap_or("webp"),
+            quality.unwrap_or(82),
+            max_width,
+        )
+    })
+    .await
+    .map_err(|e| format!("Web embed task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn generate_social_kit(
+    input_path: String,
+    output_dir: Option<String>,
+    format: Option<String>,
+    quality: Option<u8>,
+) -> Result<SocialKitResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out_pb = output_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        tools::generate_social_kit(
+            &PathBuf::from(input_path),
+            out_pb.as_deref(),
+            format.as_deref().unwrap_or("webp"),
+            quality.unwrap_or(85),
+        )
+    })
+    .await
+    .map_err(|e| format!("Social kit task failed: {e}"))?
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn create_image_collage(
+    app: tauri::AppHandle,
+    input_paths: Vec<String>,
+    output_path: Option<String>,
+    layout: Option<String>,
+    columns: Option<u32>,
+    gap_px: Option<u32>,
+    bg_color: Option<String>,
+    cell_size: Option<u32>,
+    format: Option<String>,
+    quality: Option<u8>,
+    title: Option<String>,
+) -> Result<Option<CollageResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let fmt = format.unwrap_or_else(|| "png".to_string());
+        let ext = match fmt.trim().to_ascii_lowercase().as_str() {
+            "jpeg" | "jpg" => "jpg",
+            "webp" => "webp",
+            _ => "png",
+        };
+        let explicit_out = output_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+
+        let target_path = if let Some(pb) = explicit_out {
+            pb
+        } else {
+            let dialog_title = title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Save collage image");
+            let Some(fp) = app
+                .dialog()
+                .file()
+                .set_title(dialog_title)
+                .set_file_name(&format!("rustpix-collage.{ext}"))
+                .add_filter("Image", &[ext])
+                .blocking_save_file()
+            else {
+                return Ok(None);
+            };
+            fp.into_path()
+                .map_err(|e| format!("Invalid collage save path: {e}"))?
+        };
+
+        let inputs: Vec<PathBuf> = input_paths.into_iter().map(PathBuf::from).collect();
+        let res = tools::create_image_collage(
+            &inputs,
+            &target_path,
+            layout.as_deref().unwrap_or("grid"),
+            columns.unwrap_or(3),
+            gap_px.unwrap_or(16),
+            bg_color.as_deref().unwrap_or("#FFFFFF"),
+            cell_size.unwrap_or(512),
+            &fmt,
+            quality.unwrap_or(88),
+        )?;
+        Ok(Some(res))
+    })
+    .await
+    .map_err(|e| format!("Collage creation task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn get_ai_models_status() -> Result<Vec<AiModelStatus>, String> {
+    tauri::async_runtime::spawn_blocking(ai::get_models_status)
+        .await
+        .map_err(|e| format!("AI models status task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn download_ai_model(
+    app: tauri::AppHandle,
+    model_id: String,
+) -> Result<AiModelStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let cache = app.state::<AiModelCache>();
+        ai::download_model(Some(&app), &cache, &model_id)
+    })
+    .await
+    .map_err(|e| format!("AI model download task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn import_ai_model(
+    app: tauri::AppHandle,
+    model_id: String,
+    source_path: Option<String>,
+    title: Option<String>,
+) -> Result<Option<AiModelStatus>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let explicit_src = source_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let picked_path = if let Some(pb) = explicit_src {
+            pb
+        } else {
+            let dialog_title = title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Select ONNX AI model");
+            let Some(fp) = app
+                .dialog()
+                .file()
+                .set_title(dialog_title)
+                .add_filter("ONNX Model", &["onnx"])
+                .blocking_pick_file()
+            else {
+                return Ok(None);
+            };
+            fp.into_path()
+                .map_err(|e| format!("Invalid ONNX model path: {e}"))?
+        };
+        let cache = app.state::<AiModelCache>();
+        let status = ai::import_model_file(&cache, &model_id, &picked_path)?;
+        Ok(Some(status))
+    })
+    .await
+    .map_err(|e| format!("AI model import task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn delete_ai_model(
+    app: tauri::AppHandle,
+    model_id: String,
+) -> Result<AiModelStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let cache = app.state::<AiModelCache>();
+        ai::delete_model(&cache, &model_id)
+    })
+    .await
+    .map_err(|e| format!("AI model delete task failed: {e}"))?
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn ai_remove_background(
+    app: tauri::AppHandle,
+    input_path: String,
+    output_path: Option<String>,
+    bg_mode: Option<String>,
+    bg_color: Option<String>,
+    format: Option<String>,
+    quality: Option<u8>,
+    title: Option<String>,
+) -> Result<Option<AiImageResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let fmt = format.unwrap_or_else(|| "png".to_string());
+        let ext = match fmt.trim().to_ascii_lowercase().as_str() {
+            "jpeg" | "jpg" => "jpg",
+            "webp" => "webp",
+            _ => "png",
+        };
+        let explicit_out = output_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let target_path = if let Some(pb) = explicit_out {
+            pb
+        } else {
+            let src = PathBuf::from(&input_path);
+            let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+            let dialog_title = title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Save background-removed image");
+            let Some(fp) = app
+                .dialog()
+                .file()
+                .set_title(dialog_title)
+                .set_file_name(&format!("{stem}-nobg.{ext}"))
+                .add_filter("Image", &[ext])
+                .blocking_save_file()
+            else {
+                return Ok(None);
+            };
+            fp.into_path()
+                .map_err(|e| format!("Invalid save path: {e}"))?
+        };
+        let cache = app.state::<AiModelCache>();
+        let res = ai::remove_background(
+            &cache,
+            &PathBuf::from(input_path),
+            &target_path,
+            bg_mode.as_deref().unwrap_or("transparent"),
+            bg_color.as_deref().unwrap_or("#FFFFFF"),
+            &fmt,
+            quality.unwrap_or(92),
+        )?;
+        Ok(Some(res))
+    })
+    .await
+    .map_err(|e| format!("AI background removal task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn ai_upscale_image(
+    app: tauri::AppHandle,
+    input_path: String,
+    output_path: Option<String>,
+    scale: Option<u8>,
+    format: Option<String>,
+    quality: Option<u8>,
+    title: Option<String>,
+) -> Result<Option<AiImageResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sc = if scale == Some(2) { 2 } else { 4 };
+        let fmt = format.unwrap_or_else(|| "png".to_string());
+        let ext = match fmt.trim().to_ascii_lowercase().as_str() {
+            "jpeg" | "jpg" => "jpg",
+            "webp" => "webp",
+            _ => "png",
+        };
+        let explicit_out = output_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let target_path = if let Some(pb) = explicit_out {
+            pb
+        } else {
+            let src = PathBuf::from(&input_path);
+            let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+            let dialog_title = title
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Save AI upscaled image");
+            let Some(fp) = app
+                .dialog()
+                .file()
+                .set_title(dialog_title)
+                .set_file_name(&format!("{stem}-x{sc}.{ext}"))
+                .add_filter("Image", &[ext])
+                .blocking_save_file()
+            else {
+                return Ok(None);
+            };
+            fp.into_path()
+                .map_err(|e| format!("Invalid save path: {e}"))?
+        };
+        let cache = app.state::<AiModelCache>();
+        let res = ai::upscale_image(
+            Some(&app),
+            &cache,
+            &PathBuf::from(input_path),
+            &target_path,
+            sc,
+            &fmt,
+            quality.unwrap_or(92),
+        )?;
+        Ok(Some(res))
+    })
+    .await
+    .map_err(|e| format!("AI upscale task failed: {e}"))?
 }
 
 #[tauri::command]

@@ -13,15 +13,20 @@ import {
 let releaseCompareTrap = null;
 
 export function updateSamplePreviewBanner(queuedCount) {
+  if (els.btnStartBatch) {
+    els.btnStartBatch.classList.toggle("hidden", queuedCount === 0);
+    els.btnStartBatch.textContent = t("sample.startCount", { count: queuedCount });
+    els.btnStartBatch.disabled = appState.isProcessing || queuedCount === 0;
+  }
   if (!els.samplePreviewCard) return;
   if (queuedCount === 0) {
     els.samplePreviewCard.classList.add("hidden");
     return;
   }
   els.samplePreviewCard.classList.remove("hidden");
-  if (els.btnStartBatch) {
-    els.btnStartBatch.textContent = t("sample.startCount", { count: queuedCount });
-    els.btnStartBatch.disabled = appState.isProcessing;
+  if (els.samplePreviewPill) {
+    els.samplePreviewPill.className = "badge badge-info";
+    els.samplePreviewPill.textContent = t("sample.pillRam");
   }
 }
 

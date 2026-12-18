@@ -36,6 +36,40 @@ pub(crate) fn apply_exif_and_decoder_orientation(
     (img, false)
 }
 
+/// Applies explicit user-configured rotation (90/180/270 deg) and horizontal/vertical flips.
+pub(crate) fn apply_manual_orientation(
+    mut img: DynamicImage,
+    rotate_deg: u16,
+    flip_h: bool,
+    flip_v: bool,
+) -> (DynamicImage, bool) {
+    let mut changed = false;
+    match rotate_deg % 360 {
+        90 => {
+            img = img.rotate90();
+            changed = true;
+        }
+        180 => {
+            img = img.rotate180();
+            changed = true;
+        }
+        270 => {
+            img = img.rotate270();
+            changed = true;
+        }
+        _ => {}
+    }
+    if flip_h {
+        img = img.fliph();
+        changed = true;
+    }
+    if flip_v {
+        img = img.flipv();
+        changed = true;
+    }
+    (img, changed)
+}
+
 /// Resizes an image proportionally to exact `(target_w, target_h)` using SIMD Lanczos3.
 pub fn resize_to_exact(
     img: &DynamicImage,
@@ -303,4 +337,29 @@ pub(crate) fn to_rgb24_composited(img: &DynamicImage, bg_rgb: [u8; 3]) -> (Vec<u
         rgb.push(b);
     }
     (rgb, w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{Rgb, RgbImage};
+
+    #[test]
+    fn manual_orientation_rotates_and_flips() {
+        let mut raw = RgbImage::new(2, 3);
+        raw.put_pixel(0, 0, Rgb([255, 0, 0]));
+        let img = DynamicImage::ImageRgb8(raw);
+
+        let (unchanged, did_none) = apply_manual_orientation(img.clone(), 0, false, false);
+        assert!(!did_none);
+        assert_eq!((unchanged.width(), unchanged.height()), (2, 3));
+
+        let (rotated, did_rot) = apply_manual_orientation(img.clone(), 90, false, false);
+        assert!(did_rot);
+        assert_eq!((rotated.width(), rotated.height()), (3, 2));
+
+        let (flipped, did_flip) = apply_manual_orientation(img, 0, true, false);
+        assert!(did_flip);
+        assert_eq!(flipped.to_rgb8().get_pixel(1, 0), &Rgb([255, 0, 0]));
+    }
 }

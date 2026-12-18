@@ -172,6 +172,10 @@
     labelEl.textContent = opt ? opt.textContent : "";
     trigger.disabled = Boolean(selectEl.disabled);
     trigger.title = opt ? opt.textContent : "";
+    const ariaLabel = selectEl.getAttribute("aria-label");
+    if (ariaLabel && !trigger.hasAttribute("aria-labelledby")) {
+      trigger.setAttribute("aria-label", ariaLabel);
+    }
   }
 
   function syncAllSelects() {
@@ -395,7 +399,11 @@
             }
           });
         }
+      } else if (selectEl.getAttribute("aria-label")) {
+        trigger.setAttribute("aria-label", selectEl.getAttribute("aria-label"));
       }
+    } else if (selectEl.getAttribute("aria-label")) {
+      trigger.setAttribute("aria-label", selectEl.getAttribute("aria-label"));
     }
 
     const labelEl = document.createElement("span");

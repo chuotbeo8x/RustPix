@@ -35,7 +35,13 @@ import {
   updateWatermarkUi,
   bindWatermarkEvents,
 } from "./watermark-preview.js";
-import { bindToolsEvents, refreshFaviconDirLabel } from "./tools.js";
+import {
+  bindToolsEvents,
+  refreshAiModelsStatus,
+  refreshFaviconDirLabel,
+  refreshSocialDirLabel,
+  refreshToolsTabDesc,
+} from "./tools.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
 import {
@@ -95,6 +101,9 @@ function describeCompressionSummary(opts) {
   if (opts.max_width || opts.max_height) {
     parts.push(`Resize ${opts.max_width || "∞"}×${opts.max_height || "∞"}`);
   }
+  if (opts.rotate_deg) parts.push(`${opts.rotate_deg}°`);
+  if (opts.flip_horizontal) parts.push("Flip H");
+  if (opts.flip_vertical) parts.push("Flip V");
   if (opts.crop_aspect) parts.push(`Crop ${opts.crop_aspect}`);
   if (opts.auto_trim) parts.push("Auto-Trim");
   if (opts.watermark?.enabled) parts.push("Watermark");
@@ -106,6 +115,102 @@ function syncAutomationAndTransformDots() {
   updateTransformDot();
   if (els.navDotAutomation) {
     els.navDotAutomation.classList.toggle("hidden", !appState.watchRunning && !appState.apiRunning);
+  }
+}
+
+function updateInspectorBadges() {
+  const fmt = els.outputFormat?.value || "original";
+  const fmtLabelMap = {
+    original: t("opt.fmtShort.original"),
+    auto: t("opt.fmtShort.auto"),
+    jpeg: "JPEG",
+    png: "PNG",
+    webp: "WebP",
+    avif: "AVIF",
+  };
+  const mode = getCompressionMode();
+  const readout =
+    mode === "dssim"
+      ? `DSSIM ${els.dssimTarget?.value || "0.006"}`
+      : mode === "target-kb"
+        ? `≤${els.targetSizeKb?.value || 200}KB`
+        : `${els.qualitySlider?.value || 80}%`;
+  if (els.insCompReadout) els.insCompReadout.textContent = readout;
+  if (els.badgeComp) {
+    const shortQ =
+      mode === "manual" ? `Q${els.qualitySlider?.value || 80}` : readout;
+    els.badgeComp.textContent = `${fmtLabelMap[fmt] || fmt.toUpperCase()} · ${shortQ}`;
+  }
+
+  const mw = els.maxWidth?.value.trim();
+  const mh = els.maxHeight?.value.trim();
+  const crop = els.cropAspect?.value;
+  const trim = Boolean(els.autoTrim?.checked);
+  const rotDeg = appState.currentConfig.rotate_deg || 0;
+  const flipH = Boolean(appState.currentConfig.flip_horizontal);
+  const flipV = Boolean(appState.currentConfig.flip_vertical);
+  if (els.badgeGeo) {
+    const parts = [];
+    if (mw || mh) parts.push(`${mw || "∞"}×${mh || "∞"}`);
+    if (crop) parts.push(crop);
+    if (rotDeg) parts.push(`${rotDeg}°`);
+    if (flipH) parts.push("⇄");
+    if (flipV) parts.push("⇅");
+    if (trim) parts.push("Trim");
+    els.badgeGeo.textContent = parts.length > 0 ? parts.join(" · ") : t("ins.geoBadgeNone");
+    els.badgeGeo.className = `badge ${parts.length > 0 ? "badge-info" : "badge-neutral"} tabular-nums`;
+  }
+
+  if (els.badgeColor) {
+    const srgb = els.normalizeSrgb?.checked !== false ? "sRGB" : "ICC";
+    const pngP = els.pngPresetSlider?.value || 2;
+    els.badgeColor.textContent = `${srgb} · PNG L${pngP}`;
+  }
+
+  const saveMode = els.saveModeSelect?.value || "dedicated";
+  if (els.badgeOut) {
+    if (saveMode === "overwrite") {
+      els.badgeOut.textContent = t("ins.outOverwrite");
+      els.badgeOut.className = "badge badge-danger";
+    } else if (saveMode === "sibling") {
+      els.badgeOut.textContent = t("ins.outSibling");
+      els.badgeOut.className = "badge badge-warn";
+    } else {
+      els.badgeOut.textContent = t("ins.outDedicated");
+      els.badgeOut.className = "badge badge-success";
+    }
+  }
+
+  if (els.footerDestPath) {
+    if (saveMode === "overwrite") {
+      els.footerDestPath.textContent = t("dlg.destOverwrite");
+    } else if (saveMode === "sibling") {
+      els.footerDestPath.textContent = "<folder>_optimized/";
+    } else {
+      els.footerDestPath.textContent =
+        appState.currentConfig.output_dir ||
+        appState.defaultOutputDir ||
+        "RustPix_Output/";
+    }
+  }
+}
+
+function syncOrientationChipsUi() {
+  const rot = Number(appState.currentConfig.rotate_deg || 0);
+  document.querySelectorAll(".rotate-deg-btn").forEach((btn) => {
+    const active = Number(btn.dataset.rotateDeg || 0) === rot;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const fh = Boolean(appState.currentConfig.flip_horizontal);
+  const fv = Boolean(appState.currentConfig.flip_vertical);
+  if (els.flipHorizontal) {
+    els.flipHorizontal.classList.toggle("active", fh);
+    els.flipHorizontal.setAttribute("aria-pressed", fh ? "true" : "false");
+  }
+  if (els.flipVertical) {
+    els.flipVertical.classList.toggle("active", fv);
+    els.flipVertical.setAttribute("aria-pressed", fv ? "true" : "false");
   }
 }
 
@@ -142,6 +247,7 @@ function syncConditionalUi() {
   updateWatermarkUi();
   updateSaveModeUi(saveMode);
   updateOutputDirLabels();
+  updateInspectorBadges();
   syncAutomationAndTransformDots();
   updateAllSliderFills();
 }
@@ -162,6 +268,11 @@ function readOptionsFromUi() {
     resize_mode: els.resizeMode?.value === "longest-edge" ? "longest-edge" : "fit",
     crop_aspect: els.cropAspect?.value ? els.cropAspect.value : null,
     auto_trim: Boolean(els.autoTrim?.checked),
+    rotate_deg: [0, 90, 180, 270].includes(Number(appState.currentConfig.rotate_deg))
+      ? Number(appState.currentConfig.rotate_deg)
+      : 0,
+    flip_horizontal: Boolean(appState.currentConfig.flip_horizontal),
+    flip_vertical: Boolean(appState.currentConfig.flip_vertical),
     target_size_kb:
       compMode === "target-kb"
         ? Number.isFinite(rawTargetKb) && rawTargetKb > 0
@@ -249,6 +360,12 @@ function applyConfigToUi(cfg) {
   if (els.resizeMode) els.resizeMode.value = c.resize_mode === "longest-edge" ? "longest-edge" : "fit";
   if (els.cropAspect) els.cropAspect.value = c.crop_aspect || "";
   if (els.autoTrim) els.autoTrim.checked = Boolean(c.auto_trim);
+  appState.currentConfig.rotate_deg = [0, 90, 180, 270].includes(Number(c.rotate_deg))
+    ? Number(c.rotate_deg)
+    : 0;
+  appState.currentConfig.flip_horizontal = Boolean(c.flip_horizontal);
+  appState.currentConfig.flip_vertical = Boolean(c.flip_vertical);
+  syncOrientationChipsUi();
   if (els.targetSizeKb) els.targetSizeKb.value = c.target_size_kb ? String(c.target_size_kb) : "";
 
   const bgHex = normalizeHexInput(c.jpeg_bg_color);
@@ -789,6 +906,11 @@ async function setupTauriListeners() {
       showToast(t("toast.cmpDismissedByClose"), "info");
       return;
     }
+    if (els.presetModal && !els.presetModal.classList.contains("hidden")) {
+      presetControllers?.closePresetModal?.();
+      showToast(t("toast.presetDismissedByClose"), "info");
+      return;
+    }
     if (els.exifModal && !els.exifModal.classList.contains("hidden")) {
       closeExifModal();
       showToast(t("toast.exifDismissedByClose"), "info");
@@ -799,11 +921,11 @@ async function setupTauriListeners() {
     const type = event.payload?.type;
     if (type === "enter" || type === "over") {
       setActiveView("optimize");
-      els.dropZone?.classList.add("drag-active");
+      els.optimizeView?.classList.add("drag-active");
     } else if (type === "leave") {
-      els.dropZone?.classList.remove("drag-active");
+      els.optimizeView?.classList.remove("drag-active");
     } else if (type === "drop") {
-      els.dropZone?.classList.remove("drag-active");
+      els.optimizeView?.classList.remove("drag-active");
       const paths = event.payload?.paths || [];
       if (paths.length > 0) enqueueInputPaths(paths);
     }
@@ -888,6 +1010,23 @@ function bindWorkspaceAndSettingsEvents() {
   els.resizeMode?.addEventListener("change", () => scheduleSaveConfig(true));
   els.cropAspect?.addEventListener("change", () => scheduleSaveConfig(true));
   els.autoTrim?.addEventListener("change", () => scheduleSaveConfig(true));
+  document.querySelectorAll(".rotate-deg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      appState.currentConfig.rotate_deg = parseInt(btn.dataset.rotateDeg || "0", 10) || 0;
+      syncOrientationChipsUi();
+      scheduleSaveConfig(true);
+    });
+  });
+  els.flipHorizontal?.addEventListener("click", () => {
+    appState.currentConfig.flip_horizontal = !Boolean(appState.currentConfig.flip_horizontal);
+    syncOrientationChipsUi();
+    scheduleSaveConfig(true);
+  });
+  els.flipVertical?.addEventListener("click", () => {
+    appState.currentConfig.flip_vertical = !Boolean(appState.currentConfig.flip_vertical);
+    syncOrientationChipsUi();
+    scheduleSaveConfig(true);
+  });
   els.preserveFolderStructure?.addEventListener("change", () => scheduleSaveConfig(true));
   els.renamePattern?.addEventListener("input", () => scheduleSaveConfig(true));
   document.querySelectorAll(".rename-chip-btn").forEach((btn) => {
@@ -975,7 +1114,38 @@ function bindWorkspaceAndSettingsEvents() {
 
   els.btnPasteClipboard?.addEventListener("click", handleClipboardPaste);
   els.btnPickFiles?.addEventListener("click", pickImagesDialog);
+  els.btnAddMore?.addEventListener("click", pickImagesDialog);
   els.btnPickFolder?.addEventListener("click", pickFolderDialog);
+
+  const setAccordionOpen = (acc, isOpen) => {
+    if (!acc) return;
+    const val = isOpen ? "true" : "false";
+    acc.dataset.open = val;
+    const directTrigger = acc.querySelector(":scope > button.rp-acc-trigger");
+    directTrigger?.setAttribute("aria-expanded", val);
+    acc.querySelectorAll("[data-acc-inner]").forEach((btn) => {
+      btn.setAttribute("aria-expanded", val);
+    });
+  };
+
+  document.querySelectorAll(".rp-acc").forEach((acc) => {
+    setAccordionOpen(acc, acc.dataset.open === "true");
+    const directTrigger = acc.querySelector(":scope > button.rp-acc-trigger");
+    directTrigger?.addEventListener("click", () => {
+      setAccordionOpen(acc, acc.dataset.open !== "true");
+    });
+    acc.querySelectorAll("[data-acc-inner]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setAccordionOpen(acc, acc.dataset.open !== "true");
+      });
+    });
+  });
+
+  els.watermarkEnabled?.addEventListener("change", () => {
+    if (els.watermarkEnabled.checked) {
+      setAccordionOpen(document.querySelector('.rp-acc[data-acc="watermark"]'), true);
+    }
+  });
   els.btnStartBatch?.addEventListener("click", startQueuedBatch);
   els.btnSampleCompare?.addEventListener("click", () => {
     const item =
@@ -1097,6 +1267,10 @@ function bindWorkspaceAndSettingsEvents() {
 
   window.addEventListener("keydown", (e) => {
     if (window.RustPixUI?.isDialogOpen?.()) return;
+    if (els.presetModal && !els.presetModal.classList.contains("hidden") && e.key === "Escape") {
+      presetControllers?.closePresetModal?.();
+      return;
+    }
     if (els.exifModal && !els.exifModal.classList.contains("hidden") && e.key === "Escape") {
       closeExifModal();
       return;
@@ -1135,7 +1309,11 @@ async function initApp() {
     populateAutomationPresetSelects();
     renderWatchOutputDirLabel();
     refreshFaviconDirLabel();
+    refreshSocialDirLabel();
+    refreshToolsTabDesc();
+    refreshAiModelsStatus();
     renderApiTokenUi();
+    updateInspectorBadges();
     renderResultsTable(updateSamplePreviewBanner);
     if (appState.samplePreviewCache && els.samplePreviewStats) {
       const pct = Number(appState.samplePreviewCache.saved_percent || 0);
