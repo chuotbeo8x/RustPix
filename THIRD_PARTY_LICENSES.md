@@ -30,19 +30,19 @@ The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in th
 | `serde` | `1` | `MIT OR Apache-2.0` | Serialization framework |
 | `serde_json` | `1` | `MIT OR Apache-2.0` | JSON config & preset parsing |
 | `rayon` | `1.10` | `MIT OR Apache-2.0` | Data-parallel batch processing |
-| `walkdir` | `2.5` | `Unlicense OR MIT` | Recursive directory traversal |
+| `walkdir` | `3.1` | `Unlicense OR MIT` | Recursive directory traversal |
 | `image` | `0.25` | `MIT OR Apache-2.0` | Core image decoding & pixel buffers |
 | `fast_image_resize` | `5` | `MIT OR Apache-2.0` | SIMD-accelerated Lanczos3 resizing |
 | `mozjpeg` | `0.10` | `IJG` (with underlying BSD-3-Clause / Zlib C sources) | MozJPEG encoder (this software is based in part on the work of the Independent JPEG Group) |
 | `png` | `0.17` | `MIT OR Apache-2.0` | PNG encoder/decoder |
-| `oxipng` | `9` | `MIT` | Lossless PNG compression |
+| `oxipng` | `10` | `MIT` | Lossless PNG compression |
 | `webp` | `0.3` | `MIT OR Apache-2.0` | libwebp encoder bindings |
 | `kamadak-exif` | `0.6` | `BSD-2-Clause` | EXIF metadata & orientation parser |
 | `lcms2` | `6` | `MIT` | LittleCMS2 ICC color profile transforms |
 | `imgref` | `1` | `CC0-1.0 OR Apache-2.0` | Strided 2D pixel slice wrapper |
 | `rgb` | `0.8` | `MIT` | Typed RGB/RGBA pixel structs |
 | `ab_glyph` | `0.2` | `Apache-2.0` | Embedded font rasterization for watermarks |
-| `base64` | `0.22` | `MIT OR Apache-2.0` | Base64 data URI encoding |
+| `base64` | `0.23` | `MIT OR Apache-2.0` | Base64 data URI encoding |
 | `arboard` | `3` | `MIT OR Apache-2.0` | Cross-platform clipboard image read/write |
 | `notify` | `6` | `CC0-1.0` | Filesystem event watcher |
 | `gif` | `0.13` | `MIT OR Apache-2.0` | Animated GIF decoder & encoder |
@@ -57,9 +57,9 @@ The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in th
 | `getrandom` | `0.2` | `MIT OR Apache-2.0` | OS CSPRNG entropy for Local HTTP API Bearer tokens |
 | `heif-oxide` | `0.2` | `MIT OR Apache-2.0` | Pure-Rust HEIC/HEIF image decoder |
 
-| `tract-onnx` | `0.21` | `MIT OR Apache-2.0` | Runs the optional AI models on the CPU |
+| `tract-onnx` | `0.23` | `MIT OR Apache-2.0` | Runs the optional AI models on the CPU |
 | `ureq` | `3` | `MIT OR Apache-2.0` | Downloads AI models over HTTPS |
-| `sha2` | `0.10` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models |
+| `sha2` | `0.11` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models |
 
 ## AI Models
 

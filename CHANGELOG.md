@@ -10,8 +10,12 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 - The release ZIP includes the full license text of every bundled library.
 
 ### Fixed
+- Background removal works again: the app can now load its AI model.
 - Compressing some SVG files no longer distorts the drawing.
 - SVG files that are cut short now report an error instead of saving a broken file.
+
+### Changed
+- PNG compression is faster and files are slightly smaller.
 
 ### Security
 - A crafted SVG with a very large number of attributes no longer freezes the app (RUSTSEC-2026-0194).
