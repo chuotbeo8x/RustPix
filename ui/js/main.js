@@ -1304,6 +1304,8 @@ function bindWorkspaceAndSettingsEvents() {
 async function initApp() {
   window.RustPixUI?.enhanceSelects?.();
   setActiveView("optimize");
+  // Explorer's right-click menu exists only on Windows.
+  if (window.RustPixI18n?.isMac) els.contextMenuCard?.classList.add("hidden");
 
   onLocaleChange(() => {
     presetControllers?.refreshPresetsUi();

@@ -11,12 +11,18 @@ Security fixes are released for the latest minor version:
 
 ## Verifying a Download
 
-RustPix releases are **not code-signed**, so Windows cannot show a verified publisher. Download only from [GitHub Releases](https://github.com/chuotbeo8x/RustPix/releases). GitHub Actions builds every release from a version tag using [build-portable.yml](.github/workflows/build-portable.yml).
+RustPix releases are **not code-signed**, so Windows and macOS cannot show a verified publisher. Download only from [GitHub Releases](https://github.com/chuotbeo8x/RustPix/releases). GitHub Actions builds every release from a version tag using [build-portable.yml](.github/workflows/build-portable.yml).
 
 Compare the SHA-256 of your files with `SHA256SUMS.txt` from the same release:
 
 ```powershell
 Get-FileHash .\RustPix.exe, .\RustPix-Portable-win-x64.zip -Algorithm SHA256
+```
+
+On macOS, download `SHA256SUMS-macOS.txt` to the same folder as the DMG and run:
+
+```bash
+shasum -a 256 -c SHA256SUMS-macOS.txt
 ```
 
 This detects a damaged or altered download. It is not a replacement for a signature, because the checksums are published in the same place as the files.

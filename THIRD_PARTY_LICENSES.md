@@ -4,7 +4,7 @@
 
 Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.toml](src-tauri/Cargo.toml) along with their transitive dependencies. The tables below list the direct dependencies and the licenses they declare on crates.io.
 
-The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in the binary and its full license text. To create it yourself, run `node scripts/generate-notices.mjs THIRD_PARTY_NOTICES.txt`.
+The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in the binary and its full license text. The macOS app keeps the same file in `RustPix.app/Contents/Resources`. To create it yourself, run `node scripts/generate-notices.mjs THIRD_PARTY_NOTICES.txt`.
 
 ## Strong Copyleft Dependencies
 

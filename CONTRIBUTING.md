@@ -30,10 +30,11 @@ By submitting a Pull Request or contribution to this repository, you agree that 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
    ```
+   On macOS, run `./scripts/package-macos.sh` to build the DMG.
 
 ## Design Constraints
 
-- **100% Portable**: Runtime configuration and portable artifacts (`config.json`, `RustPix_Output/`, `rustpix_clipboard/`) live relative to `std::env::current_exe()`.
+- **100% Portable**: Runtime configuration and portable artifacts (`config.json`, `RustPix_Output/`, `rustpix_clipboard/`) live relative to `std::env::current_exe()`. On macOS they live in Application Support and Pictures, because the executable is inside the app bundle.
 - **100% Offline Frontend**: Do not introduce external CDNs, remote fonts, inline `<script>` / `style=` attributes, or third-party scripts in `ui/`.
 - **Safe User Flows**: Batch compression, folder watching, Favicon generation, and HTTP API activation must preserve explicit user confirmation and non-destructive defaults.
 

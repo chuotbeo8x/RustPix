@@ -171,7 +171,7 @@
               <tbody id="results-body">
                 <tr id="empty-row">
                   <td colspan="5" class="empty-cell">
-                    <span data-i18n="tbl.emptyBefore">Chưa có ảnh nào được xử lý. Kéo thả ảnh/thư mục vào khung trên, nhấn </span><kbd>Ctrl+V</kbd><span data-i18n="tbl.emptyAfter"> hoặc bật Watch Folder.</span>
+                    <span data-i18n="tbl.emptyBefore">Chưa có ảnh nào được xử lý. Kéo thả ảnh/thư mục vào khung trên, nhấn </span><kbd data-i18n="kbd.paste">Ctrl + V</kbd><span data-i18n="tbl.emptyAfter"> hoặc bật Watch Folder.</span>
                   </td>
                 </tr>
               </tbody>
@@ -1366,7 +1366,7 @@
           <div class="card stack-lg">
             <div>
               <h3 class="card-title" data-i18n="set.port.title">Hành vi ứng dụng &amp; Portable</h3>
-              <p class="card-desc"><span data-i18n="set.port.descBefore">Kiểm soát khay hệ thống và quản lý file cấu hình di động cạnh </span><code>RustPix.exe</code>.</p>
+              <p class="card-desc"><span data-i18n="set.port.descBefore">Kiểm soát khay hệ thống và quản lý file cấu hình di động cạnh </span><code data-i18n="set.port.descWhere">RustPix.exe</code>.</p>
             </div>
 
             <label class="rp-switch-card" for="minimize-to-tray">
@@ -1380,7 +1380,7 @@
               </span>
             </label>
 
-            <label class="rp-switch-card" for="context-menu-enabled">
+            <label id="context-menu-card" class="rp-switch-card" for="context-menu-enabled">
               <span>
                 <span class="check-title" data-i18n="set.port.ctxTitle">Menu chuột phải Windows Explorer (&ldquo;Tối ưu bằng RustPix&rdquo;)</span>
                 <span class="check-sub"><span data-i18n="set.port.ctxSub">Ghi vào HKCU của user hiện tại (không cần quyền Admin); </span><strong id="context-menu-status">Chưa bật</strong>.</span>
@@ -1442,9 +1442,9 @@
               </div>
             </div>
             <div class="shortcut-list">
-              <div class="shortcut-item"><span data-i18n="set.sc.paste">Dán &amp; nén ảnh Clipboard</span><kbd>Ctrl + V</kbd></div>
-              <div class="shortcut-item"><span data-i18n="set.sc.pickFiles">Chọn ảnh để tối ưu</span><kbd>Ctrl + O</kbd></div>
-              <div class="shortcut-item"><span data-i18n="set.sc.pickFolder">Chọn thư mục ảnh</span><kbd>Ctrl + Shift + O</kbd></div>
+              <div class="shortcut-item"><span data-i18n="set.sc.paste">Dán &amp; nén ảnh Clipboard</span><kbd data-i18n="kbd.paste">Ctrl + V</kbd></div>
+              <div class="shortcut-item"><span data-i18n="set.sc.pickFiles">Chọn ảnh để tối ưu</span><kbd data-i18n="kbd.pickFiles">Ctrl + O</kbd></div>
+              <div class="shortcut-item"><span data-i18n="set.sc.pickFolder">Chọn thư mục ảnh</span><kbd data-i18n="kbd.pickFolder">Ctrl + Shift + O</kbd></div>
               <div class="shortcut-item"><span data-i18n="set.sc.compare">Zoom / Fit trong cửa sổ so sánh</span><kbd>+ / - / 0 / Esc</kbd></div>
             </div>
           </div>

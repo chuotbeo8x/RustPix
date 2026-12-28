@@ -5,6 +5,7 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 ## Unreleased
 
 ### Added
+- macOS app for Apple silicon and Intel (macOS 11 or later).
 - Clean SVG tool: clean many files, a folder or pasted code, compare before and after, and copy the result as SVG, HTML or React.
 - The release ZIP includes the full license text of every bundled library.
 
