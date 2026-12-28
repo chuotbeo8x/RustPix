@@ -1,6 +1,8 @@
 # Contributing to RustPix
 
-Thank you for your interest in contributing to **RustPix**!
+Thank you for your interest in contributing to **RustPix**! Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Issues and pull requests in English or Vietnamese are both fine.
+
+Report security problems privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## License & Contributor Terms
 
@@ -39,4 +41,6 @@ By submitting a Pull Request or contribution to this repository, you agree that 
 
 1. Fork the repository and create a branch from `main`.
 2. Ensure `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked`, and `node scripts/check-frontend.mjs` all pass cleanly.
-3. Open a Pull Request describing the motivation, changes, and verification performed. All external PRs require maintainer review before merging into `main` (see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)).
+3. Open a Pull Request describing the motivation, changes, and verification performed. A maintainer reviews every external PR before it is merged into `main`.
+4. For a change users will notice, add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
+5. When you add, remove or upgrade a direct dependency, commit `Cargo.lock` and update [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

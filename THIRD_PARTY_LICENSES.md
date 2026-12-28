@@ -2,7 +2,9 @@
 
 **RustPix** is distributed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** (see [LICENSE](LICENSE)).
 
-Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.toml](src-tauri/Cargo.toml) along with their transitive dependencies. Below is the summary of direct dependencies and their declared licenses on crates.io:
+Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.toml](src-tauri/Cargo.toml) along with their transitive dependencies. The tables below list the direct dependencies and the licenses they declare on crates.io.
+
+The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in the binary and its full license text. To create it yourself, run `node scripts/generate-notices.mjs THIRD_PARTY_NOTICES.txt`.
 
 ## Strong Copyleft Dependencies
 
@@ -10,6 +12,12 @@ Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.
 | ----- | ------------ | ------- | ----- |
 | `dssim-core` | `3` | `AGPL-3.0` | Perceptual structural similarity (DSSIM) |
 | `imagequant` | `4` | `GPL-3.0-or-later` | Lossy PNG palette quantization |
+
+## Weak Copyleft Dependencies
+
+| Crate | Version Spec | License | Purpose |
+| ----- | ------------ | ------- | ------- |
+| `avif-parse` | `2` | `MPL-2.0` | ISOBMFF AVIF container & sequence header parser |
 
 ## Permissive & Public-Domain Dependencies
 
@@ -38,17 +46,29 @@ Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.
 | `arboard` | `3` | `MIT OR Apache-2.0` | Cross-platform clipboard image read/write |
 | `notify` | `6` | `CC0-1.0` | Filesystem event watcher |
 | `gif` | `0.13` | `MIT OR Apache-2.0` | Animated GIF decoder & encoder |
-| `quick-xml` | `0.37` | `MIT` | Streaming XML parser/writer for SVG cleanup |
+| `quick-xml` | `0.42` | `MIT` | Streaming XML parser/writer for SVG cleanup |
 | `svgm-core` | `0.4` | `MIT OR Apache-2.0` | SVG path and structure optimizer for the Clean SVG tool |
 | `clap` | `4` | `MIT OR Apache-2.0` | CLI argument parser |
 | `tiny_http` | `0.12` | `MIT OR Apache-2.0` | Embedded local loopback HTTP server |
 | `ravif` | `0.11` | `BSD-3-Clause` | Pure-Rust AVIF encoder (`rav1e`) |
-| `avif-parse` | `2` | `BSD-2-Clause` | ISOBMFF AVIF container & sequence header parser |
 | `rav1d` | `1` | `BSD-2-Clause` | Pure-Rust AV1 video/image decoder |
 | `yuv` | `0.8` | `BSD-3-Clause OR Apache-2.0` | SIMD-accelerated YUV/YCoCg-to-RGB color conversion for AVIF decode |
 | `bytemuck` | `1` | `Zlib OR Apache-2.0 OR MIT` | Safe aligned pixel slice casting |
 | `getrandom` | `0.2` | `MIT OR Apache-2.0` | OS CSPRNG entropy for Local HTTP API Bearer tokens |
 | `heif-oxide` | `0.2` | `MIT OR Apache-2.0` | Pure-Rust HEIC/HEIF image decoder |
+
+| `tract-onnx` | `0.21` | `MIT OR Apache-2.0` | Runs the optional AI models on the CPU |
+| `ureq` | `3` | `MIT OR Apache-2.0` | Downloads AI models over HTTPS |
+| `sha2` | `0.10` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models |
+
+## AI Models
+
+These models are not part of the RustPix download. The app fetches one only when the user asks for it.
+
+| Model | License stated in the app | Source |
+| ----- | ------------------------- | ------ |
+| U2Netp | `Apache-2.0` | [danielgatis/rembg](https://github.com/danielgatis/rembg) |
+| Real-ESRGAN General x4v3 | `BSD-3-Clause` | [qualcomm/Real-ESRGAN-General-x4v3](https://huggingface.co/qualcomm/Real-ESRGAN-General-x4v3) |
 
 ## Attribution Notices
 

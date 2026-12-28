@@ -1,7 +1,7 @@
-use quick_xml::escape::resolve_predefined_entity;
+use crate::xml_reader::XmlReader;
+use quick_xml::escape::{resolve_predefined_entity, unescape, unescape_with};
 use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::reader::Reader;
 use quick_xml::writer::Writer;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -120,7 +120,7 @@ pub fn rewrite_svg(
     options: &RewriteOptions,
 ) -> Result<(String, RewriteReport), String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut reader = Reader::from_str(text);
+    let mut reader = XmlReader::new(text);
     let mut writer = Writer::new(Cursor::new(Vec::new()));
     let mut ctx = RewriteContext {
         options,
@@ -145,16 +145,17 @@ pub fn rewrite_svg(
             }
             Ok(Event::Comment(_)) => ctx.report.comments += 1,
             Ok(Event::DocType(e)) => {
-                ctx.entities = parse_entities(&String::from_utf8_lossy(e.as_ref()));
+                ctx.entities = parse_entities(&e);
             }
-            Ok(Event::Decl(_)) | Ok(Event::PI(_)) => {}
+            // `XmlReader` hands references over as part of the text around them.
+            Ok(Event::Decl(_)) | Ok(Event::PI(_)) | Ok(Event::GeneralRef(_)) => {}
             Ok(Event::Start(e)) => {
                 if skip_depth > 0 {
                     skip_depth += 1;
                     continue;
                 }
                 let tag_bytes = e.name();
-                let tag = std::str::from_utf8(tag_bytes.as_ref()).unwrap_or("");
+                let tag = tag_bytes.as_ref();
                 if ctx.drops_element(tag, &e) {
                     skip_depth = 1;
                     continue;
@@ -177,7 +178,7 @@ pub fn rewrite_svg(
                     continue;
                 }
                 let tag_bytes = e.name();
-                let tag = std::str::from_utf8(tag_bytes.as_ref()).unwrap_or("");
+                let tag = tag_bytes.as_ref();
                 if ctx.drops_element(tag, &e) {
                     continue;
                 }
@@ -192,7 +193,7 @@ pub fn rewrite_svg(
                     continue;
                 }
                 let tag_bytes = e.name();
-                let tag = std::str::from_utf8(tag_bytes.as_ref()).unwrap_or("");
+                let tag = tag_bytes.as_ref();
                 if local_name(tag).eq_ignore_ascii_case("style") && in_style_depth > 0 {
                     in_style_depth -= 1;
                 }
@@ -208,18 +209,18 @@ pub fn rewrite_svg(
                 if skip_depth > 0 {
                     continue;
                 }
-                let decoded = e.unescape_with(|name| ctx.resolve_entity(name));
+                let decoded = unescape_with(&e, |name| ctx.resolve_entity(name));
                 if in_style_depth > 0 {
                     let raw = decoded
                         .map(|c| c.into_owned())
-                        .unwrap_or_else(|_| String::from_utf8_lossy(e.as_ref()).into_owned());
+                        .unwrap_or_else(|_| e.to_string());
                     let safe_css = ctx.sanitize_stylesheet(&raw);
                     writer
                         .write_event(Event::Text(BytesText::new(&safe_css)))
                         .map_err(|err| format!("SVG write style text error: {err}"))?;
                     continue;
                 }
-                if preserve_text_depth == 0 && e.iter().all(u8::is_ascii_whitespace) {
+                if preserve_text_depth == 0 && e.bytes().all(|b| b.is_ascii_whitespace()) {
                     continue;
                 }
                 let event = match &decoded {
@@ -236,8 +237,7 @@ pub fn rewrite_svg(
                     continue;
                 }
                 if in_style_depth > 0 {
-                    let raw = String::from_utf8_lossy(e.as_ref());
-                    let safe_css = ctx.sanitize_stylesheet(&raw);
+                    let safe_css = ctx.sanitize_stylesheet(&e);
                     writer
                         .write_event(Event::Text(BytesText::new(&safe_css)))
                         .map_err(|err| format!("SVG write style cdata error: {err}"))?;
@@ -618,9 +618,9 @@ impl RewriteContext<'_> {
     }
 
     fn attribute_value(&self, attr: &Attribute<'_>) -> String {
-        attr.unescape_value_with(|name| self.resolve_entity(name))
+        unescape_with(&attr.value, |name| self.resolve_entity(name))
             .map(|c| c.into_owned())
-            .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned())
+            .unwrap_or_else(|_| attr.value.to_string())
     }
 
     /// Decides whether to drop an element with everything inside it, and records why.
@@ -657,8 +657,7 @@ impl RewriteContext<'_> {
         }
         if self.options.strip_remote && matches!(local, "image" | "use") {
             let remote = src.attributes().flatten().any(|attr| {
-                std::str::from_utf8(attr.key.as_ref()).is_ok_and(is_uri_attribute)
-                    && is_remote_uri(&self.attribute_value(&attr))
+                is_uri_attribute(attr.key.as_ref()) && is_remote_uri(&self.attribute_value(&attr))
             });
             if remote {
                 self.report.remote_links += 1;
@@ -731,9 +730,7 @@ impl RewriteContext<'_> {
         let mut elem = BytesStart::new(tag.to_string());
 
         for attr in src.attributes().flatten() {
-            let Ok(key) = std::str::from_utf8(attr.key.as_ref()) else {
-                continue;
-            };
+            let key = attr.key.as_ref();
             let lower = key.to_ascii_lowercase();
             if lower.starts_with("on") && lower.len() > 2 {
                 self.report.event_handlers += 1;
@@ -803,11 +800,11 @@ fn precision_boost(root: &BytesStart<'_>) -> usize {
     let mut width = None;
     let mut height = None;
     for attr in root.attributes().flatten() {
-        let Ok(val) = attr.unescape_value() else {
+        let Ok(val) = unescape(&attr.value) else {
             continue;
         };
         match attr.key.as_ref() {
-            b"viewBox" => {
+            "viewBox" => {
                 let nums: Vec<f64> = val
                     .split(|c: char| c == ',' || c.is_whitespace())
                     .filter_map(|n| n.parse().ok())
@@ -816,8 +813,8 @@ fn precision_boost(root: &BytesStart<'_>) -> usize {
                     view_box = Some(w.max(h));
                 }
             }
-            b"width" => width = val.trim_end_matches("px").parse::<f64>().ok(),
-            b"height" => height = val.trim_end_matches("px").parse::<f64>().ok(),
+            "width" => width = val.trim_end_matches("px").parse::<f64>().ok(),
+            "height" => height = val.trim_end_matches("px").parse::<f64>().ok(),
             _ => {}
         }
     }

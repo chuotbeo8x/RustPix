@@ -7,5 +7,6 @@
 - Gộp nhiều icon thành một file, xuất SVG ra PNG/WebP (khi công cụ được dùng nhiều).
 
 ## Đã xong
+- 2026-12-28: Đưa repo về chuẩn open source: tài liệu đúng thực tế, giấy phép thư viện đầy đủ, mẫu báo lỗi, nâng `quick-xml`.
 - 2026-12-28: Công cụ Làm sạch SVG: nhiều file, dán mã, 3 mức, tự so hình, đổi màu, sao chép mã.
 - 2026-12-28: Sửa các lỗi làm hỏng hình khi nén SVG (đường cong viết gọn, hình thu nhỏ, `@media`, file Illustrator cũ).
