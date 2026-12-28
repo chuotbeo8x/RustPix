@@ -5,8 +5,9 @@
 use crate::svg_opt::{
     local_name, map_css_rules, rewrite_svg, split_css_declarations, RewriteOptions, RewriteReport,
 };
+use crate::xml_reader::XmlReader;
+use quick_xml::escape::unescape;
 use quick_xml::events::{BytesStart, BytesText, Event};
-use quick_xml::reader::Reader;
 use quick_xml::writer::Writer;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
@@ -350,8 +351,8 @@ pub fn save_clean_svg(
 fn attribute(src: &BytesStart<'_>, key: &str) -> Option<String> {
     src.attributes()
         .flatten()
-        .find(|a| a.key.as_ref() == key.as_bytes())
-        .and_then(|a| a.unescape_value().ok().map(|v| v.into_owned()))
+        .find(|a| a.key.as_ref() == key)
+        .and_then(|a| unescape(&a.value).ok().map(|v| v.into_owned()))
 }
 
 /// Converts an absolute SVG length to pixels. Percentages and font units have no fixed size.
@@ -375,7 +376,7 @@ fn length_to_px(value: &str) -> Option<f64> {
 }
 
 fn root_element(svg: &str) -> Option<BytesStart<'_>> {
-    let mut reader = Reader::from_str(svg);
+    let mut reader = XmlReader::new(svg);
     loop {
         match reader.read_event() {
             Ok(Event::Start(e) | Event::Empty(e)) => return Some(e),
@@ -388,7 +389,7 @@ fn root_element(svg: &str) -> Option<BytesStart<'_>> {
 /// Code copied from a web page often lacks `xmlns`, and a file without it does not open as a picture.
 fn declare_namespaces(svg: String) -> (String, bool) {
     let missing = match root_element(&svg) {
-        Some(root) if root.name().as_ref() == b"svg" => {
+        Some(root) if root.name().as_ref() == "svg" => {
             let mut missing = String::new();
             if attribute(&root, "xmlns").is_none() {
                 missing.push_str(r#" xmlns="http://www.w3.org/2000/svg""#);
@@ -535,7 +536,7 @@ fn is_filled_shape(local: &str) -> bool {
 }
 
 fn analyze_paint(svg: &str) -> Result<PaintInfo, String> {
-    let mut reader = Reader::from_str(svg);
+    let mut reader = XmlReader::new(svg);
     let mut info = PaintInfo::default();
     let mut scopes = vec![PaintScope::default()];
     let mut in_style = false;
@@ -553,13 +554,13 @@ fn analyze_paint(svg: &str) -> Result<PaintInfo, String> {
                     _ => unreachable!("matched above"),
                 };
                 let name = e.name();
-                let local = local_name(std::str::from_utf8(name.as_ref()).unwrap_or(""));
+                let local = local_name(name.as_ref());
                 let mut scope = scopes.last().copied().unwrap_or_default();
                 scope.excluded |= is_paint_excluded(local);
                 let mut has_class = false;
                 for attr in e.attributes().flatten() {
-                    let key = std::str::from_utf8(attr.key.as_ref()).unwrap_or("");
-                    let Ok(value) = attr.unescape_value() else {
+                    let key = attr.key.as_ref();
+                    let Ok(value) = unescape(&attr.value) else {
                         continue;
                     };
                     let mut visit = |property: &str, value: &str| {
@@ -604,7 +605,7 @@ fn analyze_paint(svg: &str) -> Result<PaintInfo, String> {
                 scopes.pop();
             }
             Ok(Event::Text(e)) if in_style => {
-                let css = e.unescape().map_err(|e| format!("SVG style error: {e}"))?;
+                let css = unescape(&e).map_err(|e| format!("SVG style error: {e}"))?;
                 map_css_rules(
                     &css,
                     &mut |_, body| {
@@ -654,7 +655,7 @@ fn apply_changes(
     paint: Option<&PaintInfo>,
     add_view_box: bool,
 ) -> Result<(String, ViewBoxStatus), String> {
-    let mut reader = Reader::from_str(svg);
+    let mut reader = XmlReader::new(svg);
     let mut writer = Writer::new(Cursor::new(Vec::new()));
     let mut excluded = vec![false];
     let mut in_style = false;
@@ -675,8 +676,7 @@ fn apply_changes(
                     is_root.then_some(&mut view_box),
                     excluded.last().copied().unwrap_or(false),
                 )?;
-                in_style =
-                    local_name(std::str::from_utf8(e.name().as_ref()).unwrap_or("")) == "style";
+                in_style = local_name(e.name().as_ref()) == "style";
                 excluded.push(skip);
                 Event::Start(elem)
             }
@@ -697,7 +697,7 @@ fn apply_changes(
                 Event::End(e)
             }
             Event::Text(e) if in_style && paint.is_some() => {
-                let css = e.unescape().map_err(|e| format!("SVG style error: {e}"))?;
+                let css = unescape(&e).map_err(|e| format!("SVG style error: {e}"))?;
                 let css = map_css_rules(
                     &css,
                     &mut |_, body| Some(recolor_declarations(body)),
@@ -726,16 +726,14 @@ fn change_element(
     parent_excluded: bool,
 ) -> Result<(BytesStart<'static>, bool), String> {
     let name = src.name();
-    let tag = std::str::from_utf8(name.as_ref()).unwrap_or("");
+    let tag = name.as_ref();
     let local = local_name(tag);
     let excluded = parent_excluded || is_paint_excluded(local);
 
     let mut elem = BytesStart::new(tag.to_string());
     for attr in src.attributes().flatten() {
-        let key = std::str::from_utf8(attr.key.as_ref()).unwrap_or("");
-        let value = attr
-            .unescape_value()
-            .map_err(|e| format!("SVG attribute error: {e}"))?;
+        let key = attr.key.as_ref();
+        let value = unescape(&attr.value).map_err(|e| format!("SVG attribute error: {e}"))?;
         if paint.is_some() && !excluded {
             if key == "style" {
                 elem.push_attribute((key, recolor_declarations(&value).as_str()));

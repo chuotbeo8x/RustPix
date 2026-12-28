@@ -3,9 +3,10 @@ use crate::color;
 use crate::processor::{
     detect_source_format, CopyrightMetadata, DetectedFormat, ExifTagEntry, ImageMetadataInfo,
 };
+use crate::xml_reader::XmlReader;
 use exif::{In, Reader as ExifReader, Tag};
+use quick_xml::escape::unescape;
 use quick_xml::events::Event;
-use quick_xml::reader::Reader;
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
@@ -61,12 +62,12 @@ pub fn parse_svg_dimensions(bytes: &[u8]) -> (u32, u32) {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return (800, 600);
     };
-    let mut reader = Reader::from_str(text);
+    let mut reader = XmlReader::new(text);
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let raw_name = e.name();
-                let tag = std::str::from_utf8(raw_name.as_ref()).unwrap_or("");
+                let tag = raw_name.as_ref();
                 let local = tag.rsplit_once(':').map(|(_, n)| n).unwrap_or(tag);
                 if local.eq_ignore_ascii_case("svg") {
                     let mut attr_w = None;
@@ -74,10 +75,8 @@ pub fn parse_svg_dimensions(bytes: &[u8]) -> (u32, u32) {
                     let mut vb_dims = None;
 
                     for attr in e.attributes().flatten() {
-                        let Ok(k) = std::str::from_utf8(attr.key.as_ref()) else {
-                            continue;
-                        };
-                        let Ok(v) = attr.unescape_value() else {
+                        let k = attr.key.as_ref();
+                        let Ok(v) = unescape(&attr.value) else {
                             continue;
                         };
                         if k.eq_ignore_ascii_case("width") && !v.trim().ends_with('%') {

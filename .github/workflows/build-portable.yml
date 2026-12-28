@@ -13,8 +13,6 @@ permissions:
 jobs:
   build-windows-portable:
     runs-on: windows-latest
-    outputs:
-      unsigned_exe_artifact_id: ${{ steps.upload-unsigned-exe.outputs.artifact-id }}
 
     steps:
       - name: Checkout repository
@@ -38,7 +36,7 @@ jobs:
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
       - name: Run Clippy lints
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 
       - name: Install NASM for AVX2/SIMD codec acceleration
         shell: pwsh
@@ -47,25 +45,10 @@ jobs:
           "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Run unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
       - name: Build release binary (offline embedded UI + nasm-simd)
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml --features nasm-simd
-
-      - name: Stage unsigned executable
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist/unsigned | Out-Null
-          Copy-Item -Path src-tauri/target/release/rustpix.exe -Destination dist/unsigned/RustPix.exe -Force
-
-      - name: Upload unsigned RustPix.exe artifact
-        id: upload-unsigned-exe
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: unsigned-rustpix-exe
-          path: dist/unsigned/RustPix.exe
-          if-no-files-found: error
-          retention-days: 14
+        run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features nasm-simd
 
       - name: Package 100% Portable ZIP
         shell: pwsh
@@ -100,19 +83,13 @@ jobs:
           workspaces: src-tauri
 
       - name: Run Clippy lints
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 
       - name: Run unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
       - name: Build universal app & DMG (Apple silicon + Intel, not notarized)
-        run: npx --yes @tauri-apps/cli@2.13.1 build --target universal-apple-darwin --bundles app,dmg
-
-      - name: Stage DMG
-        run: |
-          mkdir -p dist
-          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg dist/RustPix-macOS-universal.dmg
-          cd dist && shasum -a 256 RustPix-macOS-universal.dmg > SHA256SUMS-macOS.txt
+        run: ./scripts/package-macos.sh
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -136,73 +113,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  sign-and-release:
+  release:
     needs: [build-windows-portable, build-macos]
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Check SignPath configuration
-        id: check-signpath
-        shell: pwsh
-        env:
-          SP_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-          SP_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-        run: |
-          $hasCreds = (-not [string]::IsNullOrWhiteSpace($env:SP_TOKEN)) -and (-not [string]::IsNullOrWhiteSpace($env:SP_ORG))
-          "can_sign=$($hasCreds.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-
-      - name: Submit RustPix.exe to SignPath
-        if: steps.check-signpath.outputs.can_sign == 'true'
-        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
-        with:
-          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
-          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG || ''rustpix'' }}'
-          signing-policy-slug: '${{ vars.SIGNPATH_POLICY_SLUG || ''release-signing'' }}'
-          github-artifact-id: '${{ needs.build-windows-portable.outputs.unsigned_exe_artifact_id }}'
-          wait-for-completion: true
-          output-artifact-directory: signed-exe
-
-      - name: Verify Authenticode signature
-        if: steps.check-signpath.outputs.can_sign == 'true'
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Path signed-exe -Filter *.exe -Recurse | Select-Object -First 1
-          if (-not $exe) { throw "Signed executable not found in signed-exe/" }
-          $sig = Get-AuthenticodeSignature -FilePath $exe.FullName
-          $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
-          if ($sig.Status -ne 'Valid') {
-            throw "Authenticode signature verification failed: $($sig.Status) - $($sig.StatusMessage)"
-          }
-
-      - name: Download unsigned binary (fallback when SignPath is not yet configured)
-        if: steps.check-signpath.outputs.can_sign != 'true'
+      - name: Download Portable ZIP
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: unsigned-rustpix-exe
-          path: signed-exe
-
-      - name: Package Release ZIP & SHA256SUMS
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Path signed-exe -Filter *.exe -Recurse | Select-Object -First 1
-          if (-not $exe) { throw "Release executable not found in signed-exe/" }
-          .\scripts\package-portable.ps1 -SkipBuild -BinaryPath $exe.FullName
-
-      - name: Upload Signed Release ZIP artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: RustPix-Portable-win-x64-release
-          path: |
-            dist/RustPix-Portable-win-x64.zip
-            dist/SHA256SUMS.txt
-          retention-days: 30
+          name: RustPix-Portable-win-x64
+          path: dist
 
       - name: Download macOS DMG
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -218,5 +141,5 @@ jobs:
             dist/SHA256SUMS.txt
             dist/RustPix-macOS-universal.dmg
             dist/SHA256SUMS-macOS.txt
+          fail_on_unmatched_files: true
           generate_release_notes: true
-          prerelease: ${{ steps.check-signpath.outputs.can_sign != 'true' }}

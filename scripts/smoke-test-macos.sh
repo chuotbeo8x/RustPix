@@ -22,6 +22,8 @@ hdiutil detach "$work/dmg"
 app="$work/RustPix.app"
 bin="$app/Contents/MacOS/rustpix"
 codesign --verify --deep --strict "$app"
+test -s "$app/Contents/Resources/LICENSE"
+test -s "$app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
 lipo "$bin" -verify_arch arm64 x86_64
 
 echo "== Command line"

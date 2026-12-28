@@ -4,6 +4,16 @@
 
 Ứng dụng Desktop nén và tối ưu ảnh đa luồng viết bằng **Rust + Tauri v2**, giao diện **HTML/CSS/JS thuần 100% Offline** (không phụ thuộc CDN, song ngữ **Tiếng Việt / English**, hỗ trợ Light/Dark/System theme & Responsive), tích hợp **System Tray**, **CLI**, **Local HTTP API** và đóng gói chuẩn **100% Portable**.
 
+![Màn hình chính của RustPix](docs/images/screenshot-vi.png)
+
+## Tải về
+
+**Windows**: tải `RustPix-Portable-win-x64.zip` ở [bản phát hành mới nhất](https://github.com/chuotbeo8x/RustPix/releases/latest), giải nén rồi mở `RustPix.exe`. Không cần cài đặt.
+
+**macOS 11 trở lên** (chip Apple và Intel): các bản sau 0.2.0 có kèm `RustPix-macOS-universal.dmg`. Mở file rồi kéo RustPix vào Applications. Lần đầu mở, macOS sẽ chặn: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** rồi bấm **Vẫn mở**. Cài đặt nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra nằm trong `~/Pictures/RustPix_Output`.
+
+Bản phát hành không được ký số, nên Windows SmartScreen có thể cảnh báo ở lần mở đầu. Xem cách kiểm tra file tải về tại [SECURITY.md](SECURITY.md#verifying-a-download).
+
 ## Tính năng chính
 
 - **100% Portable & 100% Offline**: Cấu hình lưu tại `config.json` cạnh `RustPix.exe`; giao diện thuần HTML/CSS/JS cục bộ hỗ trợ **Tiếng Việt / English**, **Hệ thống / Sáng / Tối** và responsive trên cả cửa sổ hẹp.
@@ -16,6 +26,7 @@
 - **Đa định dạng & Tối ưu sâu**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
   - Tự xoay EXIF (`kamadak-exif`), chuẩn hóa ICC $\rightarrow$ **sRGB** (`lcms2`), tự cắt viền (**Auto-Trim**), cắt tỷ lệ (**Crop**), nén theo **Quality / DSSIM / Max KB**, xuất **srcset**, **Favicon**, **Watermark**.
+- **AI Studio (tuỳ chọn)**: Xoá phông nền (U2Netp) và phóng to 2x/4x (Real-ESRGAN) chạy bằng CPU trên máy bạn. Mỗi model khoảng 5 MB, chỉ tải khi bạn bấm Tải, sau đó dùng được khi không có mạng.
 - **Tự động hóa độc lập luồng**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)** cho phép ghim Preset & thư mục xuất riêng, **Local HTTP API (`tiny_http`)** bảo vệ bằng **Bearer Token** (hỗ trợ `default_preset_id`, tham số tắt nhanh `watermark=0`, `auto_trim=0`, `crop=none`, `dssim=0`, `target_kb=0`, opt-in `/optimize-paths`), **System Tray**, **Single-Instance**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)** hỗ trợ `--clean` và `--no-*` (kèm khóa đường dẫn toàn tiến trình chống xung đột ghi file).
 
 ## Tự Build & Đóng gói từ mã nguồn
@@ -37,16 +48,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 
 ### macOS
 
-Cần **Rust**, **Xcode Command Line Tools** và **Node.js**. Lệnh dưới tạo một app chạy trên cả chip Apple lẫn Intel (macOS 11 trở lên):
+Cần **Rust**, **Xcode Command Line Tools** và **Node.js**. Lệnh dưới tạo một app chạy trên cả chip Apple lẫn Intel:
 
 ```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-npx @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app,dmg
+./scripts/package-macos.sh
 ```
 
-Bản macOS không ký bằng tài khoản Apple Developer. Lần đầu mở, macOS sẽ chặn: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** rồi bấm **Vẫn mở**. Cài đặt và model AI nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra nằm trong `~/Pictures/RustPix_Output`.
-
-Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`, `macos-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem quy trình đảm bảo toàn vẹn build tại [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) và hướng dẫn kiểm tra chữ ký / `SHA256SUMS.txt` tại [SECURITY.md](SECURITY.md).
+Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`, `macos-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem cách kiểm tra file tải về bằng mã kiểm tra đi kèm tại [SECURITY.md](SECURITY.md#verifying-a-download).
 
 ## Kiến trúc thư mục
 
@@ -55,14 +63,18 @@ RustPix/
 ├── LICENSE                     # GNU AGPL-3.0-or-later
 ├── README.md                   # Tài liệu mặc định (English)
 ├── README.vi.md                # Tài liệu tiếng Việt
-├── CODE_SIGNING_POLICY.md      # Chính sách ký số SignPath Foundation & Privacy Policy
+├── PRIVACY.md                  # App lưu gì và khi nào dùng mạng
+├── CHANGELOG.md                # Thay đổi của từng bản phát hành
+├── CODE_OF_CONDUCT.md          # Quy tắc ứng xử (Contributor Covenant 2.1)
 ├── THIRD_PARTY_LICENSES.md     # Bảng giấy phép các crate Rust sử dụng
 ├── SECURITY.md                 # Hướng dẫn kiểm tra chữ ký, lớp bảo mật & báo cáo lỗ hổng
 ├── CONTRIBUTING.md             # Hướng dẫn đóng góp mã nguồn
 ├── .github/workflows/
-│   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test & đóng gói Portable Windows
+│   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test, đóng gói ZIP Windows & DMG macOS
 ├── scripts/
 │   ├── check-frontend.mjs      # Kiểm tra cú pháp JS, CSP offline, khớp khóa EN/VI & tương phản WCAG AA
+│   ├── package-macos.sh        # Script đóng gói macOS (app chung cho hai loại chip + giấy phép + DMG)
+│   ├── smoke-test-macos.sh     # Mở thử app từ file DMG
 │   └── package-portable.ps1    # Script đóng gói Portable (.exe + config.json + LICENSE + SHA256SUMS)
 ├── ui/                         # Frontend ES Modules thuần 100% Offline (WCAG AA + strict CSP)
 │   ├── logo.png                # Icon & favicon ứng dụng
@@ -100,8 +112,11 @@ RustPix/
         └── commands.rs         # Tauri Commands + PreviewCache + CancelManager + Token management
 ```
 
-## Giấy phép, Quyền riêng tư & Ký số
+## Giấy phép & Quyền riêng tư
 
-- **Giấy phép**: Dự án phát hành theo giấy phép **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** — xem toàn văn tại [LICENSE](LICENSE) và danh sách thư viện bên thứ ba tại [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- **Chính sách quyền riêng tư**: RustPix xử lý ảnh **100% cục bộ trên máy người dùng**, không thu thập telemetry/analytics và không tải ảnh lên bất kỳ máy chủ nào (chi tiết trong [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md#4-privacy-policy)).
-- **Chính sách ký số**: Free code signing provided by SignPath.io, certificate by SignPath Foundation. Áp dụng cho các bản phát hành chính thức được ký số trên GitHub Releases; xem chi tiết quản trị ký số và cách kiểm tra tại [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) và [SECURITY.md](SECURITY.md) ([SignPath.io](https://signpath.io) / [SignPath Foundation](https://signpath.org)).
+- **Giấy phép**: Copyright (C) 2026 chuotbeo8x và những người đóng góp cho RustPix. Phần mềm mã nguồn mở theo giấy phép **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. Xem toàn văn tại [LICENSE](LICENSE) và các thư viện được dùng tại [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- **Quyền riêng tư**: Ảnh được xử lý **ngay trên máy bạn**, không tải lên đâu cả và không thu thập dữ liệu sử dụng. RustPix chỉ lên mạng khi bạn kiểm tra bản mới hoặc tải model AI, xem [PRIVACY.md](PRIVACY.md).
+
+## Đóng góp
+
+Bạn có thể báo lỗi hoặc gửi pull request, viết bằng tiếng Việt cũng được. Xem [CONTRIBUTING.md](CONTRIBUTING.md) và [quy tắc ứng xử](CODE_OF_CONDUCT.md).

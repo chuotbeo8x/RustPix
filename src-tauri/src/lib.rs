@@ -16,6 +16,7 @@ pub mod tools;
 mod visual;
 mod watcher;
 mod watermark;
+pub(crate) mod xml_reader;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
