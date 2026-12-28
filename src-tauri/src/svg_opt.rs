@@ -32,7 +32,7 @@ pub fn optimize_svg(
 ) -> Result<Vec<u8>, String> {
     let text =
         std::str::from_utf8(bytes).map_err(|_| "SVG payload is not valid UTF-8".to_string())?;
-    let precision = if quality >= 90 {
+    let base_precision = if quality >= 90 {
         3
     } else if quality >= 60 {
         2
@@ -46,6 +46,7 @@ pub fn optimize_svg(
     let mut skip_depth: usize = 0;
     let mut preserve_text_depth: usize = 0;
     let mut in_style_depth: usize = 0;
+    let mut root_precision: Option<usize> = None;
 
     loop {
         match reader.read_event() {
@@ -69,6 +70,8 @@ pub fn optimize_svg(
                 if is_text_preserving_element(tag) {
                     preserve_text_depth += 1;
                 }
+                let precision =
+                    *root_precision.get_or_insert_with(|| base_precision + precision_boost(&e));
                 let cleaned = clean_start_tag(&e, tag, precision, preserve_copyright);
                 writer
                     .write_event(Event::Start(cleaned))
@@ -83,6 +86,8 @@ pub fn optimize_svg(
                 if is_disallowed_element(tag, preserve_copyright) {
                     continue;
                 }
+                let precision =
+                    *root_precision.get_or_insert_with(|| base_precision + precision_boost(&e));
                 let cleaned = clean_start_tag(&e, tag, precision, preserve_copyright);
                 writer
                     .write_event(Event::Empty(cleaned))
@@ -281,25 +286,105 @@ fn contains_unsafe_css_pattern(css: &str) -> bool {
         || compact.contains("data:image/svg+xml")
 }
 
+/// Removes unsafe rules while keeping nested blocks such as `@media { .a { … } }` balanced.
 fn sanitize_stylesheet_text(css: &str) -> String {
-    css.split('}')
-        .filter_map(|block| {
-            let trimmed = block.trim();
-            if trimmed.is_empty() || contains_unsafe_css_pattern(trimmed) {
-                None
-            } else {
-                Some(format!("{trimmed}}}"))
+    sanitize_css_rules(&strip_css_comments(css), 0)
+}
+
+fn strip_css_comments(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut rest = css;
+    while let Some(start) = rest.find("/*") {
+        out.push_str(&rest[..start]);
+        match rest[start + 2..].find("*/") {
+            Some(end) => rest = &rest[start + 2 + end + 2..],
+            None => return out,
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn sanitize_css_rules(css: &str, nesting: usize) -> String {
+    const MAX_CSS_NESTING: usize = 16;
+    let mut out = String::with_capacity(css.len());
+    let mut depth = 0usize;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut start = 0usize;
+    let mut body_start = 0usize;
+
+    for (i, c) in css.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if c == '\\' {
+            escaped = true;
+            continue;
+        }
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
             }
-        })
-        .collect::<Vec<_>>()
-        .join("")
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '{' => {
+                depth += 1;
+                if depth == 1 {
+                    body_start = i + 1;
+                }
+            }
+            '}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    let prelude = css[start..body_start - 1].trim();
+                    let body = css[body_start..i].trim();
+                    start = i + 1;
+                    if contains_unsafe_css_pattern(prelude) {
+                        continue;
+                    }
+                    let safe_body = if body.contains('{') {
+                        if nesting >= MAX_CSS_NESTING {
+                            continue;
+                        }
+                        sanitize_css_rules(body, nesting + 1)
+                    } else if contains_unsafe_css_pattern(body) {
+                        continue;
+                    } else {
+                        body.to_string()
+                    };
+                    out.push_str(prelude);
+                    out.push('{');
+                    out.push_str(&safe_body);
+                    out.push('}');
+                }
+            }
+            ';' if depth == 0 => {
+                let statement = css[start..=i].trim();
+                start = i + 1;
+                if !contains_unsafe_css_pattern(statement) {
+                    out.push_str(statement);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Declarations may trail nested rules inside a block; an unclosed rule is dropped.
+    let tail = css[start..].trim();
+    if depth == 0 && quote.is_none() && !contains_unsafe_css_pattern(tail) {
+        out.push_str(tail);
+    }
+    out
 }
 
 fn is_numeric_geometry_attr(key: &str) -> bool {
     matches!(
         key,
-        "d" | "points"
-            | "viewBox"
+        "points"
             | "x"
             | "y"
             | "x1"
@@ -313,7 +398,6 @@ fn is_numeric_geometry_attr(key: &str) -> bool {
             | "r"
             | "rx"
             | "ry"
-            | "transform"
     )
 }
 
@@ -347,6 +431,11 @@ fn clean_start_tag<'a>(
 
         let final_val = if key.eq_ignore_ascii_case("style") {
             minify_inline_style(&val)
+        } else if key == "d" {
+            round_path_data(&val, precision).unwrap_or(val)
+        } else if matches!(key, "transform" | "viewBox") {
+            // These values scale the whole drawing, so a small rounding error becomes visible.
+            round_svg_numbers(&val, precision + SCALE_EXTRA_PRECISION)
         } else if is_numeric_geometry_attr(key) {
             round_svg_numbers(&val, precision)
         } else {
@@ -378,6 +467,197 @@ fn minify_inline_style(style: &str) -> String {
         })
         .collect();
     parts.join(";")
+}
+
+const SCALE_EXTRA_PRECISION: usize = 3;
+
+/// Extra decimals for small drawings, where one unit covers many screen pixels.
+fn precision_boost(root: &BytesStart<'_>) -> usize {
+    let mut view_box = None;
+    let mut width = None;
+    let mut height = None;
+    for attr in root.attributes().flatten() {
+        let Ok(val) = attr.unescape_value() else {
+            continue;
+        };
+        match attr.key.as_ref() {
+            b"viewBox" => {
+                let nums: Vec<f64> = val
+                    .split(|c: char| c == ',' || c.is_whitespace())
+                    .filter_map(|n| n.parse().ok())
+                    .collect();
+                if let [_, _, w, h] = nums[..] {
+                    view_box = Some(w.max(h));
+                }
+            }
+            b"width" => width = val.trim_end_matches("px").parse::<f64>().ok(),
+            b"height" => height = val.trim_end_matches("px").parse::<f64>().ok(),
+            _ => {}
+        }
+    }
+    let size = view_box.or(match (width, height) {
+        (Some(w), Some(h)) => Some(w.max(h)),
+        (w, h) => w.or(h),
+    });
+    match size {
+        Some(s) if s > 0.0 && s <= 2.0 => 3,
+        Some(s) if s > 0.0 && s <= 10.0 => 2,
+        Some(s) if s > 0.0 && s <= 100.0 => 1,
+        _ => 0,
+    }
+}
+
+fn format_compact(num: f64, precision: usize) -> String {
+    let fixed = format!("{num:.precision$}");
+    let trimmed = if fixed.contains('.') {
+        fixed.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        fixed.as_str()
+    };
+    if matches!(trimmed, "" | "0" | "-0") {
+        return "0".to_string();
+    }
+    if let Some(frac) = trimmed.strip_prefix("0.") {
+        format!(".{frac}")
+    } else if let Some(frac) = trimmed.strip_prefix("-0.") {
+        format!("-.{frac}")
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Reads one number at `*pos`, skipping leading separators.
+fn next_path_number(data: &[u8], pos: &mut usize) -> Option<f64> {
+    skip_path_separators(data, pos);
+    let start = *pos;
+    let mut i = start;
+    if matches!(data.get(i), Some(b'-' | b'+')) {
+        i += 1;
+    }
+    while data.get(i).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+    }
+    if data.get(i) == Some(&b'.') {
+        i += 1;
+        while data.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+    }
+    if matches!(data.get(i), Some(b'e' | b'E')) {
+        let mut j = i + 1;
+        if matches!(data.get(j), Some(b'-' | b'+')) {
+            j += 1;
+        }
+        if data.get(j).is_some_and(u8::is_ascii_digit) {
+            while data.get(j).is_some_and(u8::is_ascii_digit) {
+                j += 1;
+            }
+            i = j;
+        }
+    }
+    let num = std::str::from_utf8(&data[start..i]).ok()?.parse().ok()?;
+    *pos = i;
+    Some(num)
+}
+
+fn skip_path_separators(data: &[u8], pos: &mut usize) {
+    while data
+        .get(*pos)
+        .is_some_and(|b| *b == b',' || b.is_ascii_whitespace())
+    {
+        *pos += 1;
+    }
+}
+
+/// Rounds path data command by command. Arc flags may be written without separators
+/// (`a8 8 0 01.5.5`), and relative commands carry their rounding error forward so that long
+/// paths do not drift. Returns `None` for malformed data so the caller keeps the original.
+fn round_path_data(input: &str, precision: usize) -> Option<String> {
+    let data = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut pos = 0;
+    // Exact position minus written position, for the current point and the subpath start.
+    let mut err = [0f64; 2];
+    let mut start_err = [0f64; 2];
+
+    skip_path_separators(data, &mut pos);
+    while pos < data.len() {
+        let cmd = data[pos];
+        pos += 1;
+        let relative = cmd.is_ascii_lowercase();
+        // Axis per argument: 0 = x, 1 = y, 2 = plain number, 3 = arc flag.
+        let axes: &[usize] = match cmd.to_ascii_uppercase() {
+            b'M' | b'L' | b'T' => &[0, 1],
+            b'H' => &[0],
+            b'V' => &[1],
+            b'C' => &[0, 1, 0, 1, 0, 1],
+            b'S' | b'Q' => &[0, 1, 0, 1],
+            b'A' => &[2, 2, 2, 3, 3, 0, 1],
+            b'Z' => {
+                out.push(cmd as char);
+                err = start_err;
+                skip_path_separators(data, &mut pos);
+                continue;
+            }
+            _ => return None,
+        };
+        out.push(cmd as char);
+        let mut first_group = true;
+        // Whether the last written token ends a number that already has a decimal point.
+        let mut prev_has_dot: Option<bool> = None;
+        loop {
+            let mut next_err = err;
+            for (idx, &axis) in axes.iter().enumerate() {
+                let token = if axis == 3 {
+                    skip_path_separators(data, &mut pos);
+                    let flag = *data.get(pos)?;
+                    if !matches!(flag, b'0' | b'1') {
+                        return None;
+                    }
+                    pos += 1;
+                    (flag as char).to_string()
+                } else {
+                    let exact = next_path_number(data, &mut pos)?;
+                    let target = if axis < 2 && relative {
+                        exact + err[axis]
+                    } else {
+                        exact
+                    };
+                    let mut token = format_compact(target, precision);
+                    if axis == 2 && idx < 2 && token == "0" && exact != 0.0 {
+                        // A radius rounded to zero would turn the arc into a straight line.
+                        token = exact.to_string();
+                    }
+                    if axis < 2 {
+                        next_err[axis] = target - token.parse::<f64>().ok()?;
+                    }
+                    token
+                };
+                let needs_space = match prev_has_dot {
+                    None => false,
+                    Some(has_dot) => {
+                        !(token.starts_with('-') || (has_dot && token.starts_with('.')))
+                    }
+                };
+                if needs_space {
+                    out.push(' ');
+                }
+                prev_has_dot = Some(token.contains('.'));
+                out.push_str(&token);
+            }
+            err = next_err;
+            if first_group && cmd.eq_ignore_ascii_case(&b'M') {
+                start_err = err;
+            }
+            first_group = false;
+            skip_path_separators(data, &mut pos);
+            match data.get(pos) {
+                Some(b) if b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'.') => {}
+                _ => break,
+            }
+        }
+    }
+    Some(out)
 }
 
 fn round_svg_numbers(input: &str, precision: usize) -> String {
@@ -517,7 +797,68 @@ mod tests {
             br#"<svg xmlns="http://www.w3.org/2000/svg"><path d="M0.123.456 L10-.001"/></svg>"#;
         let out = optimize_svg(raw, 80, false).unwrap();
         let s = String::from_utf8(out).unwrap();
-        assert!(s.contains("M0.12 0.46 L10 0"));
+        assert!(s.contains("M.12.46L10 0"), "{s}");
+    }
+
+    fn clean(raw: &str, quality: u8) -> String {
+        String::from_utf8(optimize_svg(raw.as_bytes(), quality, false).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn svg_compact_arc_flags_are_kept_separate() {
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 12a8 8 0 01.5-3.5l6 6zA8 8 0 1116 0"/></svg>"#;
+        let s = clean(raw, 80);
+        assert!(
+            s.contains(r#"d="M4 12a8 8 0 0 1 .5-3.5l6 6zA8 8 0 1 1 16 0""#),
+            "{s}"
+        );
+    }
+
+    #[test]
+    fn svg_small_scales_and_view_boxes_keep_precision() {
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path transform="matrix(0.0345 0 0 0.0345 0 0)" d="M0 0H600V600H0z"/></svg>"#;
+        assert!(clean(raw, 50).contains("matrix(0.0345 0 0 0.0345 0 0)"));
+
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M.1234 .4567L.9876 .0123"/></svg>"#;
+        assert!(clean(raw, 50).contains(r#"d="M.1234.4567L.9876.0123""#));
+    }
+
+    #[test]
+    fn svg_relative_path_rounding_does_not_drift() {
+        let raw = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><path d="M0 0{}"/></svg>"#,
+            "h0.44".repeat(100)
+        );
+        let s = clean(&raw, 50);
+        let d = s.split("d=\"M0 0").nth(1).unwrap();
+        let total: f64 = d
+            .split('"')
+            .next()
+            .unwrap()
+            .split('h')
+            .filter_map(|n| n.parse::<f64>().ok())
+            .sum();
+        assert!((total - 44.0).abs() <= 0.1, "{total}");
+    }
+
+    #[test]
+    fn svg_malformed_path_is_left_untouched() {
+        let raw =
+            r#"<svg xmlns="http://www.w3.org/2000/svg"><path d="M0.12345 0.5 L oops"/></svg>"#;
+        assert!(clean(raw, 80).contains("M0.12345 0.5 L oops"));
+    }
+
+    #[test]
+    fn svg_media_queries_stay_balanced_and_sanitized() {
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg"><style>@media (prefers-color-scheme:dark){.a{fill:#fff}.x{background:url(java/**/script:alert(1))}} .b{fill:blue} @import url(https://evil.example/x.css); .c::before{content:"}"}</style></svg>"#;
+        let s = clean(raw, 80);
+        assert!(
+            s.contains("@media (prefers-color-scheme:dark){.a{fill:#fff}}.b{fill:blue}"),
+            "{s}"
+        );
+        assert!(!s.contains("script"), "{s}");
+        assert!(!s.contains("@import"), "{s}");
+        assert!(s.contains(".c::before{content:"), "{s}");
     }
 
     #[test]
