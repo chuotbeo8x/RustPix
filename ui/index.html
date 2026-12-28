@@ -694,6 +694,13 @@
               <span data-i18n="tools.nav.web">Web &amp; Dev</span>
               <span class="tools-subtab-count tabular-nums">2</span>
             </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="svg" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 19C5 9 19 15 19 5M3 17h4v4H3zM17 3h4v4h-4z" />
+              </svg>
+              <span data-i18n="tools.nav.svg">SVG</span>
+              <span class="tools-subtab-count tabular-nums">1</span>
+            </button>
             <button type="button" class="tools-subtab" role="tab" data-tool-tab="privacy" aria-selected="false">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4z" />
@@ -826,6 +833,142 @@
                 </div>
               </div>
               <pre id="embed-preview-code" class="snippet-pre"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sub-page: SVG -->
+        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="svg">
+          <div class="card stack-lg">
+            <h3 class="card-title" data-i18n="svg.title">Làm sạch SVG</h3>
+
+            <div class="inline-group flex-wrap">
+              <button id="btn-svg-pick" type="button" class="btn" data-i18n="svg.pick">Chọn SVG</button>
+              <button id="btn-svg-pick-folder" type="button" class="btn" data-i18n="svg.pickFolder">Chọn thư mục</button>
+              <button id="btn-svg-paste" type="button" class="btn" aria-expanded="false" aria-controls="svg-paste-box" data-i18n="svg.paste">Dán mã</button>
+            </div>
+
+            <div id="svg-paste-box" class="field hidden">
+              <label for="svg-paste-input" class="field-label" data-i18n="svg.pasteLabel">Mã SVG</label>
+              <textarea id="svg-paste-input" class="input svg-paste-input" rows="4" spellcheck="false"></textarea>
+              <button id="btn-svg-paste-add" type="button" class="btn btn-sm" data-i18n="svg.pasteAdd">Thêm vào danh sách</button>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="svg.level">Mức làm sạch</span>
+              <div class="rp-radio-seg rp-radio-seg-3" role="radiogroup" data-i18n-aria="svg.level" aria-label="Mức làm sạch">
+                <label class="rp-radio-pill"><input type="radio" name="svg-level" value="safe" /><span data-i18n="svg.level.safe">An toàn</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="svg-level" value="balanced" checked /><span data-i18n="svg.level.balanced">Cân bằng</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="svg-level" value="strong" /><span data-i18n="svg.level.strong">Mạnh</span></label>
+              </div>
+            </div>
+
+            <div class="stack-sm">
+              <label class="rp-switch-card" for="svg-strip-remote">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="svg.optRemote">Bỏ liên kết ra mạng</span>
+                  <span class="check-sub" data-i18n="svg.optRemoteSub">Bỏ ảnh và phông tải từ bên ngoài.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="svg-strip-remote" type="checkbox" checked />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="rp-switch-card" for="svg-add-viewbox">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="svg.optViewBox">Bổ sung khung hình</span>
+                  <span class="check-sub" data-i18n="svg.optViewBoxSub">Giúp icon phóng to, thu nhỏ đúng.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="svg-add-viewbox" type="checkbox" checked />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="rp-switch-card" for="svg-current-color">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="svg.optColor">Đổi màu theo chữ</span>
+                  <span class="check-sub" data-i18n="svg.optColorSub">Icon một màu sẽ theo màu chữ của trang.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="svg-current-color" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="rp-switch-card" for="svg-keep-author">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="svg.optAuthor">Giữ tên tác giả</span>
+                  <span class="check-sub" data-i18n="svg.optAuthorSub">Giữ thông tin bản quyền trong file.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="svg-keep-author" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="svg.outDir">Thư mục lưu</span>
+              <div class="inline-group flex-wrap">
+                <code id="svg-output-dir" class="mono-chip flex-1-min truncate"></code>
+                <button id="btn-svg-pick-dir" type="button" class="btn btn-sm" data-i18n="svg.pickDir">Chọn</button>
+                <button id="btn-svg-clear-dir" type="button" class="btn btn-sm hidden" data-i18n="svg.clearDir">Mặc định</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack-lg">
+            <div class="card stack-lg">
+              <p id="svg-empty" class="text-sm-secondary m-0" data-i18n="svg.empty">Chưa có SVG nào. Chọn file để bắt đầu.</p>
+              <div id="svg-list" class="svg-list custom-scrollbar hidden" role="listbox" data-i18n-aria="svg.listAria" aria-label="Danh sách file SVG"></div>
+              <span id="svg-summary" class="text-xs-secondary tabular-nums" aria-live="polite"></span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-svg-save" type="button" class="btn btn-primary" data-i18n="svg.save" disabled>Lưu file sạch</button>
+                <button id="btn-svg-open" type="button" class="btn hidden" data-i18n="svg.open">Mở thư mục</button>
+                <button id="btn-svg-clear" type="button" class="btn" data-i18n="svg.clear" disabled>Xóa danh sách</button>
+              </div>
+            </div>
+
+            <div class="card stack-lg">
+              <div class="row-between flex-wrap">
+                <h3 class="card-title" data-i18n="svg.previewTitle">Xem trước</h3>
+                <div class="rp-radio-seg rp-radio-seg-sm" role="radiogroup" data-i18n-aria="svg.bgAria" aria-label="Nền xem trước">
+                  <label class="rp-radio-pill"><input type="radio" name="svg-preview-bg" value="light" checked /><span data-i18n="svg.bgLight">Nền sáng</span></label>
+                  <label class="rp-radio-pill"><input type="radio" name="svg-preview-bg" value="dark" /><span data-i18n="svg.bgDark">Nền tối</span></label>
+                </div>
+              </div>
+              <p id="svg-detail-empty" class="text-sm-secondary m-0" data-i18n="svg.previewEmpty">Chọn một file để xem hình trước và sau.</p>
+              <div id="svg-detail" class="stack-lg hidden">
+                <div class="row-between">
+                  <strong id="svg-detail-name" class="text-xs-strong truncate"></strong>
+                  <span id="svg-detail-state" class="badge badge-neutral" aria-live="polite"></span>
+                </div>
+                <p id="svg-detail-error" class="text-sm-secondary m-0 hidden" data-i18n="svg.fileError">Không đọc được file này. Thử xuất lại từ phần mềm vẽ.</p>
+                <div id="svg-detail-body" class="stack-lg">
+                  <div class="svg-preview-pair">
+                    <figure class="svg-preview">
+                      <div class="svg-preview-stage"><img id="svg-img-before" alt="" /></div>
+                      <figcaption class="row-between text-xs-secondary"><span data-i18n="svg.before">Trước</span><span id="svg-size-before" class="tabular-nums"></span></figcaption>
+                    </figure>
+                    <figure class="svg-preview">
+                      <div class="svg-preview-stage"><img id="svg-img-after" alt="" /></div>
+                      <figcaption class="row-between text-xs-secondary"><span data-i18n="svg.after">Sau</span><span id="svg-size-after" class="tabular-nums"></span></figcaption>
+                    </figure>
+                  </div>
+                  <div class="field">
+                    <span class="field-label" data-i18n="svg.removedTitle">Đã bỏ</span>
+                    <ul id="svg-removed" class="svg-facts"></ul>
+                  </div>
+                  <ul id="svg-notes" class="svg-facts hidden"></ul>
+                  <div class="inline-group flex-wrap">
+                    <div class="rp-radio-seg rp-radio-seg-sm" role="radiogroup" data-i18n-aria="svg.codeAria" aria-label="Loại mã">
+                      <label class="rp-radio-pill"><input type="radio" name="svg-code-format" value="svg" checked /><span>SVG</span></label>
+                      <label class="rp-radio-pill"><input type="radio" name="svg-code-format" value="html" /><span>HTML</span></label>
+                      <label class="rp-radio-pill"><input type="radio" name="svg-code-format" value="react" /><span>React</span></label>
+                    </div>
+                    <button id="btn-svg-copy" type="button" class="btn btn-sm" data-i18n="svg.copy">Sao chép mã</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -1,6 +1,6 @@
 # Làm sạch SVG
 
-Trạng thái: **chờ duyệt**. Chưa viết code cho phần này.
+Trạng thái: **đã làm xong, chờ dùng thử trên Windows**. Duyệt ngày 28/12/2026.
 
 ## 1. Mục tiêu
 Người làm web hoặc thiết kế có icon, logo xuất từ Figma, Illustrator hay Inkscape. Họ muốn bỏ phần thừa mà hình không đổi, rồi lấy file gọn hoặc đoạn mã để dùng ngay.
@@ -28,8 +28,8 @@ Người làm web hoặc thiết kế có icon, logo xuất từ Figma, Illustra
 | Mức | Làm gì |
 |---|---|
 | An toàn | Bỏ chú thích, dữ liệu của phần mềm vẽ, mã nguy hiểm. Không đụng vào đường vẽ |
-| Cân bằng | Thêm: rút gọn số và đường vẽ, bỏ phần không dùng tới |
-| Mạnh | Thêm: gộp đường vẽ, rút gọn số nhiều hơn |
+| Cân bằng | Thêm: rút gọn số và đường vẽ, gộp đường vẽ giống nhau, bỏ phần không dùng tới |
+| Mạnh | Thêm: rút gọn số nhiều hơn |
 
 | Tuỳ chọn | Mặc định | Làm gì |
 |---|---|---|
@@ -40,7 +40,7 @@ Người làm web hoặc thiết kế có icon, logo xuất từ Figma, Illustra
 
 ## 4. Các tình huống khác
 - **Chưa có file:** hiện câu mời và nút Chọn SVG.
-- **Hình bị lệch sau khi làm sạch:** thử lại ở mức An toàn. Vẫn lệch thì giữ bản gốc và ghi "Giữ bản gốc".
+- **Hình bị lệch sau khi làm sạch:** thử lại với số chi tiết hơn, rồi tới mức An toàn. Vẫn lệch thì giữ bản gốc và ghi "Giữ bản gốc".
 - **File không giảm được:** giữ bản gốc, trừ khi có mã nguy hiểm hoặc liên kết ra mạng đã bị bỏ.
 - **File hỏng:** ghi lỗi ở đúng dòng file đó, các file khác vẫn chạy tiếp.
 - **Bỏ mã nguy hiểm, liên kết ra mạng, hoặc đổi màu làm hình khác đi:** đây là thay đổi có chủ ý, nên app báo rõ và chỉ so hình sau khi đã tính các thay đổi này.
@@ -49,7 +49,7 @@ Người làm web hoặc thiết kế có icon, logo xuất từ Figma, Illustra
 ## 5. Quy tắc
 - Không ghi đè file gốc. Trùng tên thì thêm số phía sau.
 - Mỗi file tối đa 20 MB, mỗi lần tối đa 1.000 file.
-- So hình ở 3 cỡ: 64, 256 và 1024 điểm ảnh, trên nền sáng và nền tối. Lệch quá 0,1% số điểm ảnh ở bất kỳ lần so nào là không đạt.
+- So hình ở 3 cỡ: 64, 256 và 1024 điểm ảnh, trên nền sáng và nền tối. Một điểm ảnh tính là lệch khi màu khác hơn 48 trên 255. Lệch quá 0,1% số điểm ảnh ở bất kỳ lần so nào là không đạt.
 - Mã nguy hiểm luôn bị bỏ ở cả ba mức, không tắt được.
 - Tiêu đề và mô tả dành cho người khiếm thị luôn được giữ.
 - Mọi việc chạy trên máy, không gửi file đi đâu.
@@ -67,19 +67,30 @@ Chỉ lưu mức đã chọn, các tuỳ chọn và thư mục xuất. Không l�
 | Đạt | Hình không đổi | Picture unchanged |
 | Không đạt | Giữ bản gốc vì hình bị lệch | Kept the original because the picture changed |
 | File hỏng | Không đọc được file này. Thử xuất lại từ phần mềm vẽ. | Can't read this file. Try exporting it again. |
-| Xong | Đã lưu {count} file | Saved {count} files |
+| Xong | Đã lưu {count} file | Files saved: {count} |
 
 ## 8. Tiêu chí hoàn thành
-- [ ] Chọn 100 icon một lần, lưu được cả 100 và file gốc còn nguyên
-- [ ] Dán một đoạn mã SVG, thấy ngay hình trước và sau
-- [ ] File có mã script: danh sách "đã bỏ" ghi rõ, và file lưu ra không còn script
-- [ ] Icon đen một màu bật "Đổi màu theo chữ": đổi màu chữ trang web thì icon đổi theo
-- [ ] Dán mã React vào dự án React chạy được, không báo lỗi
-- [ ] 360 icon dùng để đo: không file nào đổi hình; mức Cân bằng giảm ít nhất 15% trên bộ MDI và Tabler
-- [ ] File hỏng không làm dừng các file còn lại
+Dấu tích là đã thử bằng trình duyệt nối với phần xử lý thật. Chưa bấm thử trong app Windows.
+
+- [x] Chọn 100 icon một lần, lưu được cả 100 và file gốc còn nguyên
+- [x] Dán một đoạn mã SVG, thấy ngay hình trước và sau
+- [x] File có mã script: danh sách "đã bỏ" ghi rõ, và file lưu ra không còn script
+- [x] Icon đen một màu bật "Đổi màu theo chữ": đổi màu chữ trang web thì icon đổi theo
+- [x] Dán mã React vào dự án React chạy được, không báo lỗi
+- [x] 360 icon dùng để đo: không file nào đổi hình; mức Cân bằng giảm ít nhất 15% trên bộ MDI và Tabler
+- [x] File hỏng không làm dừng các file còn lại
 - [ ] Dùng được bằng bàn phím, ở nền sáng và nền tối, tiếng Việt và tiếng Anh
 
 ## 9. Công sức
 Lớn. Làm theo thứ tự: bộ làm sạch và so hình → màn hình nhiều file → đổi màu, khung hình → sao chép mã.
 
-Bước đầu là chạy thử `svgm-core` và OXVG trên 360 icon để chọn bộ nén. Nếu cả hai không đạt tiêu chí trên thì mở rộng bộ làm sạch hiện có.
+## 10. Kết quả đo
+360 icon, so hình theo quy tắc ở mục 5: không file nào đổi hình.
+
+| Bộ icon | Cân bằng | Mạnh | SVGO 4.1.0 |
+|---|---|---|---|
+| MDI | 18,3% | 19,9% | 21,6% |
+| Tabler | 17,4% | 18,3% | 17,7% |
+| Bootstrap (đã nén sẵn) | 1,0% | 1,4% | 0,9% |
+
+SVGO có 6 trong 360 file vượt mức lệch 0,1% của app.

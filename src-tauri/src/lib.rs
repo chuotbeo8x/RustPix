@@ -10,6 +10,7 @@ mod favicon;
 mod gif_opt;
 mod processor;
 mod shell_ext;
+mod svg_clean;
 mod svg_opt;
 pub mod tools;
 mod visual;
@@ -254,6 +255,10 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::preview_live_optimize,
             commands::get_file_base64_data_uri,
             commands::inspect_image_metadata,
+            commands::pick_svg_files,
+            commands::svg_scan_files,
+            commands::svg_clean,
+            commands::svg_save_clean,
             commands::generate_favicon_bundle,
             commands::strip_metadata_lossless,
             commands::extract_color_palette,

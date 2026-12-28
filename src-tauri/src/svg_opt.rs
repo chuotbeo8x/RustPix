@@ -1,6 +1,10 @@
+use quick_xml::escape::resolve_predefined_entity;
+use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::reader::Reader;
 use quick_xml::writer::Writer;
+use serde::Serialize;
+use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -20,6 +24,45 @@ pub fn is_svg(bytes: &[u8], path: Option<&Path>) -> bool {
     lower.starts_with("<svg") || (lower.starts_with("<?xml") && lower.contains("<svg"))
 }
 
+/// What [`rewrite_svg`] removed, plus facts later steps need.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct RewriteReport {
+    pub scripts: usize,
+    pub event_handlers: usize,
+    pub unsafe_links: usize,
+    pub embedded_html: usize,
+    pub unsafe_css: usize,
+    pub remote_links: usize,
+    pub comments: usize,
+    pub metadata: usize,
+    pub editor_data: usize,
+    pub animated: bool,
+    #[serde(skip)]
+    pub max_depth: usize,
+}
+
+impl RewriteReport {
+    pub fn removed_active_content(&self) -> bool {
+        self.scripts
+            + self.event_handlers
+            + self.unsafe_links
+            + self.embedded_html
+            + self.unsafe_css
+            > 0
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RewriteOptions {
+    /// Decimals to keep; `None` leaves every number as written.
+    pub precision: Option<usize>,
+    pub preserve_copyright: bool,
+    /// Keeps `<desc>`, which screen readers announce.
+    pub keep_desc: bool,
+    /// Removes images, fonts, and references loaded from outside the file. Plain `<a>` links stay.
+    pub strip_remote: bool,
+}
+
 /// Cleans, sanitizes, and minifies an SVG document using `quick-xml`:
 /// - Strips active script/XSS payloads (`<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `on*` handlers, `javascript:`/`vbscript:`/`data:text/html` URIs, CSS `expression`/`@import`)
 /// - Strips XML declarations, DOCTYPE, comments, and processing instructions
@@ -32,36 +75,88 @@ pub fn optimize_svg(
 ) -> Result<Vec<u8>, String> {
     let text =
         std::str::from_utf8(bytes).map_err(|_| "SVG payload is not valid UTF-8".to_string())?;
-    let base_precision = if quality >= 90 {
+    let precision = if quality >= 90 {
         3
     } else if quality >= 60 {
         2
     } else {
         1
     };
+    let options = RewriteOptions {
+        precision: Some(precision),
+        preserve_copyright,
+        ..RewriteOptions::default()
+    };
+    rewrite_svg(text, &options).map(|(svg, _)| svg.into_bytes())
+}
 
+/// Reads `<!ENTITY name "value">` declarations. Older Illustrator files keep their namespaces there.
+fn parse_entities(doctype: &str) -> HashMap<String, String> {
+    const MAX_ENTITY_LEN: usize = 1024;
+    let mut entities = HashMap::new();
+    for decl in doctype.split("<!ENTITY").skip(1) {
+        let decl = decl.trim_start();
+        let Some((name, rest)) = decl.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let Some(quote) = rest.chars().next().filter(|c| matches!(c, '"' | '\'')) else {
+            continue;
+        };
+        if let Some((value, _)) = rest[1..].split_once(quote) {
+            if value.len() <= MAX_ENTITY_LEN {
+                entities
+                    .entry(name.to_string())
+                    .or_insert_with(|| value.to_string());
+            }
+        }
+    }
+    entities
+}
+
+/// Sanitizes one SVG document and reports what was removed.
+pub fn rewrite_svg(
+    text: &str,
+    options: &RewriteOptions,
+) -> Result<(String, RewriteReport), String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut reader = Reader::from_str(text);
     let mut writer = Writer::new(Cursor::new(Vec::new()));
+    let mut ctx = RewriteContext {
+        options,
+        report: RewriteReport::default(),
+        entities: HashMap::new(),
+        precision: None,
+        keep_space: text.contains("<text"),
+    };
 
     let mut skip_depth: usize = 0;
     let mut preserve_text_depth: usize = 0;
     let mut in_style_depth: usize = 0;
-    let mut root_precision: Option<usize> = None;
+    let mut open_depth: usize = 0;
 
     loop {
         match reader.read_event() {
-            Ok(Event::Eof) => break,
-            Ok(Event::Decl(_))
-            | Ok(Event::DocType(_))
-            | Ok(Event::Comment(_))
-            | Ok(Event::PI(_)) => {
-                continue;
+            Ok(Event::Eof) => {
+                if open_depth > 0 || skip_depth > 0 {
+                    return Err("SVG parse error: the file ends before all tags close".to_string());
+                }
+                break;
             }
+            Ok(Event::Comment(_)) => ctx.report.comments += 1,
+            Ok(Event::DocType(e)) => {
+                ctx.entities = parse_entities(&String::from_utf8_lossy(e.as_ref()));
+            }
+            Ok(Event::Decl(_)) | Ok(Event::PI(_)) => {}
             Ok(Event::Start(e)) => {
+                if skip_depth > 0 {
+                    skip_depth += 1;
+                    continue;
+                }
                 let tag_bytes = e.name();
                 let tag = std::str::from_utf8(tag_bytes.as_ref()).unwrap_or("");
-                if skip_depth > 0 || is_disallowed_element(tag, preserve_copyright) {
-                    skip_depth += 1;
+                if ctx.drops_element(tag, &e) {
+                    skip_depth = 1;
                     continue;
                 }
                 if local_name(tag).eq_ignore_ascii_case("style") {
@@ -70,9 +165,9 @@ pub fn optimize_svg(
                 if is_text_preserving_element(tag) {
                     preserve_text_depth += 1;
                 }
-                let precision =
-                    *root_precision.get_or_insert_with(|| base_precision + precision_boost(&e));
-                let cleaned = clean_start_tag(&e, tag, precision, preserve_copyright);
+                open_depth += 1;
+                ctx.report.max_depth = ctx.report.max_depth.max(open_depth);
+                let cleaned = ctx.clean_start_tag(&e, tag);
                 writer
                     .write_event(Event::Start(cleaned))
                     .map_err(|err| format!("SVG write start error: {err}"))?;
@@ -83,12 +178,10 @@ pub fn optimize_svg(
                 }
                 let tag_bytes = e.name();
                 let tag = std::str::from_utf8(tag_bytes.as_ref()).unwrap_or("");
-                if is_disallowed_element(tag, preserve_copyright) {
+                if ctx.drops_element(tag, &e) {
                     continue;
                 }
-                let precision =
-                    *root_precision.get_or_insert_with(|| base_precision + precision_boost(&e));
-                let cleaned = clean_start_tag(&e, tag, precision, preserve_copyright);
+                let cleaned = ctx.clean_start_tag(&e, tag);
                 writer
                     .write_event(Event::Empty(cleaned))
                     .map_err(|err| format!("SVG write empty error: {err}"))?;
@@ -106,6 +199,7 @@ pub fn optimize_svg(
                 if is_text_preserving_element(tag) && preserve_text_depth > 0 {
                     preserve_text_depth -= 1;
                 }
+                open_depth = open_depth.saturating_sub(1);
                 writer
                     .write_event(Event::End(BytesEnd::new(tag)))
                     .map_err(|err| format!("SVG write end error: {err}"))?;
@@ -114,26 +208,27 @@ pub fn optimize_svg(
                 if skip_depth > 0 {
                     continue;
                 }
+                let decoded = e.unescape_with(|name| ctx.resolve_entity(name));
                 if in_style_depth > 0 {
-                    let raw = e
-                        .unescape()
+                    let raw = decoded
                         .map(|c| c.into_owned())
                         .unwrap_or_else(|_| String::from_utf8_lossy(e.as_ref()).into_owned());
-                    let safe_css = sanitize_stylesheet_text(&raw);
+                    let safe_css = ctx.sanitize_stylesheet(&raw);
                     writer
                         .write_event(Event::Text(BytesText::new(&safe_css)))
                         .map_err(|err| format!("SVG write style text error: {err}"))?;
                     continue;
                 }
-                if preserve_text_depth == 0 {
-                    if let Ok(raw) = std::str::from_utf8(e.as_ref()) {
-                        if raw.trim().is_empty() {
-                            continue;
-                        }
-                    }
+                if preserve_text_depth == 0 && e.iter().all(u8::is_ascii_whitespace) {
+                    continue;
                 }
+                let event = match &decoded {
+                    // Entities declared in the dropped DOCTYPE must be written out in full.
+                    Ok(value) if !ctx.entities.is_empty() => Event::Text(BytesText::new(value)),
+                    _ => Event::Text(e.borrow()),
+                };
                 writer
-                    .write_event(Event::Text(e))
+                    .write_event(event)
                     .map_err(|err| format!("SVG write text error: {err}"))?;
             }
             Ok(Event::CData(e)) => {
@@ -142,7 +237,7 @@ pub fn optimize_svg(
                 }
                 if in_style_depth > 0 {
                     let raw = String::from_utf8_lossy(e.as_ref());
-                    let safe_css = sanitize_stylesheet_text(&raw);
+                    let safe_css = ctx.sanitize_stylesheet(&raw);
                     writer
                         .write_event(Event::Text(BytesText::new(&safe_css)))
                         .map_err(|err| format!("SVG write style cdata error: {err}"))?;
@@ -161,48 +256,41 @@ pub fn optimize_svg(
         }
     }
 
-    Ok(writer.into_inner().into_inner())
+    let svg = String::from_utf8(writer.into_inner().into_inner())
+        .map_err(|err| format!("SVG write error: {err}"))?;
+    Ok((svg, ctx.report))
 }
 
-fn local_name(tag: &str) -> &str {
+pub(crate) fn local_name(tag: &str) -> &str {
     tag.rsplit_once(':').map(|(_, name)| name).unwrap_or(tag)
 }
 
-fn is_unsafe_element(tag: &str) -> bool {
+fn is_script_element(tag: &str) -> bool {
     matches!(
         local_name(tag).to_ascii_lowercase().as_str(),
-        "script"
-            | "foreignobject"
-            | "iframe"
-            | "object"
-            | "embed"
-            | "applet"
-            | "handler"
-            | "listener"
+        "script" | "handler" | "listener"
     )
 }
 
-fn is_disallowed_element(tag: &str, preserve_copyright: bool) -> bool {
-    if is_unsafe_element(tag) {
-        return true;
-    }
-    let lower = tag.to_ascii_lowercase();
-    if preserve_copyright
-        && (matches!(lower.as_str(), "metadata" | "desc")
-            || lower.starts_with("rdf:")
-            || lower.starts_with("cc:")
-            || lower.starts_with("dc:"))
-    {
-        return false;
-    }
-    matches!(lower.as_str(), "metadata" | "desc")
-        || lower.starts_with("inkscape:")
-        || lower.starts_with("sodipodi:")
-        || lower.starts_with("sketch:")
-        || lower.starts_with("illustrator:")
+fn is_embedded_html_element(tag: &str) -> bool {
+    matches!(
+        local_name(tag).to_ascii_lowercase().as_str(),
+        "foreignobject" | "iframe" | "object" | "embed" | "applet"
+    )
+}
+
+fn is_metadata_element(lower: &str) -> bool {
+    lower == "metadata"
         || lower.starts_with("rdf:")
         || lower.starts_with("cc:")
         || lower.starts_with("dc:")
+}
+
+fn is_editor_element(lower: &str) -> bool {
+    lower.starts_with("inkscape:")
+        || lower.starts_with("sodipodi:")
+        || lower.starts_with("sketch:")
+        || lower.starts_with("illustrator:")
         || lower.starts_with("i:")
 }
 
@@ -239,7 +327,7 @@ fn is_junk_attribute(key: &str, preserve_copyright: bool) -> bool {
         || lower.starts_with("xmlns:i")
         || matches!(
             lower.as_str(),
-            "data-name" | "xml:space" | "enable-background" | "version"
+            "data-name" | "enable-background" | "version"
         )
 }
 
@@ -250,15 +338,31 @@ fn is_uri_attribute(key: &str) -> bool {
     )
 }
 
+fn is_script_uri(val: &str) -> bool {
+    let compact: String = val
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    compact.starts_with("javascript:") || compact.starts_with("vbscript:")
+}
+
 fn is_unsafe_uri(val: &str) -> bool {
     let compact: String = val
         .chars()
         .filter(|c| !c.is_control() && !c.is_whitespace())
         .collect::<String>()
         .to_ascii_lowercase();
-    if compact.starts_with("javascript:") || compact.starts_with("vbscript:") {
+    if is_script_uri(&compact) {
         return true;
     }
+    if is_unsafe_data_uri(&compact) {
+        return true;
+    }
+    false
+}
+
+fn is_unsafe_data_uri(compact: &str) -> bool {
     if compact.starts_with("data:") {
         return !(compact.starts_with("data:image/png;")
             || compact.starts_with("data:image/jpeg;")
@@ -270,12 +374,46 @@ fn is_unsafe_uri(val: &str) -> bool {
     false
 }
 
-fn contains_unsafe_css_pattern(css: &str) -> bool {
-    let compact: String = css
+/// Resolves CSS escapes such as `\\6a avascript`, which would otherwise hide unsafe keywords.
+fn unescape_css(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut chars = css.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let mut code = 0u32;
+        let mut digits = 0;
+        while digits < 6 {
+            let Some(d) = chars.peek().and_then(|c| c.to_digit(16)) else {
+                break;
+            };
+            code = code * 16 + d;
+            digits += 1;
+            chars.next();
+        }
+        if digits == 0 {
+            continue;
+        }
+        if chars.peek().is_some_and(|c| c.is_whitespace()) {
+            chars.next();
+        }
+        out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
+    }
+    out
+}
+
+fn compact_css(css: &str) -> String {
+    unescape_css(css)
         .chars()
         .filter(|c| !c.is_control() && !c.is_whitespace())
         .collect::<String>()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn contains_unsafe_css_pattern(css: &str) -> bool {
+    let compact = compact_css(css);
     compact.contains("javascript:")
         || compact.contains("vbscript:")
         || compact.contains("expression(")
@@ -286,9 +424,56 @@ fn contains_unsafe_css_pattern(css: &str) -> bool {
         || compact.contains("data:image/svg+xml")
 }
 
-/// Removes unsafe rules while keeping nested blocks such as `@media { .a { … } }` balanced.
-fn sanitize_stylesheet_text(css: &str) -> String {
-    sanitize_css_rules(&strip_css_comments(css), 0)
+fn is_remote_uri(uri: &str) -> bool {
+    let compact: String = uri
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase()
+        .replace('\\', "/");
+    ["http:", "https:", "ftp:", "file:", "//"]
+        .iter()
+        .any(|scheme| compact.starts_with(scheme))
+}
+
+fn has_remote_css_reference(css: &str) -> bool {
+    let compact = compact_css(css);
+    ["url(", "src(", "image-set("].iter().any(|func| {
+        compact.match_indices(func).any(|(at, _)| {
+            is_remote_uri(compact[at + func.len()..].trim_start_matches(['"', '\'']))
+        })
+    })
+}
+
+/// Splits `a:b;c:d` at top level, ignoring separators inside quotes and parentheses.
+pub(crate) fn split_css_declarations(css: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut parens = 0usize;
+    let mut escaped = false;
+    let mut start = 0;
+    for (i, c) in css.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match (c, quote) {
+            ('\\', _) => escaped = true,
+            (c, Some(q)) if c == q => quote = None,
+            (_, Some(_)) => {}
+            ('"' | '\'', None) => quote = Some(c),
+            ('(', None) => parens += 1,
+            (')', None) => parens = parens.saturating_sub(1),
+            (';', None) if parens == 0 => {
+                parts.push(css[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(css[start..].trim());
+    parts.retain(|p| !p.is_empty());
+    parts
 }
 
 fn strip_css_comments(css: &str) -> String {
@@ -305,7 +490,22 @@ fn strip_css_comments(css: &str) -> String {
     out
 }
 
-fn sanitize_css_rules(css: &str, nesting: usize) -> String {
+/// Walks a stylesheet and rebuilds it. `rule` receives each prelude with its declarations and
+/// `statement` receives top-level text such as `@charset …;`; returning `None` drops that part.
+pub(crate) fn map_css_rules(
+    css: &str,
+    rule: &mut dyn FnMut(&str, &str) -> Option<String>,
+    statement: &mut dyn FnMut(&str) -> Option<String>,
+) -> String {
+    map_css_level(css, 0, rule, statement)
+}
+
+fn map_css_level(
+    css: &str,
+    nesting: usize,
+    rule: &mut dyn FnMut(&str, &str) -> Option<String>,
+    statement: &mut dyn FnMut(&str) -> Option<String>,
+) -> String {
     const MAX_CSS_NESTING: usize = 16;
     let mut out = String::with_capacity(css.len());
     let mut depth = 0usize;
@@ -343,18 +543,15 @@ fn sanitize_css_rules(css: &str, nesting: usize) -> String {
                     let prelude = css[start..body_start - 1].trim();
                     let body = css[body_start..i].trim();
                     start = i + 1;
-                    if contains_unsafe_css_pattern(prelude) {
-                        continue;
-                    }
-                    let safe_body = if body.contains('{') {
-                        if nesting >= MAX_CSS_NESTING {
-                            continue;
-                        }
-                        sanitize_css_rules(body, nesting + 1)
-                    } else if contains_unsafe_css_pattern(body) {
-                        continue;
+                    let mapped = if !body.contains('{') {
+                        rule(prelude, body)
+                    } else if nesting < MAX_CSS_NESTING && statement(prelude).is_some() {
+                        Some(map_css_level(body, nesting + 1, rule, statement))
                     } else {
-                        body.to_string()
+                        None
+                    };
+                    let Some(safe_body) = mapped.filter(|b| !b.is_empty()) else {
+                        continue;
                     };
                     out.push_str(prelude);
                     out.push('{');
@@ -363,10 +560,10 @@ fn sanitize_css_rules(css: &str, nesting: usize) -> String {
                 }
             }
             ';' if depth == 0 => {
-                let statement = css[start..=i].trim();
+                let text = css[start..=i].trim();
                 start = i + 1;
-                if !contains_unsafe_css_pattern(statement) {
-                    out.push_str(statement);
+                if let Some(kept) = statement(text) {
+                    out.push_str(&kept);
                 }
             }
             _ => {}
@@ -375,8 +572,10 @@ fn sanitize_css_rules(css: &str, nesting: usize) -> String {
 
     // Declarations may trail nested rules inside a block; an unclosed rule is dropped.
     let tail = css[start..].trim();
-    if depth == 0 && quote.is_none() && !contains_unsafe_css_pattern(tail) {
-        out.push_str(tail);
+    if depth == 0 && quote.is_none() && !tail.is_empty() {
+        if let Some(kept) = statement(tail) {
+            out.push_str(&kept);
+        }
     }
     out
 }
@@ -401,72 +600,199 @@ fn is_numeric_geometry_attr(key: &str) -> bool {
     )
 }
 
-fn clean_start_tag<'a>(
-    src: &BytesStart<'a>,
-    tag: &'a str,
-    precision: usize,
-    preserve_copyright: bool,
-) -> BytesStart<'static> {
-    let mut elem = BytesStart::new(tag.to_string());
-
-    for attr in src.attributes().flatten() {
-        let Ok(key) = std::str::from_utf8(attr.key.as_ref()) else {
-            continue;
-        };
-        if is_junk_attribute(key, preserve_copyright) {
-            continue;
-        }
-        let val = attr
-            .unescape_value()
-            .map(|c| c.into_owned())
-            .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned());
-
-        if is_uri_attribute(key) && is_unsafe_uri(&val) {
-            continue;
-        }
-
-        if (key == "class" || key == "style") && val.trim().is_empty() {
-            continue;
-        }
-
-        let final_val = if key.eq_ignore_ascii_case("style") {
-            minify_inline_style(&val)
-        } else if key == "d" {
-            round_path_data(&val, precision).unwrap_or(val)
-        } else if matches!(key, "transform" | "viewBox") {
-            // These values scale the whole drawing, so a small rounding error becomes visible.
-            round_svg_numbers(&val, precision + SCALE_EXTRA_PRECISION)
-        } else if is_numeric_geometry_attr(key) {
-            round_svg_numbers(&val, precision)
-        } else {
-            val
-        };
-
-        if key.eq_ignore_ascii_case("style") && final_val.is_empty() {
-            continue;
-        }
-
-        elem.push_attribute((key, final_val.as_str()));
-    }
-
-    elem
+struct RewriteContext<'o> {
+    options: &'o RewriteOptions,
+    report: RewriteReport,
+    entities: HashMap<String, String>,
+    /// Decimals for this document, fixed once the root size is known.
+    precision: Option<usize>,
+    keep_space: bool,
 }
 
-fn minify_inline_style(style: &str) -> String {
-    let parts: Vec<String> = style
-        .split(';')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .filter(|decl| !contains_unsafe_css_pattern(decl))
-        .map(|decl| {
-            if let Some((k, v)) = decl.split_once(':') {
-                format!("{}:{}", k.trim(), v.trim())
-            } else {
-                decl.to_string()
+impl RewriteContext<'_> {
+    fn resolve_entity(&self, name: &str) -> Option<&str> {
+        self.entities
+            .get(name)
+            .map(String::as_str)
+            .or_else(|| resolve_predefined_entity(name))
+    }
+
+    fn attribute_value(&self, attr: &Attribute<'_>) -> String {
+        attr.unescape_value_with(|name| self.resolve_entity(name))
+            .map(|c| c.into_owned())
+            .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned())
+    }
+
+    /// Decides whether to drop an element with everything inside it, and records why.
+    fn drops_element(&mut self, tag: &str, src: &BytesStart<'_>) -> bool {
+        let lower = tag.to_ascii_lowercase();
+        if is_script_element(tag) {
+            self.report.scripts += 1;
+            return true;
+        }
+        if is_embedded_html_element(tag) {
+            self.report.embedded_html += 1;
+            return true;
+        }
+        if is_metadata_element(&lower) {
+            if self.options.preserve_copyright {
+                return false;
             }
-        })
-        .collect();
-    parts.join(";")
+            self.report.metadata += 1;
+            return true;
+        }
+        if lower == "desc" {
+            return !(self.options.preserve_copyright || self.options.keep_desc);
+        }
+        if is_editor_element(&lower) {
+            self.report.editor_data += 1;
+            return true;
+        }
+        let local = local_name(&lower);
+        if matches!(
+            local,
+            "animate" | "animatetransform" | "animatemotion" | "animatecolor" | "set"
+        ) {
+            self.report.animated = true;
+        }
+        if self.options.strip_remote && matches!(local, "image" | "use") {
+            let remote = src.attributes().flatten().any(|attr| {
+                std::str::from_utf8(attr.key.as_ref()).is_ok_and(is_uri_attribute)
+                    && is_remote_uri(&self.attribute_value(&attr))
+            });
+            if remote {
+                self.report.remote_links += 1;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Filters `a:b;c:d` declarations and writes them without extra spaces.
+    fn sanitize_declarations(&mut self, css: &str) -> String {
+        let mut parts = Vec::new();
+        for decl in split_css_declarations(css) {
+            if contains_unsafe_css_pattern(decl) {
+                self.report.unsafe_css += 1;
+                continue;
+            }
+            if self.options.strip_remote && has_remote_css_reference(decl) {
+                self.report.remote_links += 1;
+                continue;
+            }
+            parts.push(match decl.split_once(':') {
+                Some((k, v)) => format!("{}:{}", k.trim(), v.trim()),
+                None => decl.to_string(),
+            });
+        }
+        parts.join(";")
+    }
+
+    fn sanitize_stylesheet(&mut self, css: &str) -> String {
+        let css = strip_css_comments(css);
+        let lower = css.to_ascii_lowercase();
+        if lower.contains("animation") || lower.contains("transition") {
+            self.report.animated = true;
+        }
+        let ctx = std::cell::RefCell::new(self);
+        map_css_rules(
+            &css,
+            &mut |prelude, body| {
+                let mut ctx = ctx.borrow_mut();
+                if contains_unsafe_css_pattern(prelude) {
+                    ctx.report.unsafe_css += 1;
+                    return None;
+                }
+                let is_font_face = prelude.to_ascii_lowercase().starts_with("@font-face");
+                if is_font_face && ctx.options.strip_remote && has_remote_css_reference(body) {
+                    ctx.report.remote_links += 1;
+                    return None;
+                }
+                Some(ctx.sanitize_declarations(body))
+            },
+            &mut |text| {
+                if contains_unsafe_css_pattern(text) {
+                    ctx.borrow_mut().report.unsafe_css += 1;
+                    return None;
+                }
+                Some(text.to_string())
+            },
+        )
+    }
+
+    fn clean_start_tag(&mut self, src: &BytesStart<'_>, tag: &str) -> BytesStart<'static> {
+        let preserve_copyright = self.options.preserve_copyright;
+        let precision = self.options.precision.map(|base| {
+            *self
+                .precision
+                .get_or_insert_with(|| base + precision_boost(src))
+        });
+        let is_anchor = local_name(tag).eq_ignore_ascii_case("a");
+        let mut elem = BytesStart::new(tag.to_string());
+
+        for attr in src.attributes().flatten() {
+            let Ok(key) = std::str::from_utf8(attr.key.as_ref()) else {
+                continue;
+            };
+            let lower = key.to_ascii_lowercase();
+            if lower.starts_with("on") && lower.len() > 2 {
+                self.report.event_handlers += 1;
+                continue;
+            }
+            if is_junk_attribute(key, preserve_copyright) {
+                if lower.starts_with("inkscape:") || lower.starts_with("sodipodi:") {
+                    self.report.editor_data += 1;
+                }
+                continue;
+            }
+            if lower == "xml:space" && !self.keep_space {
+                continue;
+            }
+            let val = self.attribute_value(&attr);
+
+            // `<animate>` can also write a link target through these attributes.
+            let is_animated_value = matches!(lower.as_str(), "to" | "from" | "by" | "values");
+            if (is_uri_attribute(key) && is_unsafe_uri(&val))
+                || (is_animated_value && val.split(';').any(is_script_uri))
+            {
+                self.report.unsafe_links += 1;
+                continue;
+            }
+            if self.options.strip_remote
+                && (lower == "xml:base"
+                    || (is_uri_attribute(key) && !is_anchor && is_remote_uri(&val))
+                    || (is_animated_value && val.split(';').any(is_remote_uri))
+                    || (lower != "style" && has_remote_css_reference(&val)))
+            {
+                self.report.remote_links += 1;
+                continue;
+            }
+
+            let final_val = if lower == "style" {
+                if val.to_ascii_lowercase().contains("animation") {
+                    self.report.animated = true;
+                }
+                self.sanitize_declarations(&val)
+            } else {
+                match precision {
+                    Some(p) if key == "d" => round_path_data(&val, p).unwrap_or(val),
+                    // These values scale the whole drawing, so a small rounding error becomes visible.
+                    Some(p) if matches!(key, "transform" | "viewBox") => {
+                        round_svg_numbers(&val, p + SCALE_EXTRA_PRECISION)
+                    }
+                    Some(p) if is_numeric_geometry_attr(key) => round_svg_numbers(&val, p),
+                    _ => val,
+                }
+            };
+
+            if matches!(lower.as_str(), "class" | "style") && final_val.trim().is_empty() {
+                continue;
+            }
+            elem.push_attribute((key, final_val.as_str()));
+        }
+
+        elem
+    }
 }
 
 const SCALE_EXTRA_PRECISION: usize = 3;
@@ -859,6 +1185,40 @@ mod tests {
         assert!(!s.contains("script"), "{s}");
         assert!(!s.contains("@import"), "{s}");
         assert!(s.contains(".c::before{content:"), "{s}");
+    }
+
+    #[test]
+    fn svg_illustrator_entities_are_resolved() {
+        let raw = r#"<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+  <!ENTITY ns_svg "http://www.w3.org/2000/svg">
+  <!ENTITY note "A &amp; B">
+]><svg xmlns="&ns_svg;" width="10" height="10"><text>&note; &lt;</text></svg>"#;
+        let s = clean(raw, 80);
+        assert!(s.contains(r#"xmlns="http://www.w3.org/2000/svg""#), "{s}");
+        assert!(!s.contains("&note;"), "{s}");
+        assert!(s.contains("&lt;"), "{s}");
+    }
+
+    #[test]
+    fn svg_truncated_file_is_an_error() {
+        let raw = br#"<svg xmlns="http://www.w3.org/2000/svg"><g><path d="M0 0"/>"#;
+        assert!(optimize_svg(raw, 80, false).is_err());
+    }
+
+    #[test]
+    fn svg_escaped_css_and_animated_links_are_removed() {
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg"><style>.a{background:url(\6a avascript:alert(1));fill:red}</style><a><set attributeName="href" to="java script:alert(1)"/></a></svg>"#;
+        let s = clean(raw, 80);
+        assert!(s.contains(".a{fill:red}"), "{s}");
+        assert!(!s.contains("alert"), "{s}");
+    }
+
+    #[test]
+    fn svg_embedded_png_in_style_survives() {
+        let raw = r#"<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:red; background:url(data:image/png;base64,iVBORw0KGgo=)"/></svg>"#;
+        assert!(
+            clean(raw, 80).contains("fill:red;background:url(data:image/png;base64,iVBORw0KGgo=)")
+        );
     }
 
     #[test]

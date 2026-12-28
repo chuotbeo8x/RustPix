@@ -42,6 +42,7 @@ import {
   refreshSocialDirLabel,
   refreshToolsTabDesc,
 } from "./tools.js";
+import { bindSvgCleanEvents, refreshSvgCleanUi } from "./svg-clean.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
 import {
@@ -1311,6 +1312,7 @@ async function initApp() {
     refreshFaviconDirLabel();
     refreshSocialDirLabel();
     refreshToolsTabDesc();
+    refreshSvgCleanUi();
     refreshAiModelsStatus();
     renderApiTokenUi();
     updateInspectorBadges();
@@ -1359,6 +1361,7 @@ async function initApp() {
 
   bindExifModalEvents();
   bindToolsEvents({ openExifModal });
+  bindSvgCleanEvents();
   bindCompareModalEvents({
     readOptionsFromUi,
     scheduleSaveConfig,
