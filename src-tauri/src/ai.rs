@@ -19,7 +19,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tauri::Emitter;
 use tract_onnx::prelude::*;
 
-pub type CompiledPlan = SimplePlan<TypedFact, Box<dyn TypedOp>, TypedModel>;
+pub type CompiledPlan = TypedRunnableModel;
 
 const U2NETP_INPUT_SIZE: usize = 320;
 const ESRGAN_TILE: usize = 128;
@@ -118,14 +118,11 @@ impl AiModelCache {
             .into_runnable()
             .map_err(|e| format!("Failed to build runnable plan for {model_id}: {e}"))?;
 
-        let arc = Arc::new(loaded);
         let mut guard = self
             .plans
             .lock()
             .map_err(|_| "AI model cache lock poisoned".to_string())?;
-        let entry = guard
-            .entry(model_id.to_string())
-            .or_insert_with(|| Arc::clone(&arc));
+        let entry = guard.entry(model_id.to_string()).or_insert(loaded);
         Ok(Arc::clone(entry))
     }
 }
@@ -499,7 +496,8 @@ pub fn remove_background(
         .run(tvec!(tensor.into()))
         .map_err(|e| format!("u2netp inference failed: {e}"))?;
     let raw_mask = outputs[0]
-        .as_slice::<f32>()
+        .try_as_plain_ram()
+        .and_then(|t| t.as_slice::<f32>())
         .map_err(|e| format!("Unexpected u2netp output tensor type: {e}"))?;
 
     let matte320 = normalize_saliency_matte(raw_mask, plane);
@@ -639,7 +637,8 @@ pub fn upscale_image(
                 .run(tvec!(tensor.into()))
                 .map_err(|e| format!("Real-ESRGAN inference failed: {e}"))?;
             let out_slice = outputs[0]
-                .as_slice::<f32>()
+                .try_as_plain_ram()
+                .and_then(|t| t.as_slice::<f32>())
                 .map_err(|e| format!("Unexpected Real-ESRGAN output tensor type: {e}"))?;
 
             let oy_start = valid_top * ESRGAN_OUT_SCALE;
@@ -747,5 +746,23 @@ mod tests {
     fn normalize_saliency_scales_min_max_range() {
         let out = normalize_saliency_matte(&[-2.0, 0.0, 2.0, f32::NAN], 4);
         assert_eq!(out, vec![0, 128, 255, 0]);
+    }
+
+    /// The background removal model resizes this way, and older `tract` versions refuse to load it.
+    #[test]
+    fn runs_models_with_pytorch_half_pixel_resize() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/resize-pytorch-half-pixel.onnx");
+        let plan = AiModelCache::new()
+            .get_or_load("resize", &path, [1, 1, 2, 2])
+            .unwrap();
+        let input = Tensor::from_shape(&[1, 1, 2, 2], &[0.0f32, 1.0, 2.0, 3.0]).unwrap();
+        let output = plan.run(tvec!(input.into())).unwrap();
+        let row = &output[0]
+            .try_as_plain_ram()
+            .unwrap()
+            .as_slice::<f32>()
+            .unwrap()[..4];
+        assert_eq!(row, [0.0, 0.25, 0.75, 1.0]);
     }
 }
