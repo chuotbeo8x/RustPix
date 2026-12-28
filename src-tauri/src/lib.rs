@@ -279,6 +279,13 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::reset_usage_stats,
             commands::optimize_images
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running RustPix tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running RustPix tauri application")
+        .run(|_app, _event| {
+            // The close button hides the window, so clicking the Dock icon has to bring it back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show_main_window(_app);
+            }
+        });
 }

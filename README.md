@@ -8,7 +8,9 @@ A fast, multi-threaded desktop image compression and transformation tool built w
 
 ## Download
 
-Get `RustPix-Portable-win-x64.zip` from the [latest release](https://github.com/chuotbeo8x/RustPix/releases/latest), unzip it and run `RustPix.exe`. No installer is needed.
+**Windows**: get `RustPix-Portable-win-x64.zip` from the [latest release](https://github.com/chuotbeo8x/RustPix/releases/latest), unzip it and run `RustPix.exe`. No installer is needed.
+
+**macOS 11 or later** (Apple silicon and Intel): releases after 0.2.0 include `RustPix-macOS-universal.dmg`. Open it and drag RustPix to Applications. On first launch macOS blocks the app: open **System Settings → Privacy & Security** and choose **Open Anyway**. Settings are kept in `~/Library/Application Support/com.rustpix.app`, and results go to `~/Pictures/RustPix_Output`.
 
 Releases are not code-signed, so Windows SmartScreen may show a warning on first launch. [SECURITY.md](SECURITY.md#verifying-a-download) shows how to check the download.
 
@@ -47,7 +49,15 @@ cargo tauri dev
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
-Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [SECURITY.md](SECURITY.md#verifying-a-download) to check a download against `SHA256SUMS.txt`.
+### macOS
+
+Requires **Rust**, **Xcode Command Line Tools** and **Node.js**. This builds one app for both Apple silicon and Intel:
+
+```bash
+./scripts/package-macos.sh
+```
+
+Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` and `macos-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [SECURITY.md](SECURITY.md#verifying-a-download) to check a download against the published checksums.
 
 ## Project Structure
 
@@ -63,10 +73,12 @@ RustPix/
 ├── SECURITY.md                 # Download verification, security controls & reporting
 ├── CONTRIBUTING.md             # Contributor guide & AGPL-3.0-or-later terms
 ├── .github/workflows/
-│   └── build-portable.yml      # GitHub Actions CI: fmt, clippy, frontend check, test & portable Windows build
+│   └── build-portable.yml      # GitHub Actions CI: fmt, clippy, frontend check, test, Windows ZIP & macOS DMG
 ├── scripts/
 │   ├── generate-notices.mjs    # Collects the license text of every bundled library
 │   ├── check-frontend.mjs      # Offline validator: JS syntax, CSP hygiene, EN/VI i18n parity & WCAG AA contrast
+│   ├── package-macos.sh        # macOS packager (universal app + licenses + DMG)
+│   ├── smoke-test-macos.sh     # Opens the app from the DMG and checks it works
 │   └── package-portable.ps1    # Portable packager (.exe + config.json + licenses + SHA256SUMS)
 ├── ui/                         # 100% offline vanilla HTML/CSS/JS ES-module frontend (WCAG AA + strict CSP)
 │   ├── logo.png                # Application icon

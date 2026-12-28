@@ -818,8 +818,25 @@ impl AppConfig {
     }
 }
 
-/// Resolves the portable application directory (`std::env::current_exe().parent()`).
+/// Home directory of the current user, used to place app data and results on macOS.
+#[cfg(target_os = "macos")]
+fn mac_home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+}
+
+/// Resolves the directory holding `config.json`, AI models and clipboard copies.
+///
+/// Windows and Linux stay portable: everything sits next to the executable. On macOS the
+/// executable lives inside `RustPix.app`, which is replaced on every update and may be read-only,
+/// so data goes to `~/Library/Application Support/com.rustpix.app` instead.
 pub fn portable_app_dir() -> Result<PathBuf, String> {
+    #[cfg(target_os = "macos")]
+    if let Some(home) = mac_home_dir() {
+        return Ok(home.join("Library/Application Support/com.rustpix.app"));
+    }
+
     let exe_path = std::env::current_exe()
         .map_err(|e| format!("Failed to resolve current executable path: {e}"))?;
     exe_path
@@ -828,13 +845,20 @@ pub fn portable_app_dir() -> Result<PathBuf, String> {
         .ok_or_else(|| "Current executable has no parent directory".to_string())
 }
 
-/// Resolves the portable `config.json` path inside the executable's directory.
+/// Resolves the `config.json` path inside [`portable_app_dir`].
 pub fn portable_config_path() -> Result<PathBuf, String> {
     Ok(portable_app_dir()?.join("config.json"))
 }
 
-/// Resolves the default separated output directory next to `RustPix.exe`.
+/// Resolves the default separated output directory: next to `RustPix.exe`, or in `~/Pictures` on macOS.
 pub fn default_dedicated_output_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    if let Some(home) = mac_home_dir() {
+        return home
+            .join("Pictures")
+            .join(DEFAULT_DEDICATED_OUTPUT_DIR_NAME);
+    }
+
     portable_app_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join(DEFAULT_DEDICATED_OUTPUT_DIR_NAME)
@@ -975,6 +999,23 @@ mod tests {
         std::env::temp_dir()
             .join(format!("rustpix_cfg_test_{}_{}", std::process::id(), ctr))
             .join(name)
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_data_and_output_live_outside_the_app_bundle() {
+        let home = mac_home_dir().expect("HOME is set");
+        let exe_dir = std::env::current_exe().unwrap();
+        let exe_dir = exe_dir.parent().unwrap();
+
+        let config = portable_config_path().unwrap();
+        assert!(config.starts_with(home.join("Library/Application Support")));
+        assert!(!config.starts_with(exe_dir));
+        assert_eq!(
+            default_dedicated_output_dir(),
+            home.join("Pictures")
+                .join(DEFAULT_DEDICATED_OUTPUT_DIR_NAME)
+        );
     }
 
     #[test]

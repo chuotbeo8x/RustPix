@@ -1,6 +1,7 @@
 # Tiến độ
 
 ## Đang dở
+- Dùng thử bản macOS trên máy Mac thật (file DMG do GitHub Actions tạo).
 - Dùng thử công cụ Làm sạch SVG trong app Windows ([đặc tả](features/lam-sach-svg.md)).
 
 ## Việc tiếp theo

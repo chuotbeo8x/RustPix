@@ -8,7 +8,9 @@
 
 ## Tải về
 
-Tải `RustPix-Portable-win-x64.zip` ở [bản phát hành mới nhất](https://github.com/chuotbeo8x/RustPix/releases/latest), giải nén rồi mở `RustPix.exe`. Không cần cài đặt.
+**Windows**: tải `RustPix-Portable-win-x64.zip` ở [bản phát hành mới nhất](https://github.com/chuotbeo8x/RustPix/releases/latest), giải nén rồi mở `RustPix.exe`. Không cần cài đặt.
+
+**macOS 11 trở lên** (chip Apple và Intel): các bản sau 0.2.0 có kèm `RustPix-macOS-universal.dmg`. Mở file rồi kéo RustPix vào Applications. Lần đầu mở, macOS sẽ chặn: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** rồi bấm **Vẫn mở**. Cài đặt nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra nằm trong `~/Pictures/RustPix_Output`.
 
 Bản phát hành không được ký số, nên Windows SmartScreen có thể cảnh báo ở lần mở đầu. Xem cách kiểm tra file tải về tại [SECURITY.md](SECURITY.md#verifying-a-download).
 
@@ -44,7 +46,15 @@ cargo tauri dev
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
-Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem cách kiểm tra file tải về bằng `SHA256SUMS.txt` tại [SECURITY.md](SECURITY.md#verifying-a-download).
+### macOS
+
+Cần **Rust**, **Xcode Command Line Tools** và **Node.js**. Lệnh dưới tạo một app chạy trên cả chip Apple lẫn Intel:
+
+```bash
+./scripts/package-macos.sh
+```
+
+Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`, `macos-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem cách kiểm tra file tải về bằng mã kiểm tra đi kèm tại [SECURITY.md](SECURITY.md#verifying-a-download).
 
 ## Kiến trúc thư mục
 
@@ -60,9 +70,11 @@ RustPix/
 ├── SECURITY.md                 # Hướng dẫn kiểm tra chữ ký, lớp bảo mật & báo cáo lỗ hổng
 ├── CONTRIBUTING.md             # Hướng dẫn đóng góp mã nguồn
 ├── .github/workflows/
-│   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test & đóng gói Portable Windows
+│   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test, đóng gói ZIP Windows & DMG macOS
 ├── scripts/
 │   ├── check-frontend.mjs      # Kiểm tra cú pháp JS, CSP offline, khớp khóa EN/VI & tương phản WCAG AA
+│   ├── package-macos.sh        # Script đóng gói macOS (app chung cho hai loại chip + giấy phép + DMG)
+│   ├── smoke-test-macos.sh     # Mở thử app từ file DMG
 │   └── package-portable.ps1    # Script đóng gói Portable (.exe + config.json + LICENSE + SHA256SUMS)
 ├── ui/                         # Frontend ES Modules thuần 100% Offline (WCAG AA + strict CSP)
 │   ├── logo.png                # Icon & favicon ứng dụng

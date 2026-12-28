@@ -18,7 +18,9 @@ The optional **Local HTTP API** is off by default. When you turn it on, it accep
 
 ## What RustPix stores
 
-Settings, usage totals and AI models stay in the folder that contains `RustPix.exe`. Delete that folder to remove them. Windows WebView2, which draws the app window, also keeps its own cache and a few display preferences in `%LOCALAPPDATA%\com.rustpix.app`. If you added RustPix to the Windows Explorer menu, turn that off in Settings first.
+**On Windows**, settings, usage totals and AI models stay in the folder that contains `RustPix.exe`. Delete that folder to remove them. Windows WebView2, which draws the app window, also keeps its own cache and a few display preferences in `%LOCALAPPDATA%\com.rustpix.app`. If you added RustPix to the Windows Explorer menu, turn that off in Settings first.
+
+**On macOS**, settings, usage totals, AI models and copies of images you paste stay in `~/Library/Application Support/com.rustpix.app`. Delete that folder to remove them. The system web view that draws the app window may keep its own cache and display preferences in `~/Library/WebKit` and `~/Library/Caches`. Compressed images go to `~/Pictures/RustPix_Output` unless you choose another folder.
 
 ## Questions
 
