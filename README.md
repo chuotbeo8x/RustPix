@@ -38,7 +38,18 @@ cargo tauri dev
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
-Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for release build governance and [SECURITY.md](SECURITY.md) for signature and `SHA256SUMS.txt` verification instructions.
+### macOS
+
+Requires **Rust**, **Xcode Command Line Tools** and **Node.js**. This builds one app for both Apple silicon and Intel (macOS 11 or later):
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app,dmg
+```
+
+The macOS build is not signed with an Apple Developer ID. On first launch macOS blocks it: open **System Settings → Privacy & Security** and choose **Open Anyway**. Settings and AI models are stored in `~/Library/Application Support/com.rustpix.app`, and results go to `~/Pictures/RustPix_Output`.
+
+Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` and `macos-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for release build governance and [SECURITY.md](SECURITY.md) for signature and `SHA256SUMS.txt` verification instructions.
 
 ## Project Structure
 

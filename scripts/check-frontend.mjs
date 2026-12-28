@@ -93,8 +93,9 @@ function checkI18n(html, jsFiles) {
     throw new Error(`Missing i18n keys in dictionary: ${missingFromDict.join(", ")}`);
   }
 
+  // "<key>.mac" is looked up automatically by t("<key>") on macOS.
   const unusedKeys = viKeys.filter(
-    (k) => !usedKeys.has(k) && !k.startsWith("nav.") && !k.startsWith("pre.builtin."),
+    (k) => !usedKeys.has(k.replace(/\.mac$/, "")) && !k.startsWith("nav.") && !k.startsWith("pre.builtin."),
   );
   if (unusedKeys.length > 0) {
     throw new Error(`Unused i18n keys found: ${unusedKeys.join(", ")}`);

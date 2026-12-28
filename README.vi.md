@@ -35,7 +35,18 @@ cargo tauri dev
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
-Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem quy trình đảm bảo toàn vẹn build tại [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) và hướng dẫn kiểm tra chữ ký / `SHA256SUMS.txt` tại [SECURITY.md](SECURITY.md).
+### macOS
+
+Cần **Rust**, **Xcode Command Line Tools** và **Node.js**. Lệnh dưới tạo một app chạy trên cả chip Apple lẫn Intel (macOS 11 trở lên):
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx @tauri-apps/cli@2 build --target universal-apple-darwin --bundles app,dmg
+```
+
+Bản macOS không ký bằng tài khoản Apple Developer. Lần đầu mở, macOS sẽ chặn: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** rồi bấm **Vẫn mở**. Cài đặt và model AI nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra nằm trong `~/Pictures/RustPix_Output`.
+
+Các bản phát hành chính thức được build tự động từ mã nguồn sạch trên GitHub Actions (`windows-latest`, `macos-latest`) qua [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). Xem quy trình đảm bảo toàn vẹn build tại [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) và hướng dẫn kiểm tra chữ ký / `SHA256SUMS.txt` tại [SECURITY.md](SECURITY.md).
 
 ## Kiến trúc thư mục
 

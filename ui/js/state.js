@@ -416,6 +416,7 @@ export const els = {
   statTotalOrig: document.getElementById("stat-total-orig"),
   statTotalSaved: document.getElementById("stat-total-saved"),
   btnResetStats: document.getElementById("btn-reset-stats"),
+  contextMenuCard: document.getElementById("context-menu-card"),
   contextMenuEnabled: document.getElementById("context-menu-enabled"),
   contextMenuStatus: document.getElementById("context-menu-status"),
   appVersionLabel: document.getElementById("app-version-label"),
