@@ -164,11 +164,16 @@ RustPix - 100% Portable Edition (Offline Ready)
 '@
     Write-Utf8NoBom -Path (Join-Path $PortableDir "README-PORTABLE.txt") -Content ($PortableNotes.TrimEnd() + "`n")
 
-    foreach ($DocFile in @("LICENSE", "THIRD_PARTY_LICENSES.md", "CODE_SIGNING_POLICY.md")) {
+    foreach ($DocFile in @("LICENSE", "THIRD_PARTY_LICENSES.md", "PRIVACY.md")) {
         $SrcDoc = Join-Path $RootDir $DocFile
         if (Test-Path $SrcDoc) {
             Copy-Item -Path $SrcDoc -Destination (Join-Path $PortableDir $DocFile) -Force
         }
+    }
+
+    node (Join-Path $PSScriptRoot "generate-notices.mjs") (Join-Path $PortableDir "THIRD_PARTY_NOTICES.txt")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Khong tao duoc THIRD_PARTY_NOTICES.txt (can Node.js va cargo)."
     }
 
     if (Test-Path $ZipPath) {

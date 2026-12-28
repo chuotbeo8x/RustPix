@@ -4,6 +4,14 @@
 
 A fast, multi-threaded desktop image compression and transformation tool built with **Rust + Tauri v2** and a **100% offline vanilla HTML/CSS/JS frontend** (zero external CDNs, bilingual **English / Vietnamese** UI, **System / Light / Dark** themes, responsive layout). Includes **System Tray**, **Watch Folder**, **CLI**, **Local HTTP API**, and true **100% Portable** packaging.
 
+![RustPix main window](docs/images/screenshot-en.png)
+
+## Download
+
+Get `RustPix-Portable-win-x64.zip` from the [latest release](https://github.com/chuotbeo8x/RustPix/releases/latest), unzip it and run `RustPix.exe`. No installer is needed.
+
+Releases are not code-signed, so Windows SmartScreen may show a warning on first launch. [SECURITY.md](SECURITY.md#verifying-a-download) shows how to check the download.
+
 ## Key Features
 
 - **100% Portable & 100% Offline**: Stores settings in `config.json` right next to `RustPix.exe`. Zero remote CSS/JS/font requests. Supports **English / Tiếng Việt** and **System / Light / Dark** modes.
@@ -19,6 +27,7 @@ A fast, multi-threaded desktop image compression and transformation tool built w
 - **Multi-Format & Visual Optimization**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust encode + `rav1d`/`avif-parse` pure-Rust decode), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` XSS-hardened cleanup), **BMP/TIFF**.
   - Auto EXIF orientation rotation (`kamadak-exif`), ICC → **sRGB** color normalization (`lcms2`), optional artist/copyright preservation, **Photo vs. Graphic** classification, **DSSIM** binary search (`dssim-core`), **Max Target KB** solver, **Auto-Trim**, aspect-ratio **Crop**, responsive **`srcset`** export, **Favicon/PWA** generator, and text/logo **Watermarks**.
+- **AI Studio (optional)**: Background removal (U2Netp) and 2x/4x upscaling (Real-ESRGAN) that run on your CPU. Each model (about 5 MB) is downloaded only when you press Download, then works offline.
 - **Decoupled Workflow Automation**: **Clipboard (`Ctrl+V`)** instant compress & copy-back, **Watch Folder** daemon (`notify`) with independent pinned Preset & output folder, Bearer-authenticated loopback **Local HTTP API** (`tiny_http` with pinned `default_preset_id`, explicit disable query params like `watermark=0` / `auto_trim=0` / `crop=none` / `dssim=0` / `target_kb=0`, and `/optimize-paths` opt-in), **System Tray**, **Single-Instance** CLI forwarding, **Windows Explorer Context Menu (HKCU)**, and deterministic **CLI** (`clap` with `--clean` & `--no-*` overrides). Process-wide path locking serializes concurrent file writes across channels.
 
 ## Building & Packaging from Source
@@ -38,7 +47,7 @@ cargo tauri dev
 powershell -ExecutionPolicy Bypass -File .\scripts\package-portable.ps1
 ```
 
-Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for release build governance and [SECURITY.md](SECURITY.md) for signature and `SHA256SUMS.txt` verification instructions.
+Official releases are built automatically from clean repository sources on GitHub-hosted `windows-latest` runners via [.github/workflows/build-portable.yml](.github/workflows/build-portable.yml). See [SECURITY.md](SECURITY.md#verifying-a-download) to check a download against `SHA256SUMS.txt`.
 
 ## Project Structure
 
@@ -47,15 +56,18 @@ RustPix/
 ├── LICENSE                     # GNU AGPL-3.0-or-later
 ├── README.md                   # Main documentation (English)
 ├── README.vi.md                # Vietnamese documentation
-├── CODE_SIGNING_POLICY.md      # SignPath Foundation code signing & privacy policy
+├── PRIVACY.md                  # What the app stores and when it uses the network
+├── CHANGELOG.md                # Changes in each release
+├── CODE_OF_CONDUCT.md          # Contributor Covenant 2.1
 ├── THIRD_PARTY_LICENSES.md     # Rust dependency license inventory
-├── SECURITY.md                 # Signature verification, security controls & reporting
+├── SECURITY.md                 # Download verification, security controls & reporting
 ├── CONTRIBUTING.md             # Contributor guide & AGPL-3.0-or-later terms
 ├── .github/workflows/
 │   └── build-portable.yml      # GitHub Actions CI: fmt, clippy, frontend check, test & portable Windows build
 ├── scripts/
+│   ├── generate-notices.mjs    # Collects the license text of every bundled library
 │   ├── check-frontend.mjs      # Offline validator: JS syntax, CSP hygiene, EN/VI i18n parity & WCAG AA contrast
-│   └── package-portable.ps1    # Portable packager (.exe + config.json + LICENSE + SHA256SUMS)
+│   └── package-portable.ps1    # Portable packager (.exe + config.json + licenses + SHA256SUMS)
 ├── ui/                         # 100% offline vanilla HTML/CSS/JS ES-module frontend (WCAG AA + strict CSP)
 │   ├── logo.png                # Application icon
 │   ├── theme-init.js           # Early light/dark theme bootstrap
@@ -92,8 +104,11 @@ RustPix/
         └── commands.rs         # Tauri commands, preview cache, cancellation guard & token management
 ```
 
-## License, Privacy & Code Signing
+## License & Privacy
 
-- **License**: **RustPix** is free and open-source software licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE) for the full license text and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for direct Rust crate attributions.
-- **Privacy Policy**: RustPix processes all images **100% locally on your device**, includes zero telemetry or analytics, and never uploads images to any remote server. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md#4-privacy-policy) for details.
-- **Code Signing Policy**: Free code signing provided by SignPath.io, certificate by SignPath Foundation. Applies to official signed binaries published via GitHub Releases; see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) and [SECURITY.md](SECURITY.md) for signing governance and verification steps ([SignPath.io](https://signpath.io) / [SignPath Foundation](https://signpath.org)).
+- **License**: Copyright (C) 2026 chuotbeo8x and RustPix contributors. **RustPix** is free and open-source software licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE) for the full text and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the libraries it uses.
+- **Privacy**: Images are processed **on your device** and never uploaded. There is no telemetry. RustPix goes online only when you check for updates or download an AI model; see [PRIVACY.md](PRIVACY.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
