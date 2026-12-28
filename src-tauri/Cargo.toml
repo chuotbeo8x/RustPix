@@ -35,7 +35,7 @@ fast_image_resize = "5"
 mozjpeg = { version = "0.10", default-features = false }
 imagequant = "4"
 png = "0.17"
-oxipng = "9"
+oxipng = "10"
 webp = { version = "0.3", default-features = false }
 kamadak-exif = "0.6"
 
