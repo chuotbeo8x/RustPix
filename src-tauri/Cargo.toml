@@ -45,7 +45,7 @@ dssim-core = "3"
 imgref = "1"
 rgb = "0.8"
 ab_glyph = "0.2"
-base64 = "0.22"
+base64 = "0.23"
 
 # Milestone 3: Clipboard image read/write & background folder watcher
 arboard = "3"
