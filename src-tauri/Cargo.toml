@@ -68,7 +68,7 @@ heif-oxide = "0.2"
 getrandom = "0.2"
 
 # Pure-Rust AI Studio (On-Demand Portable ONNX inference + HTTPS model downloader)
-tract-onnx = "0.21"
+tract-onnx = "0.23"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 sha2 = "0.10"
 
