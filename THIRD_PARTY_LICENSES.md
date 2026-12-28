@@ -39,6 +39,7 @@ Compiled binaries statically link direct Rust crates listed in [src-tauri/Cargo.
 | `notify` | `6` | `CC0-1.0` | Filesystem event watcher |
 | `gif` | `0.13` | `MIT OR Apache-2.0` | Animated GIF decoder & encoder |
 | `quick-xml` | `0.37` | `MIT` | Streaming XML parser/writer for SVG cleanup |
+| `svgm-core` | `0.4` | `MIT OR Apache-2.0` | SVG path and structure optimizer for the Clean SVG tool |
 | `clap` | `4` | `MIT OR Apache-2.0` | CLI argument parser |
 | `tiny_http` | `0.12` | `MIT OR Apache-2.0` | Embedded local loopback HTTP server |
 | `ravif` | `0.11` | `BSD-3-Clause` | Pure-Rust AVIF encoder (`rav1e`) |

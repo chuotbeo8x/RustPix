@@ -3139,6 +3139,99 @@ kbd {
   border-bottom: none;
 }
 
+.svg-paste-input {
+  height: auto;
+  padding: 8px 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  resize: vertical;
+}
+
+.svg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.svg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.svg-row:hover {
+  background: var(--bg-hover);
+}
+
+.svg-row[aria-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.svg-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.svg-row .badge {
+  max-width: 180px;
+  white-space: normal;
+}
+
+.svg-preview-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.svg-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.svg-preview-stage {
+  height: 180px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.svg-preview-stage.is-dark {
+  background: #0f172a;
+}
+
+.svg-preview-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.svg-facts {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
 .tools-shell {
   max-width: 1120px;
   margin: 0 auto;
@@ -3155,7 +3248,7 @@ kbd {
 
 .tools-subnav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   padding: 5px;
   border-radius: var(--radius-md);

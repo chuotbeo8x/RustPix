@@ -15,6 +15,7 @@ A fast, multi-threaded desktop image compression and transformation tool built w
   - Dropping or picking files/folders stages items in a **Queued** list and computes an **in-memory sample preview** for instant **Before/After slider, Zoom/Pan, and Live Tuning** without writing to disk.
   - Every batch or automated write action (**Start Compression**, **Re-optimize All**, **Generate Favicon Bundle**, **Watch Folder**, **Local HTTP API**) asks for explicit confirmation showing item count, active settings, and exact destination.
   - **Clean 6-Tab Architecture & Standalone Tools**: Single-purpose views for **Optimize**, **Transform & Output**, **Tools** (standalone Favicon/PWA generator with custom manifest name/color/folder + quick **EXIF/GPS Inspector** independent of compression state), **Automation**, **Presets**, and **Settings**.
+- **Clean SVG**: pick files or a folder, or paste code; removes leftovers, scripts, and web resources; checks that the picture is unchanged before saving; copies SVG, HTML, or React code.
 - **Multi-Format & Visual Optimization**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust encode + `rav1d`/`avif-parse` pure-Rust decode), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` XSS-hardened cleanup), **BMP/TIFF**.
   - Auto EXIF orientation rotation (`kamadak-exif`), ICC → **sRGB** color normalization (`lcms2`), optional artist/copyright preservation, **Photo vs. Graphic** classification, **DSSIM** binary search (`dssim-core`), **Max Target KB** solver, **Auto-Trim**, aspect-ratio **Crop**, responsive **`srcset`** export, **Favicon/PWA** generator, and text/logo **Watermarks**.
@@ -79,6 +80,7 @@ RustPix/
         ├── visual.rs           # Photo/Graphic classifier & DSSIM binary search (dssim-core)
         ├── watermark.rs        # Cached logo & text (ab_glyph) watermarking
         ├── gif_opt.rs          # Bounded animated GIF optimizer (disposal clearance, trim, crop)
+        ├── svg_clean.rs        # Clean SVG tool: 3 levels, text color, viewBox (svgm-core)
         ├── svg_opt.rs          # XSS-hardened SVG sanitizer & minifier (quick-xml)
         ├── favicon.rs          # Favicon & PWA icon bundle generator
         ├── shell_ext.rs        # Windows Explorer HKCU context menu integration

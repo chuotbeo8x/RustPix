@@ -54,6 +54,7 @@ notify = "6"
 # Milestone 4: Animated GIF, SVG cleanup, CLI & Local HTTP API
 gif = "0.13"
 quick-xml = "0.37"
+svgm-core = "0.4"
 clap = { version = "4", features = ["derive"] }
 tiny_http = "0.12"
 

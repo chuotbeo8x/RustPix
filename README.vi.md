@@ -12,6 +12,7 @@
   - Kéo thả ảnh/thư mục chỉ đưa vào hàng đợi **Chờ nén** và tự chạy **xem thử tạm 1 ảnh trên RAM** để so sánh **Before/After + Live Tuning**.
   - Mọi tác vụ ghi file hàng loạt (`Bắt đầu nén`, `Nén lại tất cả`, `Tạo bộ Favicon`, bật `Watch Folder`, mở `Local HTTP API`) đều hiển thị hộp thoại **xác nhận chi tiết** (số lượng, cấu hình, thư mục đích) trước khi chạy.
   - **Bố cục 6 tab tinh gọn & Công cụ độc lập**: Tách bạch **Tối ưu ảnh**, **Biến đổi & Đầu ra**, **Công cụ** (tạo Favicon/PWA với tên manifest, màu `theme_color`, thư mục xuất riêng + **Soi EXIF/GPS nhanh** hoàn toàn độc lập với cấu hình nén), **Tự động hóa**, **Presets** và **Cài đặt**.
+- **Làm sạch SVG**: chọn nhiều file, cả thư mục hoặc dán mã; bỏ phần thừa, mã script và liên kết ra mạng; tự so hình trước khi lưu; sao chép mã SVG, HTML, React.
 - **Đa định dạng & Tối ưu sâu**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
   - Tự xoay EXIF (`kamadak-exif`), chuẩn hóa ICC $\rightarrow$ **sRGB** (`lcms2`), tự cắt viền (**Auto-Trim**), cắt tỷ lệ (**Crop**), nén theo **Quality / DSSIM / Max KB**, xuất **srcset**, **Favicon**, **Watermark**.
@@ -76,6 +77,7 @@ RustPix/
         ├── visual.rs           # Tự nhận diện Photo/Graphic & dò ngưỡng DSSIM (dssim-core)
         ├── watermark.rs        # Chèn Watermark chữ (ab_glyph) hoặc ảnh logo có LRU cache
         ├── gif_opt.rs          # Nén GIF động giữ animation, transparency & disposal clearance
+        ├── svg_clean.rs        # Công cụ Làm sạch SVG: 3 mức, đổi màu theo chữ, khung hình (svgm-core)
         ├── svg_opt.rs          # Lọc XSS & minify SVG bằng quick-xml
         ├── favicon.rs          # Tạo bộ Web/PWA Favicon (favicon.ico, PNGs, site.webmanifest)
         ├── shell_ext.rs        # Đăng ký menu chuột phải Windows Explorer (HKCU)

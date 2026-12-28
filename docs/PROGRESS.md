@@ -1,0 +1,11 @@
+# Tiến độ
+
+## Đang dở
+- Dùng thử công cụ Làm sạch SVG trong app Windows ([đặc tả](features/lam-sach-svg.md)).
+
+## Việc tiếp theo
+- Gộp nhiều icon thành một file, xuất SVG ra PNG/WebP (khi công cụ được dùng nhiều).
+
+## Đã xong
+- 2026-12-28: Công cụ Làm sạch SVG: nhiều file, dán mã, 3 mức, tự so hình, đổi màu, sao chép mã.
+- 2026-12-28: Sửa các lỗi làm hỏng hình khi nén SVG (đường cong viết gọn, hình thu nhỏ, `@media`, file Illustrator cũ).

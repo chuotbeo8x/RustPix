@@ -16,6 +16,7 @@ use crate::processor::{
     ScannedImageItem,
 };
 use crate::shell_ext;
+use crate::svg_clean::{self, SvgCleanOptions, SvgCleanResult, SvgScanResult};
 use crate::tools::{
     self, CollageResult, ColorPaletteResult, PdfBundleResult, SocialKitResult, StripMetadataResult,
     WebEmbedResult,
@@ -182,6 +183,72 @@ pub async fn pick_files(
     })
     .await
     .map_err(|e| format!("Dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn pick_svg_files(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app
+            .dialog()
+            .file()
+            .set_title(title.as_deref().unwrap_or("Select SVG files"))
+            .add_filter("SVG", &["svg"])
+            .blocking_pick_files();
+        Ok(picked
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|fp| fp.into_path().ok())
+            .map(|p| p.to_string_lossy().to_string())
+            .collect())
+    })
+    .await
+    .map_err(|e| format!("Dialog task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn svg_scan_files(paths: Vec<String>) -> Result<SvgScanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(svg_clean::scan_svg_files(&paths)))
+        .await
+        .map_err(|e| format!("SVG scan task failed: {e}"))?
+}
+
+/// Cleans one file from disk (`input_path`) or one pasted document (`code`).
+#[tauri::command]
+pub async fn svg_clean(
+    input_path: Option<String>,
+    code: Option<String>,
+    options: SvgCleanOptions,
+) -> Result<SvgCleanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || match (input_path, code) {
+        (Some(path), _) => svg_clean::clean_svg_file(&PathBuf::from(path), &options),
+        (None, Some(code)) => svg_clean::clean_svg(&code, &options),
+        (None, None) => Err("No SVG was provided".to_string()),
+    })
+    .await
+    .map_err(|e| format!("SVG clean task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn svg_save_clean(
+    svg: String,
+    file_name: String,
+    input_path: Option<String>,
+    output_dir: Option<String>,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        svg_clean::save_clean_svg(
+            &svg,
+            &file_name,
+            input_path.as_deref().map(Path::new),
+            output_dir.as_deref().map(Path::new),
+        )
+        .map(|path| path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("SVG save task failed: {e}"))?
 }
 
 #[tauri::command]
