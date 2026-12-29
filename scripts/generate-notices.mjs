@@ -75,13 +75,20 @@ for (const pkg of crates) {
   }
 }
 
+// The one library that is not a crate: it lives in the interface files.
+const OPENCV = "OpenCV 4.12.0 (ui/vendor/opencv.js)";
+const opencvText = fs.readFileSync(path.join(ROOT, "ui", "vendor", "opencv-LICENSE.txt"), "utf8");
+texts.set(opencvText.replace(/\r\n/g, "\n").trim(), new Set([OPENCV]));
+
 const RULE = "=".repeat(78);
 const lines = [
   "RustPix - third-party notices",
   "",
-  `RustPix includes the ${crates.length} libraries below. Their license texts follow the list.`,
+  `RustPix includes the ${crates.length + 1} libraries below. Their license texts follow the list.`,
   "The source of each library is at https://crates.io/crates/<name>/<version>.",
+  "OpenCV comes from https://github.com/opencv/opencv.",
   "",
+  `- ${OPENCV}: Apache-2.0`,
   ...crates.map((pkg) => `- ${pkg.name} ${pkg.version}: ${pkg.license ?? "see text below"}`),
   "",
 ];
@@ -103,4 +110,4 @@ for (const [text, users] of texts) {
 
 fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
 fs.writeFileSync(output, `${lines.join("\n")}\n`);
-console.log(`[OK] ${output}: ${crates.length} libraries, ${texts.size} license texts.`);
+console.log(`[OK] ${output}: ${crates.length + 1} libraries, ${texts.size} license texts.`);

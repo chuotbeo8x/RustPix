@@ -15,6 +15,7 @@ import {
 
 const TOOL_TAB_DESC_KEYS = {
   web: "tools.nav.webDesc",
+  docs: "tools.nav.docsDesc",
   svg: "tools.nav.svgDesc",
   privacy: "tools.nav.privacyDesc",
   design: "tools.nav.designDesc",
@@ -31,6 +32,8 @@ let currentToolsTab = "web";
 
 function resolveToolsTabDescText(tabId) {
   switch (tabId) {
+    case "docs":
+      return t("tools.nav.docsDesc");
     case "svg":
       return t("tools.nav.svgDesc");
     case "privacy":

@@ -22,6 +22,7 @@ Bản phát hành không được ký số, nên Windows SmartScreen có thể c
   - Kéo thả ảnh/thư mục chỉ đưa vào hàng đợi **Chờ nén** và tự chạy **xem thử tạm 1 ảnh trên RAM** để so sánh **Before/After + Live Tuning**.
   - Mọi tác vụ ghi file hàng loạt (`Bắt đầu nén`, `Nén lại tất cả`, `Tạo bộ Favicon`, bật `Watch Folder`, mở `Local HTTP API`) đều hiển thị hộp thoại **xác nhận chi tiết** (số lượng, cấu hình, thư mục đích) trước khi chạy.
   - **Bố cục 6 tab tinh gọn & Công cụ độc lập**: Tách bạch **Tối ưu ảnh**, **Biến đổi & Đầu ra**, **Công cụ** (tạo Favicon/PWA với tên manifest, màu `theme_color`, thư mục xuất riêng + **Soi EXIF/GPS nhanh** hoàn toàn độc lập với cấu hình nén), **Tự động hóa**, **Presets** và **Cài đặt**.
+- **Cắt giấy tờ**: tìm CCCD, hộ chiếu, bằng lái, thẻ ngân hàng hoặc trang giấy trong ảnh chụp, nắn thẳng ở độ phân giải gốc, lưu JPG, PNG hoặc PDF, một hay nhiều ảnh một lúc. Khi viền chưa chắc chắn, app chờ bạn xem lại bốn góc rồi mới lưu. Chạy ngay trên máy bằng OpenCV kèm sẵn.
 - **Làm sạch SVG**: chọn nhiều file, cả thư mục hoặc dán mã; bỏ phần thừa, mã script và liên kết ra mạng; tự so hình trước khi lưu; sao chép mã SVG, HTML, React.
 - **Đa định dạng & Tối ưu sâu**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
@@ -73,6 +74,8 @@ RustPix/
 │   └── build-portable.yml      # CI/CD fmt, clippy, check-frontend, test, đóng gói ZIP Windows & DMG macOS
 ├── scripts/
 │   ├── check-frontend.mjs      # Kiểm tra cú pháp JS, CSP offline, khớp khóa EN/VI & tương phản WCAG AA
+│   ├── test-doc-detect.mjs     # Kiểm tra phần tìm giấy tờ trên ảnh dựng
+│   ├── build-opencv-js.sh      # Tạo lại file OpenCV gọn trong ui/vendor
 │   ├── package-macos.sh        # Script đóng gói macOS (app chung cho hai loại chip + giấy phép + DMG)
 │   ├── smoke-test-macos.sh     # Mở thử app từ file DMG
 │   └── package-portable.ps1    # Script đóng gói Portable (.exe + config.json + LICENSE + SHA256SUMS)
@@ -83,6 +86,7 @@ RustPix/
 │   ├── ui-kit.js               # Custom Select ARIA, Focus Trap, Dialog & Toast module
 │   ├── styles.css              # Design system Light/Dark & Responsive
 │   ├── index.html
+│   ├── vendor/                 # Bản OpenCV gọn dùng để tìm giấy tờ
 │   └── js/                     # Các ES module tách lớp (state, theme-lang, results-table, compare, exif, tools, presets, automation, watermark, main)
 └── src-tauri/
     ├── Cargo.toml              # Release tối ưu dung lượng (opt-level="z" + codec opt-level=3) & feature nasm-simd
@@ -100,6 +104,7 @@ RustPix/
         ├── visual.rs           # Tự nhận diện Photo/Graphic & dò ngưỡng DSSIM (dssim-core)
         ├── watermark.rs        # Chèn Watermark chữ (ab_glyph) hoặc ảnh logo có LRU cache
         ├── gif_opt.rs          # Nén GIF động giữ animation, transparency & disposal clearance
+        ├── doc_crop.rs         # Công cụ Cắt giấy tờ: nắn thẳng, chỉnh ảnh, JPG/PNG/PDF
         ├── svg_clean.rs        # Công cụ Làm sạch SVG: 3 mức, đổi màu theo chữ, khung hình (svgm-core)
         ├── svg_opt.rs          # Lọc XSS & minify SVG bằng quick-xml
         ├── favicon.rs          # Tạo bộ Web/PWA Favicon (favicon.ico, PNGs, site.webmanifest)

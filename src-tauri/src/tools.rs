@@ -97,7 +97,7 @@ pub struct CollageResult {
     pub file_size: u64,
 }
 
-fn decode_oriented_srgb(bytes: &[u8]) -> Result<DynamicImage, String> {
+pub(crate) fn decode_oriented_srgb(bytes: &[u8]) -> Result<DynamicImage, String> {
     let exif_ori = read_exif_orientation(bytes);
     let (img, decoded_meta) = color::decode_with_metadata(bytes)?;
     let (oriented, _) =
@@ -141,7 +141,10 @@ fn cover_crop_and_resize(
     }
 }
 
-fn encode_baseline_jpeg_mozjpeg(img: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
+pub(crate) fn encode_baseline_jpeg_mozjpeg(
+    img: &DynamicImage,
+    quality: u8,
+) -> Result<Vec<u8>, String> {
     let (rgb, w, h) = to_rgb24_composited(img, [255, 255, 255]);
     let q = quality.clamp(1, 100) as f32;
 
@@ -547,73 +550,21 @@ pub fn extract_color_palette(
     })
 }
 
-pub fn images_to_pdf(
-    input_paths: &[PathBuf],
-    output_path: &Path,
-    page_mode: &str,
-    quality: u8,
-) -> Result<PdfBundleResult, String> {
-    if input_paths.is_empty() {
-        return Err("Select at least one image to build a PDF".to_string());
-    }
+/// One JPEG placed on one PDF page. Lengths are in points (1/72 inch).
+pub(crate) struct PdfPageData {
+    pub jpeg_bytes: Vec<u8>,
+    pub px_w: u32,
+    pub px_h: u32,
+    pub page_w: f64,
+    pub page_h: f64,
+    pub draw_w: f64,
+    pub draw_h: f64,
+    pub draw_x: f64,
+    pub draw_y: f64,
+}
 
-    let is_a4 = page_mode.trim().eq_ignore_ascii_case("a4");
-    let mode_label = if is_a4 { "a4" } else { "auto" }.to_string();
-
-    struct PdfPageData {
-        jpeg_bytes: Vec<u8>,
-        px_w: u32,
-        px_h: u32,
-        page_w: f64,
-        page_h: f64,
-        draw_w: f64,
-        draw_h: f64,
-        draw_x: f64,
-        draw_y: f64,
-    }
-
-    let mut pages = Vec::with_capacity(input_paths.len());
-    for path in input_paths {
-        if !path.exists() {
-            return Err(format!("Image does not exist: {}", path.display()));
-        }
-        let raw = fs::read(path).map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
-        let img = decode_oriented_srgb(&raw)?;
-        let (px_w, px_h) = img.dimensions();
-        let jpeg_bytes = encode_baseline_jpeg_mozjpeg(&img, quality)?;
-
-        let img_pt_w = (px_w as f64 * 0.75).max(1.0);
-        let img_pt_h = (px_h as f64 * 0.75).max(1.0);
-
-        let (page_w, page_h, draw_w, draw_h, draw_x, draw_y) = if is_a4 {
-            let pw = 595.28_f64;
-            let ph = 841.89_f64;
-            let margin = 24.0_f64;
-            let avail_w = pw - margin * 2.0;
-            let avail_h = ph - margin * 2.0;
-            let scale = (avail_w / img_pt_w).min(avail_h / img_pt_h);
-            let dw = img_pt_w * scale;
-            let dh = img_pt_h * scale;
-            let dx = (pw - dw) * 0.5;
-            let dy = (ph - dh) * 0.5;
-            (pw, ph, dw, dh, dx, dy)
-        } else {
-            (img_pt_w, img_pt_h, img_pt_w, img_pt_h, 0.0, 0.0)
-        };
-
-        pages.push(PdfPageData {
-            jpeg_bytes,
-            px_w,
-            px_h,
-            page_w,
-            page_h,
-            draw_w,
-            draw_h,
-            draw_x,
-            draw_y,
-        });
-    }
-
+/// Assembles a PDF 1.4 file with one page per entry.
+pub(crate) fn build_pdf(pages: &[PdfPageData]) -> Vec<u8> {
     // Object numbering:
     // 1 = Catalog
     // 2 = Pages
@@ -692,6 +643,66 @@ pub fn images_to_pdf(
         total_objects + 1,
         xref_offset
     );
+    pdf
+}
+
+pub fn images_to_pdf(
+    input_paths: &[PathBuf],
+    output_path: &Path,
+    page_mode: &str,
+    quality: u8,
+) -> Result<PdfBundleResult, String> {
+    if input_paths.is_empty() {
+        return Err("Select at least one image to build a PDF".to_string());
+    }
+
+    let is_a4 = page_mode.trim().eq_ignore_ascii_case("a4");
+    let mode_label = if is_a4 { "a4" } else { "auto" }.to_string();
+
+    let mut pages = Vec::with_capacity(input_paths.len());
+    for path in input_paths {
+        if !path.exists() {
+            return Err(format!("Image does not exist: {}", path.display()));
+        }
+        let raw = fs::read(path).map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
+        let img = decode_oriented_srgb(&raw)?;
+        let (px_w, px_h) = img.dimensions();
+        let jpeg_bytes = encode_baseline_jpeg_mozjpeg(&img, quality)?;
+
+        let img_pt_w = (px_w as f64 * 0.75).max(1.0);
+        let img_pt_h = (px_h as f64 * 0.75).max(1.0);
+
+        let (page_w, page_h, draw_w, draw_h, draw_x, draw_y) = if is_a4 {
+            let pw = 595.28_f64;
+            let ph = 841.89_f64;
+            let margin = 24.0_f64;
+            let avail_w = pw - margin * 2.0;
+            let avail_h = ph - margin * 2.0;
+            let scale = (avail_w / img_pt_w).min(avail_h / img_pt_h);
+            let dw = img_pt_w * scale;
+            let dh = img_pt_h * scale;
+            let dx = (pw - dw) * 0.5;
+            let dy = (ph - dh) * 0.5;
+            (pw, ph, dw, dh, dx, dy)
+        } else {
+            (img_pt_w, img_pt_h, img_pt_w, img_pt_h, 0.0, 0.0)
+        };
+
+        pages.push(PdfPageData {
+            jpeg_bytes,
+            px_w,
+            px_h,
+            page_w,
+            page_h,
+            draw_w,
+            draw_h,
+            draw_x,
+            draw_y,
+        });
+    }
+
+    let page_count = pages.len();
+    let pdf = build_pdf(&pages);
 
     if let Some(parent) = output_path.parent() {
         if !parent.as_os_str().is_empty() {

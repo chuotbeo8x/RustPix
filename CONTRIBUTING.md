@@ -25,6 +25,7 @@ By submitting a Pull Request or contribution to this repository, you agree that 
 4. Validate frontend ES modules, EN/VI i18n key parity, CSP hygiene, and WCAG AA contrast (requires Node.js):
    ```powershell
    node scripts/check-frontend.mjs
+   node scripts/test-doc-detect.mjs
    ```
 5. Build release binary and package Portable ZIP:
    ```powershell

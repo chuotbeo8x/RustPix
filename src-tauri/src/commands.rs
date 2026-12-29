@@ -7,6 +7,9 @@ use crate::config::{
     save_config_preserving_stats, AppConfig, HttpApiConfig, OutputMode, UsageStats,
     WatchFolderConfig,
 };
+use crate::doc_crop::{
+    self, DocCache, DocCrop, DocExportOptions, DocLook, DocSavedFile, DocSource,
+};
 use crate::favicon::{self, FaviconBundleResult};
 use crate::processor::{
     build_comparison_preview, build_live_comparison_preview, bytes_to_data_url,
@@ -249,6 +252,62 @@ pub async fn svg_save_clean(
     })
     .await
     .map_err(|e| format!("SVG save task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn doc_scan_images(paths: Vec<String>) -> Result<Vec<ScannedImageItem>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(doc_crop::scan_images(&paths)))
+        .await
+        .map_err(|e| format!("Document scan task failed: {e}"))?
+}
+
+/// Opens a photo and returns a smaller copy to show and to look for documents in.
+#[tauri::command]
+pub async fn doc_load(app: tauri::AppHandle, input_path: String) -> Result<DocSource, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<DocCache>().load(&PathBuf::from(input_path))
+    })
+    .await
+    .map_err(|e| format!("Document load task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn doc_preview(
+    app: tauri::AppHandle,
+    crop: DocCrop,
+    look: DocLook,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<DocCache>().preview(&crop, &look))
+        .await
+        .map_err(|e| format!("Document preview task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn doc_save(
+    crop: DocCrop,
+    look: DocLook,
+    options: DocExportOptions,
+) -> Result<DocSavedFile, String> {
+    tauri::async_runtime::spawn_blocking(move || doc_crop::save_one(&crop, &look, &options))
+        .await
+        .map_err(|e| format!("Document save task failed: {e}"))?
+}
+
+/// Saves all crops as the pages of one PDF. Emits `doc-pdf-page` after each page.
+#[tauri::command]
+pub async fn doc_save_pdf(
+    app: tauri::AppHandle,
+    crops: Vec<DocCrop>,
+    look: DocLook,
+    options: DocExportOptions,
+) -> Result<DocSavedFile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        doc_crop::save_pdf(&crops, &look, &options, |done| {
+            let _ = app.emit("doc-pdf-page", done);
+        })
+    })
+    .await
+    .map_err(|e| format!("Document PDF task failed: {e}"))?
 }
 
 #[tauri::command]

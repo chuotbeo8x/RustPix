@@ -694,6 +694,13 @@
               <span data-i18n="tools.nav.web">Web &amp; Dev</span>
               <span class="tools-subtab-count tabular-nums">2</span>
             </button>
+            <button type="button" class="tools-subtab" role="tab" data-tool-tab="docs" aria-selected="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 9h8M8 12h8M8 15h5" />
+              </svg>
+              <span data-i18n="tools.nav.docs">Giấy tờ</span>
+              <span class="tools-subtab-count tabular-nums">1</span>
+            </button>
             <button type="button" class="tools-subtab" role="tab" data-tool-tab="svg" aria-selected="false">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 19C5 9 19 15 19 5M3 17h4v4H3zM17 3h4v4h-4z" />
@@ -833,6 +840,177 @@
                 </div>
               </div>
               <pre id="embed-preview-code" class="snippet-pre"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sub-page: Document crop -->
+        <section class="tools-subpage doc-layout hidden" role="tabpanel" data-tool-panel="docs">
+          <div class="stack-lg">
+            <div class="card stack-lg">
+              <h3 class="card-title" data-i18n="doc.title">Cắt giấy tờ</h3>
+              <div id="doc-drop" class="drop-zone doc-drop">
+                <p class="text-sm-secondary m-0" data-i18n="doc.drop">Kéo ảnh vào đây, hoặc chọn từ máy. Ảnh không rời khỏi máy bạn.</p>
+                <div class="inline-group flex-wrap">
+                  <button id="btn-doc-pick" type="button" class="btn" data-i18n="doc.pick">Chọn ảnh</button>
+                  <button id="btn-doc-pick-folder" type="button" class="btn" data-i18n="doc.pickFolder">Chọn thư mục</button>
+                </div>
+              </div>
+              <div id="doc-list" class="svg-list custom-scrollbar hidden" role="listbox" data-i18n-aria="doc.listAria" aria-label="Danh sách ảnh"></div>
+              <div id="doc-progress" class="ai-progress-track hidden"><div id="doc-progress-bar" class="ai-progress-fill"></div></div>
+              <span id="doc-summary" class="text-xs-secondary tabular-nums" aria-live="polite"></span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-doc-save" type="button" class="btn btn-primary" data-i18n="doc.save" disabled>Lưu tất cả</button>
+                <button id="btn-doc-stop" type="button" class="btn hidden" data-i18n="doc.stop">Dừng</button>
+                <button id="btn-doc-open" type="button" class="btn hidden" data-i18n="doc.open">Mở thư mục</button>
+                <button id="btn-doc-clear" type="button" class="btn" data-i18n="doc.clear" disabled>Xóa danh sách</button>
+              </div>
+            </div>
+
+            <div class="card stack-lg">
+              <h3 class="card-title" data-i18n="doc.lookTitle">Chỉnh ảnh</h3>
+              <div class="rp-radio-seg rp-radio-seg-3" role="radiogroup" data-i18n-aria="doc.colorAria" aria-label="Màu">
+                <label class="rp-radio-pill"><input type="radio" name="doc-color" value="original" checked /><span data-i18n="doc.color.original">Màu gốc</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="doc-color" value="gray" /><span data-i18n="doc.color.gray">Xám</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="doc-color" value="bw" /><span data-i18n="doc.color.bw">Trắng đen</span></label>
+              </div>
+              <div class="grid-2">
+              <div class="field">
+                <div class="field-label">
+                  <label for="doc-brightness" data-i18n="doc.brightness">Tăng sáng</label>
+                  <span id="doc-brightness-val" class="tabular-nums text-accent">0</span>
+                </div>
+                <input id="doc-brightness" type="range" min="0" max="100" value="0" class="range-slider mt-1" />
+              </div>
+              <div class="field">
+                <div class="field-label">
+                  <label for="doc-contrast" data-i18n="doc.contrast">Tăng tương phản</label>
+                  <span id="doc-contrast-val" class="tabular-nums text-accent">0</span>
+                </div>
+                <input id="doc-contrast" type="range" min="0" max="100" value="0" class="range-slider mt-1" />
+              </div>
+              </div>
+              <div class="grid-2">
+              <label class="rp-switch-card" for="doc-sharpen">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="doc.sharpen">Làm nét nhẹ</span>
+                  <span class="check-sub" data-i18n="doc.sharpenSub">Chữ rõ hơn.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="doc-sharpen" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="rp-switch-card" for="doc-denoise">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="doc.denoise">Khử nhiễu</span>
+                  <span class="check-sub" data-i18n="doc.denoiseSub">Bớt hạt khi chụp tối.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="doc-denoise" type="checkbox" />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              </div>
+              <p class="field-hint m-0" data-i18n="doc.lookHint">Áp dụng cho mọi ảnh trong danh sách.</p>
+            </div>
+
+            <div class="card stack-lg">
+              <h3 class="card-title" data-i18n="doc.saveTitle">Cách lưu</h3>
+              <div class="rp-radio-seg rp-radio-seg-3" role="radiogroup" data-i18n-aria="doc.formatAria" aria-label="Loại file">
+                <label class="rp-radio-pill"><input type="radio" name="doc-format" value="jpg" checked /><span>JPG</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="doc-format" value="png" /><span>PNG</span></label>
+                <label class="rp-radio-pill"><input type="radio" name="doc-format" value="pdf" /><span>PDF</span></label>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="doc-size" class="field-label" data-i18n="doc.size">Cỡ ảnh</label>
+                  <select id="doc-size" class="rp-native-select">
+                    <option value="0" data-i18n="doc.size.full">Lớn nhất có thể</option>
+                    <option value="3000" data-i18n="doc.size.large">Cạnh dài 3000 px</option>
+                    <option value="2000" data-i18n="doc.size.medium">Cạnh dài 2000 px</option>
+                    <option value="1200" data-i18n="doc.size.small">Cạnh dài 1200 px</option>
+                  </select>
+                </div>
+              <div class="field" id="doc-quality-field">
+                <div class="field-label">
+                  <label for="doc-quality" data-i18n="doc.quality">Chất lượng</label>
+                  <span id="doc-quality-val" class="tabular-nums text-accent">92%</span>
+                </div>
+                <input id="doc-quality" type="range" min="40" max="100" value="92" class="range-slider mt-1" />
+              </div>
+              </div>
+              <label class="rp-switch-card" id="doc-one-pdf-card" for="doc-one-pdf">
+                <span class="min-w-0">
+                  <span class="check-title" data-i18n="doc.onePdf">Gộp vào một PDF</span>
+                  <span class="check-sub" data-i18n="doc.onePdfSub">Mỗi giấy tờ một trang.</span>
+                </span>
+                <span class="rp-switch">
+                  <input id="doc-one-pdf" type="checkbox" checked />
+                  <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+                </span>
+              </label>
+              <div class="field">
+                <span class="field-label" data-i18n="doc.outDir">Thư mục lưu</span>
+                <div class="inline-group flex-wrap">
+                  <code id="doc-output-dir" class="mono-chip flex-1-min truncate"></code>
+                  <button id="btn-doc-pick-dir" type="button" class="btn btn-sm" data-i18n="doc.pickDir">Chọn</button>
+                  <button id="btn-doc-clear-dir" type="button" class="btn btn-sm hidden" data-i18n="doc.clearDir">Mặc định</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card stack-lg doc-editor-card">
+            <p id="doc-editor-empty" class="text-sm-secondary m-0" data-i18n="doc.editorEmpty">Thêm ảnh chụp CCCD, hộ chiếu, bằng lái, thẻ hoặc giấy A4 để bắt đầu.</p>
+            <div id="doc-editor" class="stack-lg hidden">
+              <div class="row-between">
+                <strong id="doc-name" class="text-xs-strong truncate"></strong>
+                <span id="doc-state" class="badge badge-neutral" aria-live="polite"></span>
+              </div>
+              <p id="doc-working" class="text-sm-secondary m-0 hidden" data-i18n="doc.working">Đang tìm giấy tờ trong ảnh…</p>
+              <p id="doc-error" class="text-sm-secondary m-0 hidden" data-i18n="doc.fileError">Không mở được ảnh này. Thử xuất lại thành JPG hoặc PNG.</p>
+              <div id="doc-editor-body" class="stack-lg">
+                <p id="doc-note" class="doc-note m-0 hidden" aria-live="polite"></p>
+                <div class="doc-stage">
+                  <div id="doc-photo" class="doc-photo">
+                    <img id="doc-img" alt="" draggable="false" />
+                    <svg class="doc-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                      <path id="doc-shade" fill-rule="evenodd" d="" />
+                      <g id="doc-others"></g>
+                      <polygon id="doc-outline" points="" />
+                    </svg>
+                    <button type="button" class="doc-handle hidden"></button>
+                    <button type="button" class="doc-handle hidden"></button>
+                    <button type="button" class="doc-handle hidden"></button>
+                    <button type="button" class="doc-handle hidden"></button>
+                  </div>
+                  <canvas id="doc-loupe" class="doc-loupe hidden" aria-hidden="true"></canvas>
+                </div>
+                <div class="inline-group flex-wrap">
+                  <button id="btn-doc-confirm" type="button" class="btn btn-primary hidden" data-i18n="doc.confirm">Xác nhận vùng cắt</button>
+                  <button id="btn-doc-split" type="button" class="btn hidden" data-i18n="doc.split">Tách từng giấy tờ</button>
+                  <button id="btn-doc-again" type="button" class="btn" data-i18n="doc.again" data-i18n-title="doc.againTitle" title="Tìm lại viền quanh khung hiện tại">Nhận diện lại</button>
+                  <button id="btn-doc-restore" type="button" class="btn" data-i18n="doc.restore">Khôi phục</button>
+                </div>
+                <div class="field">
+                  <span class="field-label" data-i18n="doc.result">Kết quả</span>
+                  <div class="doc-result-stage"><img id="doc-result" alt="" /></div>
+                </div>
+                <div class="doc-result-tools">
+                  <div class="field">
+                    <label for="doc-shape" class="field-label" data-i18n="doc.shape">Tỷ lệ giấy</label>
+                    <select id="doc-shape" class="rp-native-select">
+                      <option value="auto" data-i18n="doc.shape.auto">Tự đo theo ảnh</option>
+                      <option value="card" data-i18n="doc.shape.card">Thẻ (CCCD, bằng lái, thẻ ngân hàng)</option>
+                      <option value="a4" data-i18n="doc.shape.a4">A4, hộ chiếu</option>
+                    </select>
+                  </div>
+                  <button id="btn-doc-turn" type="button" class="btn" data-i18n="doc.turn">Xoay 90°</button>
+                  <button id="btn-doc-save-one" type="button" class="btn" data-i18n="doc.saveOne">Lưu ảnh này</button>
+                </div>
+              </div>
+              <button id="btn-doc-remove" type="button" class="btn btn-sm doc-remove" data-i18n="doc.remove">Bỏ khỏi danh sách</button>
             </div>
           </div>
         </section>
@@ -1616,6 +1794,7 @@
 
   <script src="i18n.js"></script>
   <script src="ui-kit.js"></script>
+  <script src="js/doc-geometry.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

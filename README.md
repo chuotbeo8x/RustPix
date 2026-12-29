@@ -25,6 +25,7 @@ Releases are not code-signed, so Windows SmartScreen may show a warning on first
   - Dropping or picking files/folders stages items in a **Queued** list and computes an **in-memory sample preview** for instant **Before/After slider, Zoom/Pan, and Live Tuning** without writing to disk.
   - Every batch or automated write action (**Start Compression**, **Re-optimize All**, **Generate Favicon Bundle**, **Watch Folder**, **Local HTTP API**) asks for explicit confirmation showing item count, active settings, and exact destination.
   - **Clean 6-Tab Architecture & Standalone Tools**: Single-purpose views for **Optimize**, **Transform & Output**, **Tools** (standalone Favicon/PWA generator with custom manifest name/color/folder + quick **EXIF/GPS Inspector** independent of compression state), **Automation**, **Presets**, and **Settings**.
+- **Crop documents**: finds an ID card, passport, license, bank card or page in a photo, corrects the perspective at full resolution, and saves JPG, PNG or PDF, one or many at a time. When the border is not certain, nothing is saved until you check the four corners. Runs on your computer with a bundled OpenCV build.
 - **Clean SVG**: pick files or a folder, or paste code; removes leftovers, scripts, and web resources; checks that the picture is unchanged before saving; copies SVG, HTML, or React code.
 - **Multi-Format & Visual Optimization**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`libwebp`), **AVIF** (`ravif` pure-Rust encode + `rav1d`/`avif-parse` pure-Rust decode), **HEIC/HEIF** (`heif-oxide`), **Animated GIF** (`gif` delta frames), **SVG** (`quick-xml` XSS-hardened cleanup), **BMP/TIFF**.
@@ -41,6 +42,7 @@ Requires **Rust**, **Visual Studio C++ Build Tools**, and **Windows SDK** on Win
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 node scripts/check-frontend.mjs
+node scripts/test-doc-detect.mjs
 
 # Run desktop app in development mode
 cargo tauri dev
@@ -77,6 +79,8 @@ RustPix/
 ├── scripts/
 │   ├── generate-notices.mjs    # Collects the license text of every bundled library
 │   ├── check-frontend.mjs      # Offline validator: JS syntax, CSP hygiene, EN/VI i18n parity & WCAG AA contrast
+│   ├── test-doc-detect.mjs     # Checks the document finder on drawn scenes
+│   ├── build-opencv-js.sh      # Rebuilds the small OpenCV file in ui/vendor
 │   ├── package-macos.sh        # macOS packager (universal app + licenses + DMG)
 │   ├── smoke-test-macos.sh     # Opens the app from the DMG and checks it works
 │   └── package-portable.ps1    # Portable packager (.exe + config.json + licenses + SHA256SUMS)
@@ -87,6 +91,7 @@ RustPix/
 │   ├── ui-kit.js               # Accessible portal Select, Focus Trap, Alert/Confirm Dialog & Toast primitives
 │   ├── styles.css              # Light/Dark semantic design system & mobile-responsive layout
 │   ├── index.html
+│   ├── vendor/                 # Bundled OpenCV build used to find documents
 │   └── js/                     # Modular vanilla ES modules (state, theme-lang, results-table, compare, exif, tools, presets, automation, watermark, main)
 └── src-tauri/
     ├── Cargo.toml              # Size-optimized release profile (opt-level="z" + codec opt-level=3) & optional nasm-simd feature
@@ -104,6 +109,7 @@ RustPix/
         ├── visual.rs           # Photo/Graphic classifier & DSSIM binary search (dssim-core)
         ├── watermark.rs        # Cached logo & text (ab_glyph) watermarking
         ├── gif_opt.rs          # Bounded animated GIF optimizer (disposal clearance, trim, crop)
+        ├── doc_crop.rs         # Crop documents tool: perspective, look, JPG/PNG/PDF
         ├── svg_clean.rs        # Clean SVG tool: 3 levels, text color, viewBox (svgm-core)
         ├── svg_opt.rs          # XSS-hardened SVG sanitizer & minifier (quick-xml)
         ├── favicon.rs          # Favicon & PWA icon bundle generator

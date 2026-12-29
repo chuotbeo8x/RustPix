@@ -2,6 +2,7 @@
 //! smaller candidates. The UI draws every candidate next to `reference` and saves the first one
 //! that looks the same, so nothing here needs an SVG renderer.
 
+use crate::processor::paths::write_new_file;
 use crate::svg_opt::{
     local_name, map_css_rules, rewrite_svg, split_css_declarations, RewriteOptions, RewriteReport,
 };
@@ -11,8 +12,8 @@ use quick_xml::events::{BytesStart, BytesText, Event};
 use quick_xml::writer::Writer;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
-use std::fs::{self, OpenOptions};
-use std::io::{Cursor, Write};
+use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use svgm_core::{optimize_with_config, Config as SvgmConfig};
 use walkdir::WalkDir;
@@ -312,40 +313,12 @@ pub fn save_clean_svg(
         (None, Some(parent)) => parent.join(OUTPUT_DIR_NAME),
         (None, None) => return Err("Choose an output folder first".to_string()),
     };
-    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
     let stem = Path::new(file_name)
         .file_stem()
         .and_then(|s| s.to_str())
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("icon");
-
-    for index in 1..10_000 {
-        let name = if index == 1 {
-            format!("{stem}.svg")
-        } else {
-            format!("{stem}-{index}.svg")
-        };
-        let target = dir.join(name);
-        let mut file = match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&target)
-        {
-            Ok(file) => file,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("Failed to create {}: {e}", target.display())),
-        };
-        if let Err(e) = file.write_all(svg.as_bytes()) {
-            drop(file);
-            let _ = fs::remove_file(&target);
-            return Err(format!("Failed to write {}: {e}", target.display()));
-        }
-        return Ok(target);
-    }
-    Err(format!(
-        "Too many copies of {stem}.svg in {}",
-        dir.display()
-    ))
+    write_new_file(&dir, stem, "svg", svg.as_bytes())
 }
 
 fn attribute(src: &BytesStart<'_>, key: &str) -> Option<String> {

@@ -42,6 +42,7 @@ import {
   refreshSocialDirLabel,
   refreshToolsTabDesc,
 } from "./tools.js";
+import { addDocPaths, bindDocCropEvents, isDocCropOpen, refreshDocCropUi, setDocDragging } from "./doc-crop.js";
 import { bindSvgCleanEvents, refreshSvgCleanUi } from "./svg-clean.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
@@ -920,6 +921,11 @@ async function setupTauriListeners() {
 
   await getCurrentWebview().onDragDropEvent((event) => {
     const type = event.payload?.type;
+    if (isDocCropOpen()) {
+      setDocDragging(type === "enter" || type === "over");
+      if (type === "drop") addDocPaths(event.payload?.paths);
+      return;
+    }
     if (type === "enter" || type === "over") {
       setActiveView("optimize");
       els.optimizeView?.classList.add("drag-active");
@@ -1315,6 +1321,7 @@ async function initApp() {
     refreshSocialDirLabel();
     refreshToolsTabDesc();
     refreshSvgCleanUi();
+    refreshDocCropUi();
     refreshAiModelsStatus();
     renderApiTokenUi();
     updateInspectorBadges();
@@ -1364,6 +1371,7 @@ async function initApp() {
   bindExifModalEvents();
   bindToolsEvents({ openExifModal });
   bindSvgCleanEvents();
+  bindDocCropEvents();
   bindCompareModalEvents({
     readOptionsFromUi,
     scheduleSaveConfig,
