@@ -5,6 +5,7 @@ use crate::config::{
 use crate::processor::ScannedImageItem;
 use std::collections::HashSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Condvar, Mutex, OnceLock};
 use walkdir::WalkDir;
@@ -181,6 +182,44 @@ pub fn sanitize_rel_dir(raw: &Path) -> PathBuf {
         }
     }
     clean
+}
+
+/// Writes `<stem>.<ext>` into `dir`, adding `-2`, `-3`, ... when that name is taken.
+/// Never replaces a file that already exists.
+pub(crate) fn write_new_file(
+    dir: &Path,
+    stem: &str,
+    ext: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir).map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
+    for index in 1..10_000 {
+        let name = if index == 1 {
+            format!("{stem}.{ext}")
+        } else {
+            format!("{stem}-{index}.{ext}")
+        };
+        let target = dir.join(name);
+        let mut file = match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)
+        {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Failed to create {}: {e}", target.display())),
+        };
+        if let Err(e) = file.write_all(bytes) {
+            drop(file);
+            let _ = fs::remove_file(&target);
+            return Err(format!("Failed to write {}: {e}", target.display()));
+        }
+        return Ok(target);
+    }
+    Err(format!(
+        "Too many copies of {stem}.{ext} in {}",
+        dir.display()
+    ))
 }
 
 /// Atomically writes bytes to `path` via a unique sibling temp file and replace-in-place rename.

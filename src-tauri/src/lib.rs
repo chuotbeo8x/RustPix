@@ -6,6 +6,7 @@ mod clipboard;
 mod color;
 mod commands;
 mod config;
+mod doc_crop;
 mod favicon;
 mod gif_opt;
 mod processor;
@@ -117,6 +118,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
         .manage(cancel_manager)
         .manage(overlay_state)
         .manage(preview_cache)
+        .manage(doc_crop::DocCache::default())
         .manage(ai::AiModelCache::new())
         .manage(startup_state)
         .setup(move |app| {
@@ -260,6 +262,11 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::svg_scan_files,
             commands::svg_clean,
             commands::svg_save_clean,
+            commands::doc_scan_images,
+            commands::doc_load,
+            commands::doc_preview,
+            commands::doc_save,
+            commands::doc_save_pdf,
             commands::generate_favicon_bundle,
             commands::strip_metadata_lossless,
             commands::extract_color_palette,

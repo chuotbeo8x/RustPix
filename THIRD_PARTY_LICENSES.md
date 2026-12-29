@@ -61,6 +61,12 @@ The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in th
 | `ureq` | `3` | `MIT OR Apache-2.0` | Downloads AI models over HTTPS |
 | `sha2` | `0.11` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models |
 
+## Bundled Interface Libraries
+
+| Library | Version | License | Purpose |
+| ------- | ------- | ------- | ------- |
+| OpenCV (`ui/vendor/opencv.js`) | `4.12.0` | `Apache-2.0` | Finds document borders in photos. A small build made by `scripts/build-opencv-js.sh`; full text in `ui/vendor/opencv-LICENSE.txt` |
+
 ## AI Models
 
 These models are not part of the RustPix download. The app fetches one only when the user asks for it.

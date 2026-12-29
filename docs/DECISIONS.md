@@ -2,6 +2,10 @@
 
 | Ngày | Quyết định | Lý do | Phương án đã loại |
 |---|---|---|---|
+| 2026-12-29 | Cắt giấy tờ: OpenCV.js tìm bốn góc trong luồng riêng, phần Rust nắn thẳng và lưu ảnh ([đặc tả](features/cat-giay-to.md)) | Giao diện không đứng, ảnh gốc 12 MP không phải đi qua giao diện, dùng lại phần mở ảnh và tạo PDF đang có | Làm hết trong giao diện (nặng, dễ mất độ phân giải); thư viện OpenCV cho Rust (khó đóng gói, file nặng) |
+| 2026-12-29 | Tự tạo bản OpenCV.js 2,4 MB chỉ gồm các hàm cần dùng | Bản dựng sẵn nặng khoảng 10 MB và cần quyền chạy mã động mà app đang chặn | Bản dựng sẵn từ opencv.org hoặc npm |
+| 2026-12-29 | Thà hỏi lại còn hơn tự cắt sai | Nếu có hai viền gần như rõ ngang nhau thì app chờ người dùng xem lại. Khoảng một trong năm ảnh dựng bị hỏi lại, đổi lại không còn ca tự cắt sai | Luôn lấy viền điểm cao nhất (sai khoảng 3%) |
+| 2026-12-29 | Thêm `'wasm-unsafe-eval'` vào `script-src` | Cho phép chạy OpenCV đóng gói sẵn kể cả khi trình duyệt của máy áp quy tắc của trang cho luồng riêng. Không cho phép `eval`. Trên Linux không có cũng chạy, giữ để phòng Windows và macOS đời khác | Không thêm và chấp nhận một số máy chỉ chỉnh tay được |
 | 2026-12-28 | Phát hành bản macOS không ký Apple, một file chung cho chip Apple và Intel | App mã nguồn mở, bản Windows cũng chưa ký | Tài khoản Apple Developer 99 USD/năm; hai file riêng cho từng loại chip |
 | 2026-12-28 | Trên macOS, dữ liệu nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra `~/Pictures/RustPix_Output` | Cạnh file chạy là bên trong `RustPix.app`, bị thay khi cập nhật và có thể không ghi được | Lưu cạnh file chạy như bản Windows |
 | 2026-12-28 | Bỏ hẳn phần ký SignPath, ghi rõ bản phát hành không ký | Chuột chọn không ký. Tài liệu cũ nói đã ký, và bản không ký bị đánh dấu thử nghiệm nên nút kiểm tra bản mới không thấy | Giữ các bước ký để dành |

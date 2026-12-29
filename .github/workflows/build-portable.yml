@@ -32,6 +32,9 @@ jobs:
       - name: Validate frontend syntax, i18n parity, CSP & WCAG AA contrast
         run: node scripts/check-frontend.mjs
 
+      - name: Check document detection
+        run: node scripts/test-doc-detect.mjs
+
       - name: Verify Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
