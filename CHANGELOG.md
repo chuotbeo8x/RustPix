@@ -6,7 +6,7 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ### Added
 - macOS app for Apple silicon and Intel (macOS 11 or later).
-- Crop documents tool: finds an ID card, passport, license, bank card or page in a photo, straightens it and saves JPG, PNG or PDF. Works offline, many photos at once. When it is not certain, it asks you to check the four corners.
+- Crop documents tool: finds an ID card, passport, license, bank card or page in a photo, straightens it and saves JPG, PNG or PDF. Works offline, many photos at once. When it is not certain, it asks you to check the four corners. PDFs can be arranged on A4 for printing, with cards in their real size.
 - Clean SVG tool: clean many files, a folder or pasted code, compare before and after, and copy the result as SVG, HTML or React.
 - The release ZIP includes the full license text of every bundled library.
 

@@ -14,6 +14,8 @@ Người dùng chụp CCCD, hộ chiếu, bằng lái, thẻ ngân hàng hoặc 
 
 Bốn góc cũng chỉnh được bằng phím mũi tên (giữ Shift để đi nhanh). Ảnh có nhiều giấy tờ thì bấm vào tờ cần cắt, hoặc bấm **Tách từng giấy tờ**.
 
+Khi lưu PDF, **Xếp lên giấy A4 để in** đang bật sẵn: thẻ đúng cỡ thật (8,56 × 5,4 cm), tối đa 4 thẻ xếp dọc hoặc 8 thẻ thành hai cột một trang, theo thứ tự trong danh sách. Hai mặt CCCD nằm trên dưới. Giấy khác mỗi tờ một trang A4. Khi in chọn cỡ 100%.
+
 ## 3. Quy tắc
 - Chỉ ảnh **Sẵn sàng** được lưu. Ảnh chưa chắc chắn không bao giờ tự cắt.
 - Không ghi đè ảnh gốc hay file đã có: tên trùng thì thêm `-2`, `-3`.
@@ -35,4 +37,5 @@ Bốn góc cũng chỉnh được bằng phím mũi tên (giữ Shift để đi 
 ## 6. Giới hạn đã biết
 - Chưa thử với ảnh CCCD, hộ chiếu, thẻ thật, vì không có ảnh mẫu.
 - Trang A4 kín chữ chụp ngược thường không tự xoay được: bấm **Xoay 90°**.
+- Hộ chiếu có cùng tỷ lệ với A4 nên khi in sẽ phóng ra cả trang A4, không đúng cỡ thật.
 - Giấy trắng trên nền trắng, hoặc bị che mất góc, thường phải chỉnh tay.

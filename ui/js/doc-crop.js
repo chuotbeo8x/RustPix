@@ -52,6 +52,7 @@ function readExport() {
     format: checkedValue("doc-format") || "jpg",
     quality: Number($("doc-quality").value),
     max_side: Number($("doc-size").value) || null,
+    a4_sheets: $("doc-a4").checked,
     output_dir: outputDir,
   };
 }
@@ -60,7 +61,7 @@ function saveSettings() {
   try {
     const { format, quality, max_side: maxSide } = readExport();
     // The look is not remembered: every session starts with the original colors.
-    const settings = { format, quality, maxSide, outputDir, onePdf: $("doc-one-pdf").checked };
+    const settings = { format, quality, maxSide, outputDir, onePdf: $("doc-one-pdf").checked, a4Sheets: $("doc-a4").checked };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch {}
 }
@@ -75,6 +76,7 @@ function loadSettings() {
       $("doc-size").value = String(saved.maxSide);
     }
     if (typeof saved.onePdf === "boolean") $("doc-one-pdf").checked = saved.onePdf;
+    if (typeof saved.a4Sheets === "boolean") $("doc-a4").checked = saved.a4Sheets;
     outputDir = typeof saved.outputDir === "string" ? saved.outputDir : null;
   } catch {}
 }
@@ -547,6 +549,7 @@ function syncFormatUi() {
   const format = checkedValue("doc-format");
   $("doc-quality-field").classList.toggle("hidden", format === "png");
   $("doc-one-pdf-card").classList.toggle("hidden", format !== "pdf");
+  $("doc-a4-card").classList.toggle("hidden", format !== "pdf");
 }
 
 function syncSliders() {
@@ -686,7 +689,7 @@ export function bindDocCropEvents() {
       saveSettings();
     }),
   );
-  for (const id of ["doc-size", "doc-one-pdf"]) $(id).addEventListener("change", saveSettings);
+  for (const id of ["doc-size", "doc-one-pdf", "doc-a4"]) $(id).addEventListener("change", saveSettings);
   $("doc-quality").addEventListener("input", syncSliders);
   $("doc-quality").addEventListener("change", saveSettings);
   document.querySelectorAll('input[name="doc-color"]').forEach((el) => el.addEventListener("change", onLookChanged));

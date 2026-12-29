@@ -8,7 +8,9 @@ use crate::processor::transforms::{
     apply_manual_orientation, resize_to_exact, to_rgb24_composited,
 };
 use crate::processor::{bytes_to_data_url, collect_scanned_images, ScannedImageItem};
-use crate::tools::{build_pdf, decode_oriented_srgb, encode_baseline_jpeg_mozjpeg, PdfPageData};
+use crate::tools::{
+    build_pdf, decode_oriented_srgb, encode_baseline_jpeg_mozjpeg, PdfImage, PdfPage,
+};
 use image::{DynamicImage, RgbImage};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -30,6 +32,9 @@ const WHITE: [f32; 3] = [255.0; 3];
 const A4_POINTS: (f64, f64) = (595.28, 841.89);
 /// CCCD, driving licence and bank card: 85.6 x 53.98 mm.
 const CARD_POINTS: (f64, f64) = (153.01, 242.65);
+/// Most printers cannot print closer to the edge than this.
+const SHEET_MARGIN: f64 = 24.0;
+const CARD_GAP: f64 = 24.0;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct Corner {
@@ -84,6 +89,9 @@ pub struct DocExportOptions {
     pub quality: u8,
     /// Longest side of the result in pixels; `None` keeps every pixel of the photo.
     pub max_side: Option<u32>,
+    /// PDF only: put everything on A4 sheets, with cards in their real size sharing a sheet.
+    #[serde(default)]
+    pub a4_sheets: bool,
     pub output_dir: Option<String>,
 }
 
@@ -506,35 +514,166 @@ fn render(crop: &DocCrop, look: &DocLook, max_side: Option<u32>) -> Result<Dynam
     )))
 }
 
-/// A page in the real size of the document when its shape is known, otherwise A4 height.
-fn pdf_page(img: &DynamicImage, quality: u8) -> Result<PdfPageData, String> {
-    let (px_w, px_h) = (img.width(), img.height());
-    let ratio = f64::from(px_w) / f64::from(px_h);
-    let long_ratio = ratio.max(1.0 / ratio);
-    let near = |(short, long): (f64, f64)| (long_ratio / (long / short) - 1.0).abs() < 0.01;
-    let (short, long) = if near(A4_POINTS) {
-        A4_POINTS
-    } else if near(CARD_POINTS) {
-        CARD_POINTS
-    } else {
-        (A4_POINTS.1 / long_ratio, A4_POINTS.1)
+/// A straightened document ready for a PDF, with its size on paper in points.
+struct PaperImage {
+    jpeg_bytes: Vec<u8>,
+    px: (u32, u32),
+    size: (f64, f64),
+    is_card: bool,
+}
+
+impl PaperImage {
+    /// Uses the real size of the document when its shape is known, otherwise A4 height.
+    fn new(img: &DynamicImage, quality: u8) -> Result<Self, String> {
+        let px = (img.width(), img.height());
+        let ratio = f64::from(px.0) / f64::from(px.1);
+        let long_ratio = ratio.max(1.0 / ratio);
+        let near = |(short, long): (f64, f64)| (long_ratio / (long / short) - 1.0).abs() < 0.01;
+        let is_card = near(CARD_POINTS);
+        let (short, long) = if near(A4_POINTS) {
+            A4_POINTS
+        } else if is_card {
+            CARD_POINTS
+        } else {
+            (A4_POINTS.1 / long_ratio, A4_POINTS.1)
+        };
+        Ok(Self {
+            jpeg_bytes: encode_baseline_jpeg_mozjpeg(img, quality)?,
+            px,
+            size: if ratio > 1.0 {
+                (long, short)
+            } else {
+                (short, long)
+            },
+            is_card,
+        })
+    }
+
+    fn placed(self, x: f64, y: f64, size: (f64, f64)) -> PdfImage {
+        PdfImage {
+            jpeg_bytes: self.jpeg_bytes,
+            px_w: self.px.0,
+            px_h: self.px.1,
+            draw_w: size.0,
+            draw_h: size.1,
+            draw_x: x,
+            draw_y: y,
+        }
+    }
+
+    /// A page of exactly the document's size.
+    fn own_page(self) -> PdfPage {
+        let (width, height) = self.size;
+        PdfPage {
+            width,
+            height,
+            images: vec![self.placed(0.0, 0.0, (width, height))],
+        }
+    }
+
+    /// An A4 page for this document alone; anything that is not A4 is fitted inside the margins.
+    fn own_sheet(self) -> PdfPage {
+        let (w, h) = self.size;
+        let (short, long) = A4_POINTS;
+        let (width, height) = if w > h { (long, short) } else { (short, long) };
+        let is_full = (w - width).abs() < 0.01 && (h - height).abs() < 0.01;
+        let scale = if is_full {
+            1.0
+        } else {
+            ((width - 2.0 * SHEET_MARGIN) / w).min((height - 2.0 * SHEET_MARGIN) / h)
+        };
+        let size = (w * scale, h * scale);
+        let image = self.placed((width - size.0) / 2.0, (height - size.1) / 2.0, size);
+        PdfPage {
+            width,
+            height,
+            images: vec![image],
+        }
+    }
+}
+
+/// Bottom left corners for cards sharing one upright A4 sheet, or `None` when they do not fit.
+/// One column while there is room, so both sides of a card lie above each other; then rows.
+fn place_cards(sizes: &[(f64, f64)]) -> Option<Vec<(f64, f64)>> {
+    let (sheet_w, sheet_h) = A4_POINTS;
+    let room = (sheet_w - 2.0 * SHEET_MARGIN, sheet_h - 2.0 * SHEET_MARGIN);
+    let width_of = |row: &[(f64, f64)]| {
+        row.iter().map(|s| s.0).sum::<f64>() + CARD_GAP * (row.len() - 1) as f64
     };
-    let (page_w, page_h) = if ratio > 1.0 {
-        (long, short)
-    } else {
-        (short, long)
+    let height_of = |row: &[(f64, f64)]| row.iter().map(|s| s.1).fold(0.0, f64::max);
+    let total = |rows: &[Vec<(f64, f64)>]| {
+        rows.iter().map(|r| height_of(r)).sum::<f64>() + CARD_GAP * (rows.len() - 1) as f64
     };
-    Ok(PdfPageData {
-        jpeg_bytes: encode_baseline_jpeg_mozjpeg(img, quality)?,
-        px_w,
-        px_h,
-        page_w,
-        page_h,
-        draw_w: page_w,
-        draw_h: page_h,
-        draw_x: 0.0,
-        draw_y: 0.0,
+
+    let mut rows: Vec<Vec<(f64, f64)>> = sizes.iter().map(|s| vec![*s]).collect();
+    if total(&rows) > room.1 {
+        rows = Vec::new();
+        for size in sizes {
+            match rows.last_mut() {
+                Some(row) if width_of(row) + CARD_GAP + size.0 <= room.0 => row.push(*size),
+                _ => rows.push(vec![*size]),
+            }
+        }
+        if total(&rows) > room.1 {
+            return None;
+        }
+    }
+
+    let mut places = Vec::with_capacity(sizes.len());
+    let mut top = (sheet_h + total(&rows)) / 2.0;
+    for row in &rows {
+        let mut x = (sheet_w - width_of(row)) / 2.0;
+        for (w, h) in row {
+            places.push((x, top - h));
+            x += w + CARD_GAP;
+        }
+        top -= height_of(row) + CARD_GAP;
+    }
+    Some(places)
+}
+
+fn card_sheet(cards: Vec<PaperImage>) -> Option<PdfPage> {
+    let sizes: Vec<_> = cards.iter().map(|c| c.size).collect();
+    let places = place_cards(&sizes)?;
+    let (width, height) = A4_POINTS;
+    let images = cards
+        .into_iter()
+        .zip(places)
+        .map(|(card, (x, y))| {
+            let size = card.size;
+            card.placed(x, y, size)
+        })
+        .collect();
+    Some(PdfPage {
+        width,
+        height,
+        images,
     })
+}
+
+/// Keeps the order of the list; cards that follow each other share a sheet while they fit.
+fn lay_out(images: Vec<PaperImage>, a4_sheets: bool) -> Vec<PdfPage> {
+    if !a4_sheets {
+        return images.into_iter().map(PaperImage::own_page).collect();
+    }
+    let mut pages = Vec::new();
+    let mut cards: Vec<PaperImage> = Vec::new();
+    for image in images {
+        let mut sizes: Vec<_> = cards.iter().map(|c| c.size).collect();
+        sizes.push(image.size);
+        if !cards.is_empty() && (!image.is_card || place_cards(&sizes).is_none()) {
+            pages.extend(card_sheet(std::mem::take(&mut cards)));
+        }
+        if image.is_card {
+            cards.push(image);
+        } else {
+            pages.push(image.own_sheet());
+        }
+    }
+    if !cards.is_empty() {
+        pages.extend(card_sheet(cards));
+    }
+    pages
 }
 
 /// Saves next to the photo (in `RustPix_Crop`) or in the chosen folder, always as a new file.
@@ -580,7 +719,13 @@ pub fn save_one(
         ),
         // PNG keeps every pixel, so the quality setting does not apply.
         DocFormat::Png => ("png", encode_png_quant_oxipng(&img, 100, 1, None)?),
-        DocFormat::Pdf => ("pdf", build_pdf(&[pdf_page(&img, quality)?])),
+        DocFormat::Pdf => (
+            "pdf",
+            build_pdf(&lay_out(
+                vec![PaperImage::new(&img, quality)?],
+                options.a4_sheets,
+            )),
+        ),
     };
     let size = (img.width(), img.height());
     save_beside(Path::new(&crop.input_path), options, ext, &bytes, size)
@@ -595,14 +740,14 @@ pub fn save_pdf(
     let first = crops
         .first()
         .ok_or_else(|| "Add at least one document".to_string())?;
-    let mut pages = Vec::with_capacity(crops.len());
+    let mut images = Vec::with_capacity(crops.len());
     for (index, crop) in crops.iter().enumerate() {
         let img = render(crop, look, options.max_side)?;
-        pages.push(pdf_page(&img, options.quality.clamp(1, 100))?);
+        images.push(PaperImage::new(&img, options.quality.clamp(1, 100))?);
         on_page(index + 1);
     }
-    let size = (pages[0].px_w, pages[0].px_h);
-    let bytes = build_pdf(&pages);
+    let size = images[0].px;
+    let bytes = build_pdf(&lay_out(images, options.a4_sheets));
     save_beside(Path::new(&first.input_path), options, "pdf", &bytes, size)
 }
 
@@ -669,6 +814,7 @@ mod tests {
             format,
             quality: 95,
             max_side,
+            a4_sheets: false,
             output_dir: None,
         }
     }
@@ -865,5 +1011,50 @@ mod tests {
             .save(&input)
             .unwrap();
         assert_ne!(cache.preview(&crop, &DocLook::default()).unwrap(), before);
+    }
+
+    fn paper(w: u32, h: u32) -> PaperImage {
+        PaperImage::new(&DynamicImage::new_rgb8(w, h), 80).unwrap()
+    }
+
+    #[test]
+    fn both_sides_of_a_card_share_a_sheet_in_real_size() {
+        let pages = lay_out(vec![paper(856, 540), paper(856, 540)], true);
+        assert_eq!(pages.len(), 1);
+        assert_eq!((pages[0].width, pages[0].height), A4_POINTS);
+        let [front, back] = &pages[0].images[..] else {
+            panic!("expected two cards");
+        };
+        for card in [front, back] {
+            assert_eq!((card.draw_w, card.draw_h), (CARD_POINTS.1, CARD_POINTS.0));
+        }
+        assert_eq!(front.draw_x, back.draw_x);
+        assert!(front.draw_y >= back.draw_y + back.draw_h + CARD_GAP - 0.01);
+    }
+
+    #[test]
+    fn sheets_keep_the_order_and_never_overlap_cards() {
+        let mut list: Vec<_> = (0..11).map(|_| paper(856, 540)).collect();
+        list.push(paper(540, 856));
+        list.push(paper(1000, 1414));
+        list.push(paper(800, 500 * 3));
+        list.push(paper(856, 540));
+        let pages = lay_out(list, true);
+        let counts: Vec<usize> = pages.iter().map(|p| p.images.len()).collect();
+        assert_eq!(counts, [8, 4, 1, 1, 1]);
+        for page in &pages {
+            for (i, a) in page.images.iter().enumerate() {
+                assert!(a.draw_x >= -0.01 && a.draw_x + a.draw_w <= page.width + 0.01);
+                assert!(a.draw_y >= -0.01 && a.draw_y + a.draw_h <= page.height + 0.01);
+                for b in &page.images[i + 1..] {
+                    assert!(
+                        a.draw_x + a.draw_w <= b.draw_x
+                            || b.draw_x + b.draw_w <= a.draw_x
+                            || a.draw_y + a.draw_h <= b.draw_y
+                            || b.draw_y + b.draw_h <= a.draw_y
+                    );
+                }
+            }
+        }
     }
 }

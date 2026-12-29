@@ -550,30 +550,38 @@ pub fn extract_color_palette(
     })
 }
 
-/// One JPEG placed on one PDF page. Lengths are in points (1/72 inch).
-pub(crate) struct PdfPageData {
+/// Lengths are in points (1/72 inch).
+pub(crate) struct PdfPage {
+    pub width: f64,
+    pub height: f64,
+    pub images: Vec<PdfImage>,
+}
+
+/// One JPEG on a page, measured from the bottom left corner of the page.
+pub(crate) struct PdfImage {
     pub jpeg_bytes: Vec<u8>,
     pub px_w: u32,
     pub px_h: u32,
-    pub page_w: f64,
-    pub page_h: f64,
     pub draw_w: f64,
     pub draw_h: f64,
     pub draw_x: f64,
     pub draw_y: f64,
 }
 
-/// Assembles a PDF 1.4 file with one page per entry.
-pub(crate) fn build_pdf(pages: &[PdfPageData]) -> Vec<u8> {
-    // Object numbering:
-    // 1 = Catalog
-    // 2 = Pages
-    // For page i (0..N):
-    //   page_obj = 3 + i * 3
-    //   img_obj  = 4 + i * 3
-    //   cont_obj = 5 + i * 3
-    let page_count = pages.len();
-    let total_objects = 2 + page_count * 3;
+/// Assembles a PDF 1.4 file.
+pub(crate) fn build_pdf(pages: &[PdfPage]) -> Vec<u8> {
+    // Object 1 is the catalog and 2 the page list. Then, for every page: the page itself, its
+    // drawing commands, and its images.
+    let mut next_obj = 3;
+    let page_objs: Vec<usize> = pages
+        .iter()
+        .map(|page| {
+            let obj = next_obj;
+            next_obj += 2 + page.images.len();
+            obj
+        })
+        .collect();
+    let total_objects = next_obj - 1;
     let mut offsets: Vec<usize> = vec![0; total_objects + 1];
 
     let mut pdf = Vec::with_capacity(64 * 1024);
@@ -582,45 +590,34 @@ pub(crate) fn build_pdf(pages: &[PdfPageData]) -> Vec<u8> {
     offsets[1] = pdf.len();
     let _ = write!(pdf, "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-    let kids: Vec<String> = (0..page_count)
-        .map(|i| format!("{} 0 R", 3 + i * 3))
-        .collect();
+    let kids: Vec<String> = page_objs.iter().map(|obj| format!("{obj} 0 R")).collect();
     offsets[2] = pdf.len();
     let _ = write!(
         pdf,
         "2 0 obj\n<< /Type /Pages /Kids [{}] /Count {} >>\nendobj\n",
         kids.join(" "),
-        page_count
+        pages.len()
     );
 
-    for (i, page) in pages.iter().enumerate() {
-        let page_obj = 3 + i * 3;
-        let img_obj = 4 + i * 3;
-        let cont_obj = 5 + i * 3;
-        let img_name = format!("Im{i}");
-
-        let content_stream = format!(
-            "q\n{:.2} 0 0 {:.2} {:.2} {:.2} cm\n/{img_name} Do\nQ\n",
-            page.draw_w, page.draw_h, page.draw_x, page.draw_y
-        );
+    for (page, &page_obj) in pages.iter().zip(&page_objs) {
+        let cont_obj = page_obj + 1;
+        let first_img_obj = page_obj + 2;
+        let mut names = String::new();
+        let mut content_stream = String::new();
+        for (i, img) in page.images.iter().enumerate() {
+            names.push_str(&format!("/Im{i} {} 0 R ", first_img_obj + i));
+            content_stream.push_str(&format!(
+                "q\n{:.2} 0 0 {:.2} {:.2} {:.2} cm\n/Im{i} Do\nQ\n",
+                img.draw_w, img.draw_h, img.draw_x, img.draw_y
+            ));
+        }
 
         offsets[page_obj] = pdf.len();
         let _ = write!(
             pdf,
-            "{page_obj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /XObject << /{img_name} {img_obj} 0 R >> >> /Contents {cont_obj} 0 R >>\nendobj\n",
-            page.page_w, page.page_h
+            "{page_obj} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /XObject << {names}>> >> /Contents {cont_obj} 0 R >>\nendobj\n",
+            page.width, page.height
         );
-
-        offsets[img_obj] = pdf.len();
-        let _ = write!(
-            pdf,
-            "{img_obj} 0 obj\n<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
-            page.px_w,
-            page.px_h,
-            page.jpeg_bytes.len()
-        );
-        pdf.extend_from_slice(&page.jpeg_bytes);
-        pdf.extend_from_slice(b"\nendstream\nendobj\n");
 
         offsets[cont_obj] = pdf.len();
         let _ = write!(
@@ -629,6 +626,20 @@ pub(crate) fn build_pdf(pages: &[PdfPageData]) -> Vec<u8> {
             content_stream.len(),
             content_stream
         );
+
+        for (i, img) in page.images.iter().enumerate() {
+            let img_obj = first_img_obj + i;
+            offsets[img_obj] = pdf.len();
+            let _ = write!(
+                pdf,
+                "{img_obj} 0 obj\n<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+                img.px_w,
+                img.px_h,
+                img.jpeg_bytes.len()
+            );
+            pdf.extend_from_slice(&img.jpeg_bytes);
+            pdf.extend_from_slice(b"\nendstream\nendobj\n");
+        }
     }
 
     let xref_offset = pdf.len();
@@ -688,16 +699,18 @@ pub fn images_to_pdf(
             (img_pt_w, img_pt_h, img_pt_w, img_pt_h, 0.0, 0.0)
         };
 
-        pages.push(PdfPageData {
-            jpeg_bytes,
-            px_w,
-            px_h,
-            page_w,
-            page_h,
-            draw_w,
-            draw_h,
-            draw_x,
-            draw_y,
+        pages.push(PdfPage {
+            width: page_w,
+            height: page_h,
+            images: vec![PdfImage {
+                jpeg_bytes,
+                px_w,
+                px_h,
+                draw_w,
+                draw_h,
+                draw_x,
+                draw_y,
+            }],
         });
     }
 
