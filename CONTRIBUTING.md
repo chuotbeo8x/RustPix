@@ -26,6 +26,7 @@ By submitting a Pull Request or contribution to this repository, you agree that 
    ```powershell
    node scripts/check-frontend.mjs
    node scripts/test-doc-detect.mjs
+   node scripts/test-ratio-groups.mjs
    ```
 5. Build release binary and package Portable ZIP:
    ```powershell

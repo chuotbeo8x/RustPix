@@ -26,7 +26,7 @@ use transforms::{
     crop_to_aspect, resize_with_bounds,
 };
 
-pub use metadata::inspect_image_metadata;
+pub use metadata::{inspect_image_metadata, read_display_dimensions};
 pub use paths::{
     collect_scanned_images, is_excluded_output_dir_name, is_same_or_inside, is_supported_image,
     normalize_compare_path, sanitize_rel_dir, write_file_atomic, OutputPathAllocator,

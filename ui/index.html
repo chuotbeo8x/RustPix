@@ -125,6 +125,22 @@
             </div>
           </div>
 
+          <!-- Aspect ratio filter, shown when the list holds more than one ratio -->
+          <div id="ratio-filter" class="ratio-filter hidden" role="group" aria-labelledby="ratio-filter-label">
+            <span id="ratio-filter-label" class="text-xs-secondary shrink-0" data-i18n="ratio.label">Tỷ lệ</span>
+            <div class="filter-pills">
+              <button type="button" class="filter-pill hidden" data-ratio="1:1" aria-pressed="false">1:1 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="4:3" aria-pressed="false">4:3 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="3:2" aria-pressed="false">3:2 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="16:9" aria-pressed="false">16:9 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="3:4" aria-pressed="false">3:4 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="2:3" aria-pressed="false">2:3 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="4:5" aria-pressed="false">4:5 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="9:16" aria-pressed="false">9:16 (<span data-ratio-count>0</span>)</button>
+              <button type="button" class="filter-pill hidden" data-ratio="other" aria-pressed="false"><span data-i18n="ratio.other">Khác</span> (<span data-ratio-count>0</span>)</button>
+            </div>
+          </div>
+
           <!-- Pinned Live Sample Preview Banner -->
           <div id="sample-preview-card" class="sample-preview-banner hidden">
             <div class="sample-preview-left">

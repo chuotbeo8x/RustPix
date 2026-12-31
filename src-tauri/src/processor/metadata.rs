@@ -5,6 +5,7 @@ use crate::processor::{
 };
 use crate::xml_reader::XmlReader;
 use exif::{In, Reader as ExifReader, Tag};
+use image::{ImageDecoder, ImageReader};
 use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use std::fs;
@@ -59,9 +60,11 @@ fn parse_svg_len_attr(val: &str) -> Option<u32> {
 
 /// Extracts nominal `(width, height)` from SVG `viewBox` or `width`/`height` attributes, falling back to `(800, 600)`.
 pub fn parse_svg_dimensions(bytes: &[u8]) -> (u32, u32) {
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return (800, 600);
-    };
+    declared_svg_dimensions(bytes).unwrap_or((800, 600))
+}
+
+fn declared_svg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    let text = std::str::from_utf8(bytes).ok()?;
     let mut reader = XmlReader::new(text);
     loop {
         match reader.read_event() {
@@ -101,19 +104,50 @@ pub fn parse_svg_dimensions(bytes: &[u8]) -> (u32, u32) {
                     }
 
                     if let (Some(w), Some(h)) = (attr_w, attr_h) {
-                        return (w, h);
+                        return Some((w, h));
                     }
-                    if let Some((w, h)) = vb_dims {
-                        return (w, h);
-                    }
-                    break;
+                    return vb_dims;
                 }
             }
-            Ok(Event::Eof) | Err(_) => break,
+            Ok(Event::Eof) | Err(_) => return None,
             _ => {}
         }
     }
-    (800, 600)
+}
+
+/// Upright `(width, height)` of an image file, read without decoding its pixels.
+/// `None` when the file cannot be read or does not declare a size.
+pub fn read_display_dimensions(path: &Path) -> Option<(u32, u32)> {
+    let bytes = fs::read(path).ok()?;
+    let (w, h, decoder_orientation) = match detect_source_format(&bytes, Some(path)) {
+        DetectedFormat::Svg => return declared_svg_dimensions(&bytes),
+        // The size declared by a HEIC file already includes its rotation.
+        DetectedFormat::Heic => {
+            let meta = heif_oxide::read_metadata(&bytes).ok()?;
+            return Some((meta.width, meta.height));
+        }
+        DetectedFormat::Avif => {
+            let (w, h) = avif_dec::probe_avif_dimensions(&bytes).ok()?;
+            (w, h, None)
+        }
+        _ => {
+            let mut decoder = ImageReader::new(Cursor::new(&bytes))
+                .with_guessed_format()
+                .ok()?
+                .into_decoder()
+                .ok()?;
+            let (w, h) = decoder.dimensions();
+            (w, h, decoder.orientation().ok())
+        }
+    };
+    let orientation = read_exif_orientation(&bytes)
+        .or_else(|| decoder_orientation.map(|o| u32::from(o.to_exif())));
+    // EXIF orientations 5 to 8 turn the picture on its side.
+    Some(if matches!(orientation, Some(5..=8)) {
+        (h, w)
+    } else {
+        (w, h)
+    })
 }
 
 /// Inspects metadata and EXIF tags for display in the inspector modal.
@@ -224,4 +258,74 @@ pub fn inspect_image_metadata(path: &Path) -> Result<ImageMetadataInfo, String> 
         copyright,
         tags,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::processor::encoders::{encode_avif, encode_jpeg_mozjpeg};
+    use image::{DynamicImage, ImageFormat, RgbImage};
+
+    fn read(dir: &Path, name: &str, bytes: &[u8]) -> Option<(u32, u32)> {
+        let path = dir.join(name);
+        fs::write(&path, bytes).unwrap();
+        read_display_dimensions(&path)
+    }
+
+    /// Inserts an EXIF block holding only the Orientation tag after the JPEG start marker.
+    fn with_orientation(jpeg: &[u8], orientation: u8) -> Vec<u8> {
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1, 0, 34]);
+        out.extend_from_slice(b"Exif\0\0MM\0*\0\0\0\x08\0\x01");
+        out.extend_from_slice(&[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0]);
+        out.extend_from_slice(&[0, 0, 0, 0]);
+        out.extend_from_slice(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn display_dimensions_follow_rotation_and_format() {
+        let dir = std::env::temp_dir().join(format!("rustpix_dims_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let img = DynamicImage::ImageRgb8(RgbImage::new(64, 36));
+
+        let jpeg = encode_jpeg_mozjpeg(&img, 80, [255, 255, 255], None).unwrap();
+        assert_eq!(read(&dir, "a.jpg", &jpeg), Some((64, 36)));
+        for (orientation, expected) in [(1, (64, 36)), (3, (64, 36)), (6, (36, 64)), (8, (36, 64))]
+        {
+            let rotated = with_orientation(&jpeg, orientation);
+            assert_eq!(read(&dir, "r.jpg", &rotated), Some(expected));
+            // The compressor must agree, or a photo would change group once compressed.
+            let done = crate::processor::optimize_bytes_in_memory(
+                &rotated,
+                None,
+                &crate::config::AppConfig::default(),
+            )
+            .unwrap();
+            assert_eq!((done.orig_width, done.orig_height), expected);
+        }
+
+        for (name, format) in [
+            ("a.png", ImageFormat::Png),
+            ("a.webp", ImageFormat::WebP),
+            ("a.gif", ImageFormat::Gif),
+            ("a.bmp", ImageFormat::Bmp),
+            ("a.tiff", ImageFormat::Tiff),
+        ] {
+            let mut bytes = Cursor::new(Vec::new());
+            img.write_to(&mut bytes, format).unwrap();
+            assert_eq!(read(&dir, name, bytes.get_ref()), Some((64, 36)), "{name}");
+        }
+        let avif = encode_avif(&img, 60, false).unwrap();
+        assert_eq!(read(&dir, "a.avif", &avif), Some((64, 36)));
+        assert_eq!(
+            read(&dir, "a.svg", br#"<svg viewBox="0 0 16 9"/>"#),
+            Some((16, 9))
+        );
+
+        assert_eq!(read(&dir, "nosize.svg", b"<svg/>"), None);
+        assert_eq!(read(&dir, "broken.jpg", b"not an image"), None);
+        assert_eq!(read_display_dimensions(&dir.join("missing.jpg")), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

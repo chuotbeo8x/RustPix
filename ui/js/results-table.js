@@ -1,4 +1,5 @@
 import { els, appState, t, formatBytes, escapeHtml, parentDirOf, showToast, invoke } from "./state.js";
+import { countRatios, filterByRatio } from "./ratio-groups.js";
 
 const rowElements = new Map();
 let renderRafId = null;
@@ -88,7 +89,9 @@ function renderRowContent(tr, item) {
     savedHtml = `<span class="tabular-nums fw-700 ${cls}">${pct.toFixed(1)}%</span>`;
   }
 
-  const dimsTxt = !isQueued && res.status !== "error" ? buildDimsText(res) : "";
+  let dimsTxt = "";
+  if (isQueued) dimsTxt = item.dims ? item.dims.join("×") : "";
+  else if (res.status !== "error") dimsTxt = buildDimsText(res);
   const dimsHtml = dimsTxt ? `<span class="dim-chip">${escapeHtml(dimsTxt)}</span>` : "";
 
   const metaPills =
@@ -141,6 +144,29 @@ function renderRowContent(tr, item) {
   `;
 }
 
+/** Items the ratio filter lets through: the ones shown, counted and compressed. */
+export function itemsInScope() {
+  return filterByRatio(appState.resultItems, appState.selectedRatios);
+}
+
+function renderRatioFilter() {
+  const counts = countRatios(appState.resultItems);
+  for (const id of appState.selectedRatios) {
+    if (!counts.has(id)) appState.selectedRatios.delete(id);
+  }
+  // With a single ratio there is nothing to choose between.
+  const isUseful = counts.size > 1 || appState.selectedRatios.size > 0;
+  els.ratioFilter?.classList.toggle("hidden", !isUseful);
+  els.ratioFilter?.querySelectorAll("[data-ratio]").forEach((btn) => {
+    const id = btn.dataset.ratio;
+    const isSelected = appState.selectedRatios.has(id);
+    btn.classList.toggle("hidden", !counts.has(id));
+    btn.classList.toggle("active", isSelected);
+    btn.setAttribute("aria-pressed", String(isSelected));
+    btn.querySelector("[data-ratio-count]").textContent = String(counts.get(id) || 0);
+  });
+}
+
 export function updateResultCountersAndFooter(onQueuedCountChange) {
   let queuedCount = 0;
   let okCount = 0;
@@ -150,7 +176,8 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
   let totalNew = 0;
   let queuedOrig = 0;
 
-  for (const item of appState.resultItems) {
+  const scoped = itemsInScope();
+  for (const item of scoped) {
     const r = item.res;
     if (r.status === "queued") {
       queuedCount += 1;
@@ -169,7 +196,7 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
   els.stageEmpty?.classList.toggle("hidden", hasItems);
   els.stagePopulated?.classList.toggle("hidden", !hasItems);
 
-  if (els.countAll) els.countAll.textContent = String(appState.resultItems.length);
+  if (els.countAll) els.countAll.textContent = String(scoped.length);
   if (els.countQueued) els.countQueued.textContent = String(queuedCount);
   if (els.countOk) els.countOk.textContent = String(okCount);
   if (els.countKept) els.countKept.textContent = String(keptCount);
@@ -179,12 +206,18 @@ export function updateResultCountersAndFooter(onQueuedCountChange) {
     els.btnRetryFailed.classList.toggle("hidden", errCount === 0 || appState.isProcessing);
   }
 
-  const hasReoptimizable =
-    queuedCount === 0 &&
-    appState.resultItems.some(
-      (x) => x.res.status !== "queued" && x.res.input_path && x.sourceTag !== "clipboard",
-    );
-  els.btnReoptimize?.classList.toggle("hidden", !hasReoptimizable);
+  const reoptimizable = new Set(
+    scoped
+      .filter((x) => x.res.input_path && x.sourceTag !== "clipboard")
+      .map((x) => x.res.input_path),
+  );
+  if (els.btnReoptimize) {
+    els.btnReoptimize.classList.toggle("hidden", queuedCount > 0 || reoptimizable.size === 0);
+    els.btnReoptimize.textContent =
+      appState.selectedRatios.size > 0
+        ? t("tbl.reoptimizeCount", { count: reoptimizable.size })
+        : t("tbl.reoptimize");
+  }
 
   const hasValidOutput = appState.resultItems.some(
     (x) => x.res.status !== "queued" && x.res.status !== "error" && x.res.output_path,
@@ -226,10 +259,11 @@ function updateSortIndicators() {
 export function renderResultsTable(onQueuedCountChange) {
   if (!els.resultsBody) return;
   updateSortIndicators();
+  renderRatioFilter();
   updateResultCountersAndFooter(onQueuedCountChange);
 
   const q = (appState.searchQuery || "").trim().toLowerCase();
-  const filtered = appState.resultItems.filter((item) => {
+  const filtered = itemsInScope().filter((item) => {
     if (q) {
       const hay = `${item.res.file_name || ""} ${item.res.output_format || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -365,7 +399,7 @@ export function bindResultsTableEvents({
       rowElements.get(key)?.remove();
       rowElements.delete(key);
       if (appState.samplePreviewPath === res.input_path) {
-        const nextQueued = appState.resultItems.find(
+        const nextQueued = itemsInScope().find(
           (x) => x.res.status === "queued" && x.res.input_path,
         );
         onSelectQueuedPreview?.(nextQueued ? nextQueued.res.input_path : null, true);
@@ -462,6 +496,20 @@ export function bindResultsTableEvents({
       });
       renderResultsTable(onQueuedCountChange);
     });
+  });
+
+  els.ratioFilter?.addEventListener("click", (e) => {
+    const id = e.target.closest("[data-ratio]")?.dataset.ratio;
+    if (!id) return;
+    if (!appState.selectedRatios.delete(id)) appState.selectedRatios.add(id);
+
+    // Keep the preview on an image that is about to be compressed.
+    const queued = itemsInScope().filter((x) => x.res.status === "queued" && x.res.input_path);
+    const isPreviewShown = queued.some((x) => x.res.input_path === appState.samplePreviewPath);
+    if (!appState.isProcessing && queued.length > 0 && !isPreviewShown) {
+      onSelectQueuedPreview?.(queued[0].res.input_path, true);
+    }
+    renderResultsTable(onQueuedCountChange);
   });
 
   els.resultsSearch?.addEventListener("input", () => {

@@ -4,6 +4,9 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ## Unreleased
 
+### Added
+- Filter the image list by aspect ratio (1:1, 4:3, 16:9 and more). Only the images shown for the chosen ratios are compressed.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
