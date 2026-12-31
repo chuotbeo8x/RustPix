@@ -4,7 +4,7 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ## Unreleased
 
-## 0.3.0 - 2026-12-30
+## 0.3.0 - 2026-12-31
 
 ### Added
 - macOS app for Apple silicon and Intel (macOS 11 or later).
