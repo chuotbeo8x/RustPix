@@ -565,12 +565,6 @@ function renderOutputDir() {
   $("btn-doc-clear-dir").classList.toggle("hidden", !outputDir);
 }
 
-/** The document tab is on screen, so dropped photos belong here. */
-export function isDocCropOpen() {
-  const panel = document.querySelector('[data-tool-panel="docs"]');
-  return !$("view-tools").classList.contains("hidden") && !panel.classList.contains("hidden");
-}
-
 export function setDocDragging(active) {
   $("doc-drop").classList.toggle("drag-active", active);
 }

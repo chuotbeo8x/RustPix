@@ -13,78 +13,103 @@ import {
   listen,
 } from "./state.js";
 
-const TOOL_TAB_DESC_KEYS = {
-  web: "tools.nav.webDesc",
-  docs: "tools.nav.docsDesc",
-  svg: "tools.nav.svgDesc",
-  privacy: "tools.nav.privacyDesc",
-  design: "tools.nav.designDesc",
-  compose: "tools.nav.composeDesc",
-  ai: "tools.nav.aiDesc",
+/** Tools that open on their own page and take dropped images. */
+const DROP_TOOLS = {
+  pdf: { button: "btnImagesToPdf", many: true },
+  collage: { button: "btnCreateCollage", many: true },
+  aiBg: { button: "btnAiRemoveBg", model: "u2netp" },
+  aiUp: { button: "btnAiUpscale", model: "realesrgan-x4v3" },
+  social: { button: "btnGenSocial" },
+  exif: { button: "btnPickExifFile" },
+  strip: { button: "btnStripMetadata" },
+  favicon: { button: "btnGenFavicon" },
+  embed: { button: "btnGenEmbed" },
+  palette: { button: "btnExtractPalette" },
 };
+
+/** Same list as the "Images" filter of the pick_files dialog. */
+const IMAGE_FILE = /\.(jpe?g|png|webp|avif|hei[cf]|bmp|tiff?|gif|svg)$/i;
 
 const AI_FALLBACK_SPECS = {
   u2netp: { id: "u2netp", name: "U2Netp (Background Removal)", approx_mb: 4.7, license: "Apache-2.0", filename: "u2netp.onnx", installed: false, size_bytes: 0 },
   "realesrgan-x4v3": { id: "realesrgan-x4v3", name: "Real-ESRGAN General x4v3 (Upscale)", approx_mb: 4.8, license: "BSD-3-Clause", filename: "realesr-general-x4v3.onnx", installed: false, size_bytes: 0 },
 };
 
-let currentToolsTab = "web";
+let openTool = null;
+let droppedPaths = null;
 
-function resolveToolsTabDescText(tabId) {
-  switch (tabId) {
-    case "docs":
-      return t("tools.nav.docsDesc");
-    case "svg":
-      return t("tools.nav.svgDesc");
-    case "privacy":
-      return t("tools.nav.privacyDesc");
-    case "design":
-      return t("tools.nav.designDesc");
-    case "compose":
-      return t("tools.nav.composeDesc");
-    case "ai":
-      return t("tools.nav.aiDesc");
-    default:
-      return t("tools.nav.webDesc");
+const toolPanels = () => Array.from(document.querySelectorAll("[data-tool-panel]"));
+
+export function refreshToolsHeader() {
+  if (!openTool) return;
+  for (const part of ["title", "desc"]) {
+    document.getElementById(`tools-bar-${part}`).textContent = t(`tools.${openTool}.${part}`);
   }
 }
 
-export function refreshToolsTabDesc() {
-  const descEl = document.getElementById("tools-subpage-desc");
-  const key = TOOL_TAB_DESC_KEYS[currentToolsTab] || TOOL_TAB_DESC_KEYS.web;
-  if (descEl) {
-    descEl.setAttribute("data-i18n", key);
-    descEl.textContent = resolveToolsTabDescText(currentToolsTab);
-  }
-}
-
-export function setActiveToolsTab(tabId, persist = true) {
-  const tabs = Array.from(document.querySelectorAll(".tools-subtab[data-tool-tab]"));
-  const panels = Array.from(document.querySelectorAll(".tools-subpage[data-tool-panel]"));
-  if (tabs.length === 0 || panels.length === 0) return;
-
-  const valid = Object.prototype.hasOwnProperty.call(TOOL_TAB_DESC_KEYS, tabId) ? tabId : "web";
-  currentToolsTab = valid;
-
-  tabs.forEach((btn) => {
-    const active = btn.dataset.toolTab === valid;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-selected", active ? "true" : "false");
-  });
-
+/** Shows one tool, or the list of tools when `toolId` is null. */
+export function showTool(toolId) {
+  const previous = openTool;
+  openTool = toolId;
+  const panels = toolPanels();
+  const active = panels.find((panel) => panel.dataset.toolPanel === toolId);
   panels.forEach((panel) => {
-    panel.classList.toggle("hidden", panel.dataset.toolPanel !== valid);
+    panel.classList.remove("drag-active");
+    panel.classList.toggle("hidden", panel !== active);
   });
+  document.getElementById("tools-home").classList.toggle("hidden", Boolean(active));
+  document.getElementById("tools-bar").classList.toggle("hidden", !active);
+  document
+    .querySelector(".tools-shell")
+    .classList.toggle("is-narrow", Boolean(active?.classList.contains("tool-single")));
+  refreshToolsHeader();
+  document.getElementById("view-tools").scrollTop = 0;
 
-  refreshToolsTabDesc();
-  if (persist) {
-    try {
-      localStorage.setItem("rustpix_tools_tab", valid);
-    } catch {}
+  if (active) {
+    document.getElementById("btn-tools-back").focus({ preventScroll: true });
+    window.RustPixUI?.syncAllSelects?.();
+    updateAllSliderFills();
+  } else if (previous) {
+    document.querySelector(`[data-tool-open="${previous}"]`)?.focus();
   }
+}
 
-  window.RustPixUI?.syncAllSelects?.();
-  updateAllSliderFills();
+/** The tool on screen, or null on the list and in other views. */
+export function getVisibleTool() {
+  return document.getElementById("view-tools").classList.contains("hidden") ? null : openTool;
+}
+
+export function setToolDragging(active) {
+  toolPanels().forEach((panel) => {
+    panel.classList.toggle("drag-active", active && panel.dataset.toolPanel === openTool);
+  });
+}
+
+/** Runs the open tool on dropped files, as if they were picked in its dialog. */
+export function dropOnTool(paths) {
+  const tool = DROP_TOOLS[openTool];
+  const images = (paths || []).filter((path) => IMAGE_FILE.test(path));
+  if (!tool) return;
+  if (images.length === 0) {
+    showToast(t("tools.dropNone"), "info");
+    return;
+  }
+  const button = els[tool.button];
+  if (button.disabled) {
+    const missing =
+      tool.model && !(appState.aiModelsStatus || []).some((m) => m.id === tool.model && m.installed);
+    showToast(missing ? t("tools.dropNeedModel") : t("tools.dropBusy"), "info");
+    return;
+  }
+  if (!tool.many && images.length > 1) showToast(t("tools.dropFirst"), "info");
+  // The click handler reads this before its first pause.
+  droppedPaths = images;
+  button.click();
+  droppedPaths = null;
+}
+
+async function chooseFiles(title) {
+  return droppedPaths || invoke("pick_files", { title });
 }
 
 export function refreshFaviconDirLabel() {
@@ -149,29 +174,18 @@ export async function refreshAiModelsStatus() {
 export function bindToolsEvents({ openExifModal }) {
   refreshFaviconDirLabel();
 
-  const subTabs = Array.from(document.querySelectorAll(".tools-subtab[data-tool-tab]"));
-  subTabs.forEach((btn, idx) => {
-    btn.addEventListener("click", () => {
-      setActiveToolsTab(btn.dataset.toolTab || "web", true);
-    });
-    btn.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      e.preventDefault();
-      const nextIdx =
-        e.key === "ArrowRight"
-          ? (idx + 1) % subTabs.length
-          : (idx - 1 + subTabs.length) % subTabs.length;
-      const target = subTabs[nextIdx];
-      setActiveToolsTab(target.dataset.toolTab || "web", true);
-      target.focus();
-    });
+  document.querySelectorAll("[data-tool-open]").forEach((row) => {
+    row.addEventListener("click", () => showTool(row.dataset.toolOpen));
   });
-
-  let savedToolTab = "web";
-  try {
-    savedToolTab = localStorage.getItem("rustpix_tools_tab") || "web";
-  } catch {}
-  setActiveToolsTab(savedToolTab, false);
+  document.getElementById("btn-tools-back").addEventListener("click", () => showTool(null));
+  // Pressing "Tools" again goes back to the list. Capture runs before the view switch.
+  document.querySelector('.rp-tab-btn[data-view="tools"]')?.addEventListener(
+    "click",
+    () => {
+      if (getVisibleTool()) showTool(null);
+    },
+    true,
+  );
 
   els.favThemePicker?.addEventListener("input", () => {
     const hex = normalizeHexInput(els.favThemePicker.value);
@@ -205,7 +219,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnGenFavicon?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.faviconTitle") });
+      const files = await chooseFiles(t("picker.faviconTitle"));
       if (!files || files.length === 0) return;
 
       const srcPath = files[0];
@@ -272,7 +286,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnPickExifFile?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.exifTitle") });
+      const files = await chooseFiles(t("picker.exifTitle"));
       if (!files || files.length === 0) return;
       await openExifModal?.(files[0]);
     } catch (err) {
@@ -284,7 +298,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnStripMetadata?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.stripTitle") });
+      const files = await chooseFiles(t("picker.stripTitle"));
       if (!files || files.length === 0) return;
       const srcPath = files[0];
       const srcName = srcPath.split(/[/\\]/).pop() || srcPath;
@@ -349,7 +363,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnExtractPalette?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.paletteTitle") });
+      const files = await chooseFiles(t("picker.paletteTitle"));
       if (!files || files.length === 0) return;
       els.btnExtractPalette.disabled = true;
       els.btnExtractPalette.textContent = t("tools.palette.working");
@@ -415,7 +429,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnImagesToPdf?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.pdfImagesTitle") });
+      const files = await chooseFiles(t("picker.pdfImagesTitle"));
       if (!files || files.length === 0) return;
 
       els.btnImagesToPdf.disabled = true;
@@ -465,7 +479,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnGenEmbed?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.embedTitle") });
+      const files = await chooseFiles(t("picker.embedTitle"));
       if (!files || files.length === 0) return;
 
       els.btnGenEmbed.disabled = true;
@@ -550,7 +564,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnGenSocial?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.socialTitle") });
+      const files = await chooseFiles(t("picker.socialTitle"));
       if (!files || files.length === 0) return;
       const srcPath = files[0];
       const srcName = srcPath.split(/[/\\]/).pop() || srcPath;
@@ -639,7 +653,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnCreateCollage?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.collageImagesTitle") });
+      const files = await chooseFiles(t("picker.collageImagesTitle"));
       if (!files || files.length === 0) return;
 
       els.btnCreateCollage.disabled = true;
@@ -810,7 +824,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnAiRemoveBg?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.aiBgInputTitle") });
+      const files = await chooseFiles(t("picker.aiBgInputTitle"));
       if (!files || files.length === 0) return;
 
       els.btnAiRemoveBg.disabled = true;
@@ -858,7 +872,7 @@ export function bindToolsEvents({ openExifModal }) {
   els.btnAiUpscale?.addEventListener("click", async () => {
     if (!invoke) return;
     try {
-      const files = await invoke("pick_files", { title: t("picker.aiUpInputTitle") });
+      const files = await chooseFiles(t("picker.aiUpInputTitle"));
       if (!files || files.length === 0) return;
 
       els.btnAiUpscale.disabled = true;

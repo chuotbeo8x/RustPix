@@ -9,10 +9,10 @@ RustPix connects to the internet only when you ask it to:
 | What you do | Where it connects |
 | ----------- | ----------------- |
 | Press **Check for updates** in Settings | `api.github.com` |
-| Download the background removal model in AI Studio | `github.com` |
-| Download the upscaling model in AI Studio | `huggingface.co` |
+| Download the model for Remove background | `github.com` |
+| Download the model for Enlarge image | `huggingface.co` |
 
-These sites see your IP address, as with any download. RustPix sends them no images or settings. Once a model is downloaded, AI Studio works offline.
+These sites see your IP address, as with any download. RustPix sends them no images or settings. Once a model is downloaded, the tool works offline.
 
 The optional **Local HTTP API** is off by default. When you turn it on, it accepts connections from your own computer only, unless you start it from the command line with `--allow-lan`.
 

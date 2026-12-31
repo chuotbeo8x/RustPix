@@ -2,6 +2,7 @@
 
 | Ngày | Quyết định | Lý do | Phương án đã loại |
 |---|---|---|---|
+| 2026-12-31 | Công cụ mở ra trang danh sách 12 công cụ theo 4 nhóm, mỗi công cụ một trang riêng | Chuột thấy phần này lộn xộn và chọn cách này. Thấy tên mọi công cụ ngay, thêm công cụ mới không làm chật giao diện | Cột danh sách bên trái (Cắt giấy tờ và Làm sạch SVG bị hẹp chỗ); gộp còn 4 tab (tên công cụ vẫn bị giấu) |
 | 2026-12-29 | Cắt giấy tờ: OpenCV.js tìm bốn góc trong luồng riêng, phần Rust nắn thẳng và lưu ảnh ([đặc tả](features/cat-giay-to.md)) | Giao diện không đứng, ảnh gốc 12 MP không phải đi qua giao diện, dùng lại phần mở ảnh và tạo PDF đang có | Làm hết trong giao diện (nặng, dễ mất độ phân giải); thư viện OpenCV cho Rust (khó đóng gói, file nặng) |
 | 2026-12-29 | Tự tạo bản OpenCV.js 2,4 MB chỉ gồm các hàm cần dùng | Bản dựng sẵn nặng khoảng 10 MB và cần quyền chạy mã động mà app đang chặn | Bản dựng sẵn từ opencv.org hoặc npm |
 | 2026-12-29 | Thà hỏi lại còn hơn tự cắt sai | Nếu có hai viền gần như rõ ngang nhau thì app chờ người dùng xem lại. Khoảng một trong năm ảnh dựng bị hỏi lại, đổi lại không còn ca tự cắt sai | Luôn lấy viền điểm cao nhất (sai khoảng 3%) |

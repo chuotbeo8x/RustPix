@@ -403,6 +403,11 @@ export function refreshSvgCleanUi() {
   render();
 }
 
+/** Adds files or folders dropped on the tool. */
+export function addSvgPaths(paths) {
+  return guarded(() => addPaths(paths))();
+}
+
 export function bindSvgCleanEvents() {
   loadSettings();
   refreshSvgCleanUi();

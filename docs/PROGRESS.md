@@ -10,6 +10,7 @@
 - Gộp nhiều icon thành một file, xuất SVG ra PNG/WebP (khi công cụ được dùng nhiều).
 
 ## Đã xong
+- 2026-12-31: Sắp xếp lại phần Công cụ thành trang danh sách, sửa kéo thả để ảnh vào đúng công cụ đang mở.
 - 2026-12-30: Kiểm tra lại xoá nền với model thật trên 3 ảnh. Trang phát hành lấy ghi chú từ CHANGELOG (`scripts/release-notes.sh`).
 - 2026-12-29: Công cụ Cắt giấy tờ: tìm bốn góc, nắn thẳng, tự xoay, chỉnh góc bằng tay, lưu JPG/PNG/PDF hàng loạt.
 - 2026-12-28: Nâng thư viện (`tract-onnx`, `oxipng`, `walkdir`, `base64`, `sha2`). Sửa lỗi xoá nền AI không nạp được model.

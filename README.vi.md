@@ -32,7 +32,7 @@ Bản phát hành không được ký số, nên Windows SmartScreen có thể c
 - **Đa định dạng & Tối ưu sâu**:
   - **JPEG** (`mozjpeg`), **PNG** (`imagequant` + `oxipng`), **WebP** (`webp`), **AVIF** (`ravif` + giải mã thuần Rust `rav1d`/`avif-parse`), **HEIC/HEIF** (`heif-oxide`), **GIF động** (`gif`), **SVG** (`quick-xml` lọc XSS), **BMP/TIFF**.
   - Tự xoay EXIF (`kamadak-exif`), chuẩn hóa ICC $\rightarrow$ **sRGB** (`lcms2`), tự cắt viền (**Auto-Trim**), cắt tỷ lệ (**Crop**), nén theo **Quality / DSSIM / Max KB**, xuất **srcset**, **Favicon**, **Watermark**.
-- **AI Studio (tuỳ chọn)**: Xoá phông nền (U2Netp) và phóng to 2x/4x (Real-ESRGAN) chạy bằng CPU trên máy bạn. Mỗi model khoảng 5 MB, chỉ tải khi bạn bấm Tải, sau đó dùng được khi không có mạng.
+- **Xóa phông nền và Phóng to ảnh (tuỳ chọn)**: U2Netp và Real-ESRGAN 2x/4x, chạy bằng CPU trên máy bạn. Mỗi model khoảng 5 MB, chỉ tải khi bạn bấm Tải, sau đó dùng được khi không có mạng.
 - **Tự động hóa độc lập luồng**: **Clipboard (`Ctrl+V`)**, **Watch Folder (`notify`)** cho phép ghim Preset & thư mục xuất riêng, **Local HTTP API (`tiny_http`)** bảo vệ bằng **Bearer Token** (hỗ trợ `default_preset_id`, tham số tắt nhanh `watermark=0`, `auto_trim=0`, `crop=none`, `dssim=0`, `target_kb=0`, opt-in `/optimize-paths`), **System Tray**, **Single-Instance**, **Menu chuột phải Windows Explorer (HKCU)** và **CLI (`clap`)** hỗ trợ `--clean` và `--no-*` (kèm khóa đường dẫn toàn tiến trình chống xung đột ghi file).
 
 ## Tự Build & Đóng gói từ mã nguồn

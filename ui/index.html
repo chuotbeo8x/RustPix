@@ -681,174 +681,153 @@
     </main>
 
     <!-- =================================================================
-         VIEW 3: STANDALONE TOOLS (Categorized Sub-Pages · 2 Tools / Page)
+         VIEW 3: STANDALONE TOOLS (List of Tools · One Page per Tool)
          ================================================================= -->
     <main id="view-tools" class="view-panel studio-scroll-view custom-scrollbar hidden">
       <div class="tools-shell">
-        <div class="tools-subnav-wrap">
-          <div class="tools-subnav" role="tablist" data-i18n-aria="tools.nav.aria" aria-label="Nhóm công cụ">
-            <button type="button" class="tools-subtab active" role="tab" data-tool-tab="web" aria-selected="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18" />
-              </svg>
-              <span data-i18n="tools.nav.web">Web &amp; Dev</span>
-              <span class="tools-subtab-count tabular-nums">2</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="docs" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 9h8M8 12h8M8 15h5" />
-              </svg>
-              <span data-i18n="tools.nav.docs">Giấy tờ</span>
-              <span class="tools-subtab-count tabular-nums">1</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="svg" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 19C5 9 19 15 19 5M3 17h4v4H3zM17 3h4v4h-4z" />
-              </svg>
-              <span data-i18n="tools.nav.svg">SVG</span>
-              <span class="tools-subtab-count tabular-nums">1</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="privacy" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4z" />
-              </svg>
-              <span data-i18n="tools.nav.privacy">Bảo mật &amp; Metadata</span>
-              <span class="tools-subtab-count tabular-nums">2</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="design" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 000 18h1.5a2.5 2.5 0 002.4-3.2c-.3-1 .4-1.8 1.4-1.8H19a3 3 0 002-5.2A9 9 0 0012 3z" />
-              </svg>
-              <span data-i18n="tools.nav.design">Thiết kế &amp; Social</span>
-              <span class="tools-subtab-count tabular-nums">2</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="compose" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <rect x="3" y="3" width="8" height="8" rx="1.5" />
-                <rect x="13" y="3" width="8" height="8" rx="1.5" />
-                <rect x="3" y="13" width="8" height="8" rx="1.5" />
-                <rect x="13" y="13" width="8" height="8" rx="1.5" />
-              </svg>
-              <span data-i18n="tools.nav.compose">Đóng gói &amp; Ghép ảnh</span>
-              <span class="tools-subtab-count tabular-nums">2</span>
-            </button>
-            <button type="button" class="tools-subtab" role="tab" data-tool-tab="ai" aria-selected="false">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3zM5 18l.9 2.1L8 21l-2.1.9L5 24l-.9-2.1L2 21l2.1-.9L5 18zM19 16l1 2.2 2.2 1-2.2 1L19 22.4l-1-2.2-2.2-1 2.2-1L19 16z" />
-              </svg>
-              <span data-i18n="tools.nav.ai">AI Studio</span>
-              <span class="tools-subtab-count tabular-nums">2</span>
-            </button>
+        <!-- All tools, grouped by what people want to do -->
+        <div id="tools-home" class="tools-home">
+          <div class="tools-home-col">
+            <section class="card tools-group" aria-labelledby="tools-groupDocs">
+              <h3 id="tools-groupDocs" class="card-title" data-i18n="tools.groupDocs">Giấy tờ &amp; PDF</h3>
+              <button type="button" class="tool-row" data-tool-open="docs">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 9h8M8 12h8M8 15h5" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.docs.title">Cắt giấy tờ</span>
+                  <span class="tool-row-desc" data-i18n="tools.docs.desc">Cắt CCCD, hộ chiếu, giấy A4 khỏi ảnh chụp</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="pdf">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5M9 13h6M9 17h4" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.pdf.title">Ghép ảnh thành PDF</span>
+                  <span class="tool-row-desc" data-i18n="tools.pdf.desc">Nhiều ảnh thành một file PDF</span>
+                </span>
+              </button>
+            </section>
+            <section class="card tools-group" aria-labelledby="tools-groupEdit">
+              <h3 id="tools-groupEdit" class="card-title" data-i18n="tools.groupEdit">Chỉnh ảnh</h3>
+              <button type="button" class="tool-row" data-tool-open="aiBg">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.5" /><path d="M5.5 20a6.5 6.5 0 0113 0M3 7V4a1 1 0 011-1h3M17 3h3a1 1 0 011 1v3" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.aiBg.title">Xóa phông nền</span>
+                  <span class="tool-row-desc" data-i18n="tools.aiBg.desc">Giữ người hoặc vật, bỏ nền</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="aiUp">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.aiUp.title">Phóng to ảnh</span>
+                  <span class="tool-row-desc" data-i18n="tools.aiUp.desc">Phóng to 2 hoặc 4 lần, nét hơn</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="collage">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5" /><rect x="13" y="3" width="8" height="8" rx="1.5" /><rect x="3" y="13" width="8" height="8" rx="1.5" /><rect x="13" y="13" width="8" height="8" rx="1.5" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.collage.title">Ghép nhiều ảnh</span>
+                  <span class="tool-row-desc" data-i18n="tools.collage.desc">Xếp thành lưới, dải ngang hoặc dải dọc</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="social">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.social.title">Ảnh mạng xã hội</span>
+                  <span class="tool-row-desc" data-i18n="tools.social.desc">Cắt sẵn cỡ Facebook, Instagram, YouTube</span>
+                </span>
+              </button>
+            </section>
           </div>
-          <p id="tools-subpage-desc" class="tools-subpage-desc" data-i18n="tools.nav.webDesc">
-            Tạo bộ Favicon/PWA và chuyển đổi ảnh thành chuỗi Data URI Base64 / CSS / &lt;img&gt;.
-          </p>
+          <div class="tools-home-col">
+            <section class="card tools-group" aria-labelledby="tools-groupInfo">
+              <h3 id="tools-groupInfo" class="card-title" data-i18n="tools.groupInfo">Thông tin ẩn trong ảnh</h3>
+              <button type="button" class="tool-row" data-tool-open="exif">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.exif.title">Xem thông tin ảnh</span>
+                  <span class="tool-row-desc" data-i18n="tools.exif.desc">Máy chụp, ngày chụp, vị trí</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="strip">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4zM9.5 10l5 5M14.5 10l-5 5" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.strip.title">Xóa thông tin ảnh</span>
+                  <span class="tool-row-desc" data-i18n="tools.strip.desc">Bỏ vị trí và thông tin máy khỏi ảnh JPG, PNG, WebP</span>
+                </span>
+              </button>
+            </section>
+            <section class="card tools-group" aria-labelledby="tools-groupWeb">
+              <h3 id="tools-groupWeb" class="card-title" data-i18n="tools.groupWeb">Web &amp; thiết kế</h3>
+              <button type="button" class="tool-row" data-tool-open="svg">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19C5 9 19 15 19 5M3 17h4v4H3zM17 3h4v4h-4z" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.svg.title">Làm sạch SVG</span>
+                  <span class="tool-row-desc" data-i18n="tools.svg.desc">Bỏ phần thừa, giữ nguyên hình</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="favicon">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.favicon.title">Tạo icon trang web</span>
+                  <span class="tool-row-desc" data-i18n="tools.favicon.desc">Bộ favicon và icon ứng dụng từ một logo</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="embed">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.embed.title">Tạo mã nhúng ảnh</span>
+                  <span class="tool-row-desc" data-i18n="tools.embed.desc">Base64, CSS hoặc thẻ img</span>
+                </span>
+              </button>
+              <button type="button" class="tool-row" data-tool-open="palette">
+                <span class="tool-row-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 000 18h1.5a2.5 2.5 0 002.4-3.2c-.3-1 .4-1.8 1.4-1.8H19a3 3 0 002-5.2A9 9 0 0012 3zM7.5 12h.01M10 7.5h.01M15 7.5h.01" /></svg>
+                </span>
+                <span class="min-w-0">
+                  <span class="tool-row-name" data-i18n="tools.palette.title">Lấy bảng màu</span>
+                  <span class="tool-row-desc" data-i18n="tools.palette.desc">Các màu chính trong ảnh</span>
+                </span>
+              </button>
+            </section>
+          </div>
         </div>
 
-        <!-- Sub-page 1: Web & Dev -->
-        <section class="tools-subpage two-col-view" role="tabpanel" data-tool-panel="web">
-          <!-- Favicon Generator -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tf.fav.title">Tạo bộ Favicon &amp; App Icon (Web / PWA)</h3>
-                <p class="card-desc"><span data-i18n="tf.fav.descPrefix">Công cụ độc lập (không phụ thuộc cấu hình nén): chọn logo để xuất bộ </span><code>favicon.ico</code> (16/32/48px), <code>apple-touch-icon.png</code>, <code>192/512px</code><span data-i18n="tf.fav.descAnd"> và </span><code>site.webmanifest</code>.</p>
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="fav-app-name" class="field-label" data-i18n="tools.fav.appNameLabel">Tên ứng dụng (Manifest)</label>
-                <input id="fav-app-name" type="text" class="input" data-i18n-placeholder="tools.fav.appNamePh" placeholder="Tự lấy từ tên file ảnh" />
-              </div>
-
-              <div class="field">
-                <label for="fav-theme-color" class="field-label" data-i18n="tools.fav.themeColorLabel">Màu chủ đạo (theme_color)</label>
-                <div class="inline-group">
-                  <input id="fav-theme-picker" type="color" value="#C2410C" class="color-swatch-input" aria-label="Pick manifest theme color" />
-                  <input id="fav-theme-color" type="text" value="#C2410C" maxlength="7" class="input tabular-nums flex-1-min" />
-                </div>
-              </div>
-            </div>
-
-            <div class="field">
-              <span class="field-label" data-i18n="tools.fav.outDirLabel">Thư mục xuất riêng</span>
-              <div class="inline-group flex-wrap">
-                <code id="fav-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.fav.defaultDir">Cạnh file ảnh nguồn (/rustpix_favicons)</code>
-                <button id="btn-pick-fav-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
-                <button id="btn-clear-fav-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
-              </div>
-            </div>
-
-            <button id="btn-gen-favicon" type="button" class="btn btn-primary w-full" data-i18n="tf.fav.btn">Chọn ảnh &amp; Tạo Favicon</button>
-
-            <div id="favicon-result" class="hidden stack-md">
-              <div class="row-between">
-                <span id="favicon-files-list" class="text-xs-secondary"></span>
-                <div class="inline-group">
-                  <button id="btn-copy-favicon-html" type="button" class="btn btn-sm" data-i18n="tf.fav.copyHtml">Copy HTML &lt;head&gt;</button>
-                  <button id="btn-open-favicon-dir" type="button" class="btn btn-sm" data-i18n="tf.fav.openDir">Mở thư mục Favicon</button>
-                </div>
-              </div>
-              <pre id="favicon-html-snippet" class="snippet-pre"></pre>
-            </div>
+        <!-- Header of the open tool -->
+        <div id="tools-bar" class="tools-bar hidden">
+          <button id="btn-tools-back" type="button" class="btn btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+            <span data-i18n="tools.back">Công cụ</span>
+          </button>
+          <div class="min-w-0">
+            <h2 id="tools-bar-title" class="tools-bar-title"></h2>
+            <p id="tools-bar-desc" class="card-desc m-0"></p>
           </div>
+        </div>
 
-          <!-- Base64 / CSS Data URI Generator -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.embed.title">Xuất Data URI Base64 / CSS / HTML</h3>
-                <p class="card-desc" data-i18n="tools.embed.desc">Chuyển ảnh hoặc SVG sạch thành chuỗi Base64 nhúng trực tiếp vào CSS background hoặc thẻ &lt;img&gt;.</p>
-              </div>
-            </div>
-
-            <div class="grid-3">
-              <div class="field">
-                <label for="embed-format" class="field-label" data-i18n="tools.embed.format">Định dạng nhúng</label>
-                <select id="embed-format" class="rp-native-select">
-                  <option value="webp">WebP</option>
-                  <option value="png">PNG</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="original" data-i18n="tools.embed.fmtOriginal">Giữ định dạng gốc</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="embed-max-width" class="field-label" data-i18n="tools.embed.maxW">Chiều rộng tối đa (px)</label>
-                <input id="embed-max-width" type="number" min="8" step="8" class="input tabular-nums" data-i18n-placeholder="tools.embed.maxWPh" placeholder="Giữ nguyên (hoặc vd: 64)" />
-              </div>
-
-              <div class="field">
-                <div class="field-label">
-                  <label for="embed-quality" data-i18n="tools.embed.quality">Chất lượng</label>
-                  <span id="embed-quality-val" class="tabular-nums text-accent">82%</span>
-                </div>
-                <input id="embed-quality" type="range" min="10" max="100" value="82" class="range-slider mt-1" />
-              </div>
-            </div>
-
-            <button id="btn-gen-embed" type="button" class="btn btn-primary w-full" data-i18n="tools.embed.btn">Chọn ảnh &amp; Tạo mã nhúng</button>
-
-            <div id="embed-result" class="hidden stack-md">
-              <div class="row-between">
-                <span id="embed-stats-text" class="text-xs-secondary tabular-nums"></span>
-                <div class="inline-group flex-wrap">
-                  <button id="btn-copy-embed-uri" type="button" class="btn btn-sm" data-i18n="tools.embed.copyDataUri">Copy Data URI</button>
-                  <button id="btn-copy-embed-css" type="button" class="btn btn-sm" data-i18n="tools.embed.copyCss">Copy CSS</button>
-                  <button id="btn-copy-embed-html" type="button" class="btn btn-sm" data-i18n="tools.embed.copyHtml">Copy &lt;img&gt;</button>
-                </div>
-              </div>
-              <pre id="embed-preview-code" class="snippet-pre"></pre>
-            </div>
-          </div>
-        </section>
-
-        <!-- Sub-page: Document crop -->
-        <section class="tools-subpage doc-layout hidden" role="tabpanel" data-tool-panel="docs">
+        <section class="tools-subpage doc-layout hidden" aria-labelledby="tools-bar-title" data-tool-panel="docs">
           <div class="stack-lg">
             <div class="card stack-lg">
-              <h3 class="card-title" data-i18n="doc.title">Cắt giấy tờ</h3>
               <div id="doc-drop" class="drop-zone doc-drop">
                 <p class="text-sm-secondary m-0" data-i18n="doc.drop">Kéo ảnh vào đây, hoặc chọn từ máy. Ảnh không rời khỏi máy bạn.</p>
                 <div class="inline-group flex-wrap">
@@ -1025,11 +1004,285 @@
           </div>
         </section>
 
-        <!-- Sub-page: SVG -->
-        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="svg">
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="pdf">
           <div class="card stack-lg">
-            <h3 class="card-title" data-i18n="svg.title">Làm sạch SVG</h3>
+            <div class="grid-2">
+              <div class="field">
+                <label for="pdf-page-mode" class="field-label" data-i18n="tools.pdf.pageMode">Khổ trang PDF</label>
+                <select id="pdf-page-mode" class="rp-native-select">
+                  <option value="auto" data-i18n="tools.pdf.modeAuto">Theo từng ảnh (Full Bleed)</option>
+                  <option value="a4" data-i18n="tools.pdf.modeA4">Khổ chuẩn A4 (210×297mm)</option>
+                </select>
+              </div>
 
+              <div class="field">
+                <div class="field-label">
+                  <label for="pdf-quality" data-i18n="tools.pdf.quality">Chất lượng nén trang</label>
+                  <span id="pdf-quality-val" class="tabular-nums text-accent">85%</span>
+                </div>
+                <input id="pdf-quality" type="range" min="40" max="100" value="85" class="range-slider mt-1" />
+              </div>
+            </div>
+
+            <button id="btn-images-to-pdf" type="button" class="btn btn-primary w-full" data-i18n="tools.pdf.btn">Chọn ảnh và tạo PDF</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropMany">Hoặc kéo nhiều ảnh vào đây.</p>
+
+            <div id="pdf-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="pdf-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-pdf" type="button" class="btn btn-sm" data-i18n="tools.pdf.open">Mở file PDF</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="aiBg">
+          <div class="card stack-lg">
+            <div class="ai-model-bar">
+              <span id="ai-bg-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.7 MB · Apache-2.0)</span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-ai-bg-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
+                <button id="btn-ai-bg-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
+                <button id="btn-ai-bg-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
+              </div>
+            </div>
+
+            <div id="ai-bg-progress-wrap" class="ai-progress-wrap hidden">
+              <div class="ai-progress-track"><div id="ai-bg-progress-bar" class="ai-progress-fill"></div></div>
+              <span id="ai-bg-progress-label" class="text-xs-muted tabular-nums">0%</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="ai-bg-mode" class="field-label" data-i18n="tools.aiBg.modeLabel">Kiểu nền đầu ra</label>
+                <select id="ai-bg-mode" class="rp-native-select">
+                  <option value="transparent" data-i18n="tools.aiBg.modeTransparent">Trong suốt (Alpha)</option>
+                  <option value="solid" data-i18n="tools.aiBg.modeSolid">Thay nền màu đơn sắc</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="ai-bg-format" class="field-label" data-i18n="tools.aiBg.format">Định dạng lưu</label>
+                <select id="ai-bg-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="ai-bg-color-wrap" class="field hidden">
+              <label for="ai-bg-color" class="field-label" data-i18n="tools.aiBg.bgColorLabel">Màu nền thay thế</label>
+              <div class="inline-group">
+                <input id="ai-bg-color-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Pick cutout background color" />
+                <input id="ai-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
+              </div>
+            </div>
+
+            <button id="btn-ai-remove-bg" type="button" class="btn btn-primary w-full" data-i18n="tools.aiBg.btn" disabled>Chọn ảnh và xóa phông</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
+
+            <div id="ai-bg-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="ai-bg-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-ai-bg" type="button" class="btn btn-sm" data-i18n="tools.aiBg.open">Mở ảnh kết quả</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="aiUp">
+          <div class="card stack-lg">
+            <div class="ai-model-bar">
+              <span id="ai-up-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.8 MB · BSD-3-Clause)</span>
+              <div class="inline-group flex-wrap">
+                <button id="btn-ai-up-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
+                <button id="btn-ai-up-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
+                <button id="btn-ai-up-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
+              </div>
+            </div>
+
+            <div id="ai-up-progress-wrap" class="ai-progress-wrap hidden">
+              <div class="ai-progress-track"><div id="ai-up-progress-bar" class="ai-progress-fill"></div></div>
+              <span id="ai-up-progress-label" class="text-xs-muted tabular-nums">0%</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="ai-up-scale" class="field-label" data-i18n="tools.aiUp.scaleLabel">Hệ số phóng to</label>
+                <select id="ai-up-scale" class="rp-native-select">
+                  <option value="2" data-i18n="tools.aiUp.scale2x">2× (Nhanh hơn)</option>
+                  <option value="4" data-i18n="tools.aiUp.scale4x">4× (Nét tối đa)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="ai-up-format" class="field-label" data-i18n="tools.aiUp.format">Định dạng lưu</label>
+                <select id="ai-up-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                </select>
+              </div>
+            </div>
+
+            <p class="field-hint" data-i18n="tools.aiUp.cpuHint">Chạy hoàn toàn trên CPU (hỗ trợ ảnh gốc tối đa 2048px / 2.5MP, chia ô 128×128 không lộ viền).</p>
+
+            <button id="btn-ai-upscale" type="button" class="btn btn-primary w-full" data-i18n="tools.aiUp.btn" disabled>Chọn ảnh và phóng to</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
+
+            <div id="ai-up-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="ai-up-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-ai-up" type="button" class="btn btn-sm" data-i18n="tools.aiUp.open">Mở ảnh vừa phóng to</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="collage">
+          <div class="card stack-lg">
+            <div class="grid-2">
+              <div class="field">
+                <label for="collage-layout" class="field-label" data-i18n="tools.collage.layout">Bố cục ghép</label>
+                <select id="collage-layout" class="rp-native-select">
+                  <option value="grid" data-i18n="tools.collage.layoutGrid">Lưới (Grid)</option>
+                  <option value="horizontal" data-i18n="tools.collage.layoutHoriz">Dải ngang (1 hàng)</option>
+                  <option value="vertical" data-i18n="tools.collage.layoutVert">Dải dọc (1 cột)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="collage-format" class="field-label" data-i18n="tools.collage.format">Định dạng</label>
+                <select id="collage-format" class="rp-native-select">
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="field">
+                <label for="collage-columns" class="field-label" data-i18n="tools.collage.cols">Số cột</label>
+                <input id="collage-columns" type="number" min="1" max="8" value="3" class="input tabular-nums" />
+              </div>
+
+              <div class="field">
+                <label for="collage-gap" class="field-label" data-i18n="tools.collage.gap">Khoảng hở (px)</label>
+                <input id="collage-gap" type="number" min="0" max="64" step="2" value="16" class="input tabular-nums" />
+              </div>
+
+              <div class="field">
+                <label for="collage-cell-size" class="field-label" data-i18n="tools.collage.cellSize">Kích thước ô (px)</label>
+                <input id="collage-cell-size" type="number" min="120" max="1200" step="16" value="512" class="input tabular-nums" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="collage-bg-color" class="field-label" data-i18n="tools.collage.bgColor">Màu nền</label>
+              <div class="inline-group">
+                <input id="collage-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Collage background color" />
+                <input id="collage-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
+              </div>
+            </div>
+
+            <button id="btn-create-collage" type="button" class="btn btn-primary w-full" data-i18n="tools.collage.btn">Chọn ảnh và ghép</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropMany">Hoặc kéo nhiều ảnh vào đây.</p>
+
+            <div id="collage-result" class="tool-result-box hidden">
+              <div class="row-between">
+                <span id="collage-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-collage" type="button" class="btn btn-sm" data-i18n="tools.collage.open">Mở ảnh vừa ghép</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="social">
+          <div class="card stack-lg">
+            <div class="grid-2">
+              <div class="field">
+                <label for="social-format" class="field-label" data-i18n="tools.social.format">Định dạng xuất</label>
+                <select id="social-format" class="rp-native-select">
+                  <option value="webp">WebP</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <div class="field-label">
+                  <label for="social-quality" data-i18n="tools.social.quality">Chất lượng</label>
+                  <span id="social-quality-val" class="tabular-nums text-accent">85%</span>
+                </div>
+                <input id="social-quality" type="range" min="30" max="100" value="85" class="range-slider mt-1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="tools.social.outDirLabel">Thư mục xuất</span>
+              <div class="inline-group flex-wrap">
+                <code id="social-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.social.defaultDir">Cạnh file ảnh nguồn (&lt;tên&gt;-social-kit/)</code>
+                <button id="btn-pick-social-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
+                <button id="btn-clear-social-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
+              </div>
+            </div>
+
+            <button id="btn-gen-social" type="button" class="btn btn-primary w-full" data-i18n="tools.social.btn">Chọn ảnh và cắt</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
+
+            <div id="social-result" class="hidden stack-md">
+              <div class="row-between">
+                <span id="social-result-text" class="text-xs-secondary"></span>
+                <div class="inline-group">
+                  <button id="btn-copy-social-meta" type="button" class="btn btn-sm" data-i18n="tools.social.copyMeta">Copy OG Meta HTML</button>
+                  <button id="btn-open-social-dir" type="button" class="btn btn-sm" data-i18n="tools.social.openDir">Mở thư mục</button>
+                </div>
+              </div>
+              <div id="social-kit-list" class="tool-result-box social-kit-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="exif">
+          <div class="card stack-lg">
+            <div class="card subcard-alt stack-xs">
+              <div class="row-between">
+                <span class="text-xs-muted" data-i18n="exif.kFormat">Định dạng</span>
+                <strong class="text-xs-strong">JPEG · PNG · WebP · AVIF · HEIC · TIFF</strong>
+              </div>
+            </div>
+
+            <button id="btn-pick-exif-file" type="button" class="btn btn-primary w-full" data-i18n="tools.exif.btn">Chọn ảnh để kiểm tra</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
+          </div>
+        </section>
+
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="strip">
+          <div class="card stack-lg">
+            <div class="field">
+              <label for="strip-mode" class="field-label" data-i18n="tools.strip.modeLabel">Chế độ lưu</label>
+              <select id="strip-mode" class="rp-native-select">
+                <option value="copy" data-i18n="tools.strip.modeCopy">Tạo bản sao sạch (_clean)</option>
+                <option value="overwrite" data-i18n="tools.strip.modeOverwrite">Ghi đè trực tiếp file gốc</option>
+              </select>
+            </div>
+
+            <button id="btn-strip-metadata" type="button" class="btn btn-warning-soft w-full" data-i18n="tools.strip.btn">Chọn ảnh và xóa thông tin</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
+
+            <div id="strip-result" class="tool-result-box hidden stack-md">
+              <div class="row-between">
+                <span id="strip-result-text" class="text-xs-secondary"></span>
+                <button id="btn-open-strip-file" type="button" class="btn btn-sm" data-i18n="tools.strip.openFile">Mở vị trí file</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-subpage two-col-view hidden" aria-labelledby="tools-bar-title" data-tool-panel="svg">
+          <div class="card stack-lg">
             <div class="inline-group flex-wrap">
               <button id="btn-svg-pick" type="button" class="btn" data-i18n="svg.pick">Chọn SVG</button>
               <button id="btn-svg-pick-folder" type="button" class="btn" data-i18n="svg.pickFolder">Chọn thư mục</button>
@@ -1161,121 +1414,94 @@
           </div>
         </section>
 
-        <!-- Sub-page 2: Privacy & Metadata -->
-        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="privacy">
-          <!-- Quick EXIF / GPS Inspector -->
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="favicon">
           <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.exif.title">Kiểm tra Metadata / EXIF &amp; GPS nhanh</h3>
-                <p class="card-desc" data-i18n="tools.exif.desc">Soi trực tiếp thông số máy ảnh, hồ sơ màu ICC và tọa độ GPS từ file bất kỳ mà không đưa vào hàng đợi nén.</p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="fav-app-name" class="field-label" data-i18n="tools.fav.appNameLabel">Tên ứng dụng (Manifest)</label>
+                <input id="fav-app-name" type="text" class="input" data-i18n-placeholder="tools.fav.appNamePh" placeholder="Tự lấy từ tên file ảnh" />
               </div>
-            </div>
 
-            <div class="card subcard-alt stack-xs">
-              <div class="row-between">
-                <span class="text-xs-muted" data-i18n="exif.kFormat">Định dạng</span>
-                <strong class="text-xs-strong">JPEG · PNG · WebP · AVIF · HEIC · TIFF</strong>
-              </div>
-              <div class="row-between">
-                <span class="text-xs-muted">Privacy</span>
-                <span class="badge badge-warn">GPS Check</span>
-              </div>
-            </div>
-
-            <button id="btn-pick-exif-file" type="button" class="btn btn-primary w-full" data-i18n="tools.exif.btn">Chọn ảnh để kiểm tra</button>
-          </div>
-
-          <!-- Lossless Metadata Stripper -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.strip.title">Xóa sạch Metadata Lossless</h3>
-                <p class="card-desc" data-i18n="tools.strip.desc">Xóa EXIF, GPS, XMP, IPTC, Comment khỏi JPEG/PNG/WebP ở mức container nhị phân — giữ nguyên 100% chất lượng pixel gốc.</p>
+              <div class="field">
+                <label for="fav-theme-color" class="field-label" data-i18n="tools.fav.themeColorLabel">Màu chủ đạo (theme_color)</label>
+                <div class="inline-group">
+                  <input id="fav-theme-picker" type="color" value="#C2410C" class="color-swatch-input" aria-label="Pick manifest theme color" />
+                  <input id="fav-theme-color" type="text" value="#C2410C" maxlength="7" class="input tabular-nums flex-1-min" />
+                </div>
               </div>
             </div>
 
             <div class="field">
-              <label for="strip-mode" class="field-label" data-i18n="tools.strip.modeLabel">Chế độ lưu</label>
-              <select id="strip-mode" class="rp-native-select">
-                <option value="copy" data-i18n="tools.strip.modeCopy">Tạo bản sao sạch (_clean)</option>
-                <option value="overwrite" data-i18n="tools.strip.modeOverwrite">Ghi đè trực tiếp file gốc</option>
-              </select>
+              <span class="field-label" data-i18n="tools.fav.outDirLabel">Thư mục xuất riêng</span>
+              <div class="inline-group flex-wrap">
+                <code id="fav-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.fav.defaultDir">Cạnh file ảnh nguồn (/rustpix_favicons)</code>
+                <button id="btn-pick-fav-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
+                <button id="btn-clear-fav-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
+              </div>
             </div>
 
-            <button id="btn-strip-metadata" type="button" class="btn btn-warning-soft w-full" data-i18n="tools.strip.btn">Chọn ảnh &amp; Xóa Metadata</button>
+            <button id="btn-gen-favicon" type="button" class="btn btn-primary w-full" data-i18n="tf.fav.btn">Chọn ảnh và tạo icon</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
 
-            <div id="strip-result" class="tool-result-box hidden stack-md">
+            <div id="favicon-result" class="hidden stack-md">
               <div class="row-between">
-                <span id="strip-result-text" class="text-xs-secondary"></span>
-                <button id="btn-open-strip-file" type="button" class="btn btn-sm" data-i18n="tools.strip.openFile">Mở vị trí file</button>
+                <span id="favicon-files-list" class="text-xs-secondary"></span>
+                <div class="inline-group">
+                  <button id="btn-copy-favicon-html" type="button" class="btn btn-sm" data-i18n="tf.fav.copyHtml">Copy HTML &lt;head&gt;</button>
+                  <button id="btn-open-favicon-dir" type="button" class="btn btn-sm" data-i18n="tf.fav.openDir">Mở thư mục</button>
+                </div>
               </div>
+              <pre id="favicon-html-snippet" class="snippet-pre"></pre>
             </div>
           </div>
         </section>
 
-        <!-- Sub-page 3: Design & Social -->
-        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="design">
-          <!-- Social Media Kit Exporter -->
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="embed">
           <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.social.title">Bộ kích thước Mạng xã hội (Social Kit)</h3>
-                <p class="card-desc" data-i18n="tools.social.desc">Tự động crop tâm &amp; resize 4 chuẩn phổ biến: OG (1200×630), IG Square (1080×1080), Story/Reels (1080×1920), YouTube (1280×720).</p>
-              </div>
-            </div>
-
-            <div class="grid-2">
+            <div class="grid-3">
               <div class="field">
-                <label for="social-format" class="field-label" data-i18n="tools.social.format">Định dạng xuất</label>
-                <select id="social-format" class="rp-native-select">
+                <label for="embed-format" class="field-label" data-i18n="tools.embed.format">Định dạng nhúng</label>
+                <select id="embed-format" class="rp-native-select">
                   <option value="webp">WebP</option>
-                  <option value="jpeg">JPEG</option>
                   <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="original" data-i18n="tools.embed.fmtOriginal">Giữ định dạng gốc</option>
                 </select>
               </div>
 
               <div class="field">
+                <label for="embed-max-width" class="field-label" data-i18n="tools.embed.maxW">Chiều rộng tối đa (px)</label>
+                <input id="embed-max-width" type="number" min="8" step="8" class="input tabular-nums" data-i18n-placeholder="tools.embed.maxWPh" placeholder="Giữ nguyên (hoặc vd: 64)" />
+              </div>
+
+              <div class="field">
                 <div class="field-label">
-                  <label for="social-quality" data-i18n="tools.social.quality">Chất lượng</label>
-                  <span id="social-quality-val" class="tabular-nums text-accent">85%</span>
+                  <label for="embed-quality" data-i18n="tools.embed.quality">Chất lượng</label>
+                  <span id="embed-quality-val" class="tabular-nums text-accent">82%</span>
                 </div>
-                <input id="social-quality" type="range" min="30" max="100" value="85" class="range-slider mt-1" />
+                <input id="embed-quality" type="range" min="10" max="100" value="82" class="range-slider mt-1" />
               </div>
             </div>
 
-            <div class="field">
-              <span class="field-label" data-i18n="tools.social.outDirLabel">Thư mục xuất</span>
-              <div class="inline-group flex-wrap">
-                <code id="social-output-dir-label" class="mono-chip flex-1-min truncate" data-i18n="tools.social.defaultDir">Cạnh file ảnh nguồn (&lt;tên&gt;-social-kit/)</code>
-                <button id="btn-pick-social-dir" type="button" class="btn btn-sm" data-i18n="tools.fav.pickOut">Chọn</button>
-                <button id="btn-clear-social-dir" type="button" class="btn btn-sm hidden" data-i18n="tools.fav.clearOut">Mặc định</button>
-              </div>
-            </div>
+            <button id="btn-gen-embed" type="button" class="btn btn-primary w-full" data-i18n="tools.embed.btn">Chọn ảnh và tạo mã</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
 
-            <button id="btn-gen-social" type="button" class="btn btn-primary w-full" data-i18n="tools.social.btn">Chọn ảnh &amp; Xuất bộ Social Kit</button>
-
-            <div id="social-result" class="hidden stack-md">
+            <div id="embed-result" class="hidden stack-md">
               <div class="row-between">
-                <span id="social-result-text" class="text-xs-secondary"></span>
-                <div class="inline-group">
-                  <button id="btn-copy-social-meta" type="button" class="btn btn-sm" data-i18n="tools.social.copyMeta">Copy OG Meta HTML</button>
-                  <button id="btn-open-social-dir" type="button" class="btn btn-sm" data-i18n="tools.social.openDir">Mở thư mục</button>
+                <span id="embed-stats-text" class="text-xs-secondary tabular-nums"></span>
+                <div class="inline-group flex-wrap">
+                  <button id="btn-copy-embed-uri" type="button" class="btn btn-sm" data-i18n="tools.embed.copyDataUri">Copy Data URI</button>
+                  <button id="btn-copy-embed-css" type="button" class="btn btn-sm" data-i18n="tools.embed.copyCss">Copy CSS</button>
+                  <button id="btn-copy-embed-html" type="button" class="btn btn-sm" data-i18n="tools.embed.copyHtml">Copy &lt;img&gt;</button>
                 </div>
               </div>
-              <div id="social-kit-list" class="tool-result-box social-kit-list"></div>
+              <pre id="embed-preview-code" class="snippet-pre"></pre>
             </div>
           </div>
+        </section>
 
-          <!-- Color Palette Extractor -->
+        <section class="tools-subpage tool-single hidden" aria-labelledby="tools-bar-title" data-tool-panel="palette">
           <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.palette.title">Trích xuất Bảng màu (Palette)</h3>
-                <p class="card-desc" data-i18n="tools.palette.desc">Lấy tối đa 3–12 màu chủ đạo từ ảnh bằng ImageQuant kèm mã Hex, RGB, CSS Variables và Tailwind config.</p>
-              </div>
-            </div>
-
             <div class="field">
               <label for="palette-count" class="field-label" data-i18n="tools.palette.count">Số lượng màu</label>
               <select id="palette-count" class="rp-native-select">
@@ -1287,234 +1513,14 @@
               </select>
             </div>
 
-            <button id="btn-extract-palette" type="button" class="btn btn-primary w-full" data-i18n="tools.palette.btn">Chọn ảnh &amp; Trích xuất màu</button>
+            <button id="btn-extract-palette" type="button" class="btn btn-primary w-full" data-i18n="tools.palette.btn">Chọn ảnh và lấy màu</button>
+            <p class="field-hint tool-drop-hint m-0" data-i18n="tools.dropOne">Hoặc kéo ảnh vào đây.</p>
 
             <div id="palette-result" class="hidden stack-md">
               <div id="palette-swatches" class="palette-swatches"></div>
               <div class="inline-group flex-wrap">
                 <button id="btn-copy-palette-css" type="button" class="btn btn-sm" data-i18n="tools.palette.copyCss">Copy CSS Vars</button>
                 <button id="btn-copy-palette-tw" type="button" class="btn btn-sm" data-i18n="tools.palette.copyTw">Copy Tailwind</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Sub-page 4: Compose & PDF -->
-        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="compose">
-          <!-- Images to PDF Bundle -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.pdf.title">Đóng gói Nhiều ảnh → PDF</h3>
-                <p class="card-desc" data-i18n="tools.pdf.desc">Gộp hàng loạt ảnh theo thứ tự chọn thành 1 tài liệu PDF chuẩn (/DCTDecode baseline, tự động xoay EXIF).</p>
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="pdf-page-mode" class="field-label" data-i18n="tools.pdf.pageMode">Khổ trang PDF</label>
-                <select id="pdf-page-mode" class="rp-native-select">
-                  <option value="auto" data-i18n="tools.pdf.modeAuto">Theo từng ảnh (Full Bleed)</option>
-                  <option value="a4" data-i18n="tools.pdf.modeA4">Khổ chuẩn A4 (210×297mm)</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <div class="field-label">
-                  <label for="pdf-quality" data-i18n="tools.pdf.quality">Chất lượng nén trang</label>
-                  <span id="pdf-quality-val" class="tabular-nums text-accent">85%</span>
-                </div>
-                <input id="pdf-quality" type="range" min="40" max="100" value="85" class="range-slider mt-1" />
-              </div>
-            </div>
-
-            <button id="btn-images-to-pdf" type="button" class="btn btn-primary w-full" data-i18n="tools.pdf.btn">Chọn các ảnh &amp; Xuất PDF</button>
-
-            <div id="pdf-result" class="tool-result-box hidden">
-              <div class="row-between">
-                <span id="pdf-result-text" class="text-xs-secondary"></span>
-                <button id="btn-open-pdf" type="button" class="btn btn-sm" data-i18n="tools.pdf.open">Mở file PDF</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Collage & Contact Sheet Maker -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.collage.title">Ghép ảnh (Collage / Contact Sheet)</h3>
-                <p class="card-desc" data-i18n="tools.collage.desc">Ghép 2–36 ảnh thành Lưới (Grid) hoặc Dải dọc/ngang với viền, nền tùy chỉnh.</p>
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="collage-layout" class="field-label" data-i18n="tools.collage.layout">Bố cục ghép</label>
-                <select id="collage-layout" class="rp-native-select">
-                  <option value="grid" data-i18n="tools.collage.layoutGrid">Lưới (Grid)</option>
-                  <option value="horizontal" data-i18n="tools.collage.layoutHoriz">Dải ngang (1 hàng)</option>
-                  <option value="vertical" data-i18n="tools.collage.layoutVert">Dải dọc (1 cột)</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="collage-format" class="field-label" data-i18n="tools.collage.format">Định dạng</label>
-                <select id="collage-format" class="rp-native-select">
-                  <option value="png">PNG</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="webp">WebP</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid-3">
-              <div class="field">
-                <label for="collage-columns" class="field-label" data-i18n="tools.collage.cols">Số cột</label>
-                <input id="collage-columns" type="number" min="1" max="8" value="3" class="input tabular-nums" />
-              </div>
-
-              <div class="field">
-                <label for="collage-gap" class="field-label" data-i18n="tools.collage.gap">Khoảng hở (px)</label>
-                <input id="collage-gap" type="number" min="0" max="64" step="2" value="16" class="input tabular-nums" />
-              </div>
-
-              <div class="field">
-                <label for="collage-cell-size" class="field-label" data-i18n="tools.collage.cellSize">Kích thước ô (px)</label>
-                <input id="collage-cell-size" type="number" min="120" max="1200" step="16" value="512" class="input tabular-nums" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="collage-bg-color" class="field-label" data-i18n="tools.collage.bgColor">Màu nền</label>
-              <div class="inline-group">
-                <input id="collage-bg-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Collage background color" />
-                <input id="collage-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
-              </div>
-            </div>
-
-            <button id="btn-create-collage" type="button" class="btn btn-primary w-full" data-i18n="tools.collage.btn">Chọn các ảnh &amp; Ghép ngay</button>
-
-            <div id="collage-result" class="tool-result-box hidden">
-              <div class="row-between">
-                <span id="collage-result-text" class="text-xs-secondary"></span>
-                <button id="btn-open-collage" type="button" class="btn btn-sm" data-i18n="tools.collage.open">Mở ảnh vừa ghép</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Sub-page 5: AI Studio (On-Demand Pure-Rust ONNX) -->
-        <section class="tools-subpage two-col-view hidden" role="tabpanel" data-tool-panel="ai">
-          <!-- AI Background Removal -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.aiBg.title">Xóa phông nền AI (U2Netp)</h3>
-                <p class="card-desc" data-i18n="tools.aiBg.desc">Tách chủ thể khỏi nền ảnh tự động 100% offline bằng U2Netp (~4.7 MB, Apache-2.0) với tùy chọn nền trong suốt hoặc màu đơn sắc.</p>
-              </div>
-            </div>
-
-            <div class="ai-model-bar">
-              <span id="ai-bg-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.7 MB · Apache-2.0)</span>
-              <div class="inline-group flex-wrap">
-                <button id="btn-ai-bg-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
-                <button id="btn-ai-bg-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
-                <button id="btn-ai-bg-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
-              </div>
-            </div>
-
-            <div id="ai-bg-progress-wrap" class="ai-progress-wrap hidden">
-              <div class="ai-progress-track"><div id="ai-bg-progress-bar" class="ai-progress-fill"></div></div>
-              <span id="ai-bg-progress-label" class="text-xs-muted tabular-nums">0%</span>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="ai-bg-mode" class="field-label" data-i18n="tools.aiBg.modeLabel">Kiểu nền đầu ra</label>
-                <select id="ai-bg-mode" class="rp-native-select">
-                  <option value="transparent" data-i18n="tools.aiBg.modeTransparent">Trong suốt (Alpha)</option>
-                  <option value="solid" data-i18n="tools.aiBg.modeSolid">Thay nền màu đơn sắc</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="ai-bg-format" class="field-label" data-i18n="tools.aiBg.format">Định dạng lưu</label>
-                <select id="ai-bg-format" class="rp-native-select">
-                  <option value="png">PNG</option>
-                  <option value="webp">WebP</option>
-                  <option value="jpeg">JPEG</option>
-                </select>
-              </div>
-            </div>
-
-            <div id="ai-bg-color-wrap" class="field hidden">
-              <label for="ai-bg-color" class="field-label" data-i18n="tools.aiBg.bgColorLabel">Màu nền thay thế</label>
-              <div class="inline-group">
-                <input id="ai-bg-color-picker" type="color" value="#FFFFFF" class="color-swatch-input" aria-label="Pick cutout background color" />
-                <input id="ai-bg-color" type="text" value="#FFFFFF" maxlength="7" class="input tabular-nums flex-1-min" />
-              </div>
-            </div>
-
-            <button id="btn-ai-remove-bg" type="button" class="btn btn-primary w-full" data-i18n="tools.aiBg.btn" disabled>Chọn ảnh &amp; Xóa phông ngay</button>
-
-            <div id="ai-bg-result" class="tool-result-box hidden">
-              <div class="row-between">
-                <span id="ai-bg-result-text" class="text-xs-secondary"></span>
-                <button id="btn-open-ai-bg" type="button" class="btn btn-sm" data-i18n="tools.aiBg.open">Mở ảnh kết quả</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- AI Upscale 2x / 4x -->
-          <div class="card stack-lg">
-            <div class="card-header mb-0">
-              <div>
-                <h3 class="card-title" data-i18n="tools.aiUp.title">Tăng nét ảnh AI (Real-ESRGAN 2x / 4x)</h3>
-                <p class="card-desc" data-i18n="tools.aiUp.desc">Phóng to và tái tạo chi tiết ảnh bị vỡ/mờ bằng Real-ESRGAN General x4v3 (~4.8 MB, BSD-3-Clause) chạy thuần CPU.</p>
-              </div>
-            </div>
-
-            <div class="ai-model-bar">
-              <span id="ai-up-status-badge" class="badge badge-neutral tabular-nums" data-i18n="tools.ai.modelMissing">Chưa tải (~4.8 MB · BSD-3-Clause)</span>
-              <div class="inline-group flex-wrap">
-                <button id="btn-ai-up-download" type="button" class="btn btn-sm btn-primary" data-i18n="tools.ai.downloadBtn">Tải Model</button>
-                <button id="btn-ai-up-import" type="button" class="btn btn-sm" data-i18n="tools.ai.importBtn">Nạp .onnx</button>
-                <button id="btn-ai-up-delete" type="button" class="btn btn-sm btn-danger-soft hidden" data-i18n="tools.ai.deleteBtn">Xóa</button>
-              </div>
-            </div>
-
-            <div id="ai-up-progress-wrap" class="ai-progress-wrap hidden">
-              <div class="ai-progress-track"><div id="ai-up-progress-bar" class="ai-progress-fill"></div></div>
-              <span id="ai-up-progress-label" class="text-xs-muted tabular-nums">0%</span>
-            </div>
-
-            <div class="grid-2">
-              <div class="field">
-                <label for="ai-up-scale" class="field-label" data-i18n="tools.aiUp.scaleLabel">Hệ số phóng to</label>
-                <select id="ai-up-scale" class="rp-native-select">
-                  <option value="2" data-i18n="tools.aiUp.scale2x">2× (Nhanh hơn)</option>
-                  <option value="4" data-i18n="tools.aiUp.scale4x">4× (Nét tối đa)</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="ai-up-format" class="field-label" data-i18n="tools.aiUp.format">Định dạng lưu</label>
-                <select id="ai-up-format" class="rp-native-select">
-                  <option value="png">PNG</option>
-                  <option value="webp">WebP</option>
-                  <option value="jpeg">JPEG</option>
-                </select>
-              </div>
-            </div>
-
-            <p class="field-hint" data-i18n="tools.aiUp.cpuHint">Chạy hoàn toàn trên CPU (hỗ trợ ảnh gốc tối đa 2048px / 2.5MP, chia ô 128×128 không lộ viền).</p>
-
-            <button id="btn-ai-upscale" type="button" class="btn btn-primary w-full" data-i18n="tools.aiUp.btn" disabled>Chọn ảnh &amp; Phóng to AI</button>
-
-            <div id="ai-up-result" class="tool-result-box hidden">
-              <div class="row-between">
-                <span id="ai-up-result-text" class="text-xs-secondary"></span>
-                <button id="btn-open-ai-up" type="button" class="btn btn-sm" data-i18n="tools.aiUp.open">Mở ảnh vừa phóng to</button>
               </div>
             </div>
           </div>

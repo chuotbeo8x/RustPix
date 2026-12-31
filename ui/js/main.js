@@ -37,13 +37,16 @@ import {
 } from "./watermark-preview.js";
 import {
   bindToolsEvents,
+  dropOnTool,
+  getVisibleTool,
   refreshAiModelsStatus,
   refreshFaviconDirLabel,
   refreshSocialDirLabel,
-  refreshToolsTabDesc,
+  refreshToolsHeader,
+  setToolDragging,
 } from "./tools.js";
-import { addDocPaths, bindDocCropEvents, isDocCropOpen, refreshDocCropUi, setDocDragging } from "./doc-crop.js";
-import { bindSvgCleanEvents, refreshSvgCleanUi } from "./svg-clean.js";
+import { addDocPaths, bindDocCropEvents, refreshDocCropUi, setDocDragging } from "./doc-crop.js";
+import { addSvgPaths, bindSvgCleanEvents, refreshSvgCleanUi } from "./svg-clean.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
 import {
@@ -921,9 +924,17 @@ async function setupTauriListeners() {
 
   await getCurrentWebview().onDragDropEvent((event) => {
     const type = event.payload?.type;
-    if (isDocCropOpen()) {
-      setDocDragging(type === "enter" || type === "over");
-      if (type === "drop") addDocPaths(event.payload?.paths);
+    const tool = getVisibleTool();
+    if (tool) {
+      const blocked = window.RustPixUI?.isDialogOpen?.();
+      const dragging = !blocked && (type === "enter" || type === "over");
+      if (tool === "docs") setDocDragging(dragging);
+      else setToolDragging(dragging);
+      if (type !== "drop" || blocked) return;
+      const paths = event.payload?.paths;
+      if (tool === "docs") addDocPaths(paths);
+      else if (tool === "svg") addSvgPaths(paths);
+      else dropOnTool(paths);
       return;
     }
     if (type === "enter" || type === "over") {
@@ -1319,7 +1330,7 @@ async function initApp() {
     renderWatchOutputDirLabel();
     refreshFaviconDirLabel();
     refreshSocialDirLabel();
-    refreshToolsTabDesc();
+    refreshToolsHeader();
     refreshSvgCleanUi();
     refreshDocCropUi();
     refreshAiModelsStatus();
