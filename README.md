@@ -2,6 +2,11 @@
 
 # RustPix — 100% Portable Image Optimizer
 
+[![Latest release](https://img.shields.io/github/v/release/chuotbeo8x/RustPix)](https://github.com/chuotbeo8x/RustPix/releases/latest)
+[![Build](https://github.com/chuotbeo8x/RustPix/actions/workflows/build-portable.yml/badge.svg?branch=main)](https://github.com/chuotbeo8x/RustPix/actions/workflows/build-portable.yml?query=branch%3Amain)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Platforms: Windows and macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey)](https://github.com/chuotbeo8x/RustPix/releases/latest)
+
 A fast, multi-threaded desktop image compression and transformation tool built with **Rust + Tauri v2** and a **100% offline vanilla HTML/CSS/JS frontend** (zero external CDNs, bilingual **English / Vietnamese** UI, **System / Light / Dark** themes, responsive layout). Includes **System Tray**, **Watch Folder**, **CLI**, **Local HTTP API**, and true **100% Portable** packaging.
 
 ![RustPix main window](docs/images/screenshot-en.png)
