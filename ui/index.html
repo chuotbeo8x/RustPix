@@ -1622,11 +1622,21 @@
             <div class="card-header mb-0 align-center">
               <div>
                 <h3 class="card-title" data-i18n="set.scAndVer">Phím tắt &amp; Phiên bản</h3>
-                <p id="update-status-text" class="card-desc" data-i18n="set.upd.descIdle">Chỉ kiểm tra GitHub Releases khi bạn chủ động bấm nút.</p>
+                <p id="update-status-text" class="card-desc" role="status">Chỉ kiểm tra khi bạn bấm nút.</p>
               </div>
               <div class="inline-group">
                 <span id="app-version-label" class="badge badge-info tabular-nums">v0.3.0</span>
                 <button id="btn-check-update" type="button" class="btn btn-sm" data-i18n="set.upd.btn">Kiểm tra phiên bản mới</button>
+              </div>
+            </div>
+            <div id="update-panel" class="update-panel hidden">
+              <div id="update-progress-wrap" class="ai-progress-wrap hidden">
+                <div id="update-progress-track" class="ai-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="update-status-text"><div id="update-progress-bar" class="ai-progress-fill"></div></div>
+              </div>
+              <div class="inline-group">
+                <button id="btn-update-start" type="button" class="btn btn-sm btn-primary hidden" data-i18n="set.upd.start">Cập nhật</button>
+                <button id="btn-update-cancel" type="button" class="btn btn-sm hidden" data-i18n="set.upd.cancel">Huỷ</button>
+                <button id="btn-update-page" type="button" class="btn btn-sm hidden"></button>
               </div>
             </div>
             <div class="shortcut-list">

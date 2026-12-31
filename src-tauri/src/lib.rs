@@ -14,6 +14,7 @@ mod shell_ext;
 mod svg_clean;
 mod svg_opt;
 pub mod tools;
+mod update;
 mod visual;
 mod watcher;
 mod watermark;
@@ -120,6 +121,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
         .manage(preview_cache)
         .manage(doc_crop::DocCache::default())
         .manage(ai::AiModelCache::new())
+        .manage(update::UpdateManager::default())
         .manage(startup_state)
         .setup(move |app| {
             let tray_menu = build_tray_menu(app.handle(), &initial_lang_str)?;
@@ -283,6 +285,12 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::get_context_menu_status,
             commands::set_context_menu_enabled,
             commands::get_app_version,
+            commands::check_for_update,
+            commands::download_update,
+            commands::cancel_update,
+            commands::install_update,
+            commands::finish_update,
+            commands::open_release_page,
             commands::reset_usage_stats,
             commands::optimize_images
         ])

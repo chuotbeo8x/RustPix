@@ -1,6 +1,6 @@
 # Tự cập nhật trong app
 
-Trạng thái: **chờ duyệt**. Yêu cầu ngày 31/12/2026. Lý do và các cách khác: [nghiên cứu](https://claude.ai/artifact/F9TKPZUw7esHuLwscEdBxc).
+Trạng thái: **đã viết mã, chưa thử trên máy Windows và Mac thật**. Yêu cầu ngày 31/12/2026. Lý do và các cách khác: [nghiên cứu](https://claude.ai/artifact/F9TKPZUw7esHuLwscEdBxc).
 
 ## 1. Mục tiêu
 Người đang dùng RustPix muốn lên bản mới ngay trong app, không phải vào GitHub tải file rồi giải nén, và không mất cài đặt.
@@ -44,7 +44,7 @@ Người đang dùng RustPix muốn lên bản mới ngay trong app, không ph�
 
 ## 6. Thông tin cần lưu
 - App không lưu thêm thông tin nào về người dùng.
-- **Nhạy cảm:** khoá bí mật để ký bản cập nhật và mật khẩu của khoá, nằm trong GitHub Secrets. Chủ repo tự tạo và giữ một bản sao. Mất khoá thì các bản đã cài phải tải tay một lần để nhận khoá mới.
+- **Nhạy cảm:** khoá bí mật để ký bản cập nhật, nằm trong GitHub Secrets với tên `UPDATE_SIGNING_KEY`. Tạo bằng `node scripts/sign-update.mjs new-key <file>`. Chủ repo tự tạo và giữ một bản sao. Mất khoá thì các bản đã cài phải tải tay một lần để nhận khoá mới.
 
 ## 7. Chữ chính trên màn hình
 - Nút: **Kiểm tra phiên bản mới**, **Cập nhật**, **Xem thay đổi**, **Huỷ**, **Thử lại**, **Mở trang tải**.

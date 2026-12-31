@@ -72,8 +72,16 @@ tract-onnx = "0.23"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 sha2 = "0.11"
 
+# In-app updates: check the signed release manifest
+ed25519-compact = { version = "2", default-features = false }
+semver = "1"
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
+
+# In-app updates unpack the portable ZIP. The macOS download is a DMG.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [features]
 # Optional: run `cargo tauri build --features nasm-simd` when NASM is installed for x86/x64 SIMD speedups

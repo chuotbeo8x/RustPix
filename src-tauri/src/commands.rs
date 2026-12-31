@@ -24,6 +24,7 @@ use crate::tools::{
     self, CollageResult, ColorPaletteResult, PdfBundleResult, SocialKitResult, StripMetadataResult,
     WebEmbedResult,
 };
+use crate::update::{self, UpdateCheck, UpdateError, UpdateErrorCode, UpdateManager};
 use crate::watcher::{WatchManager, WatchStatus};
 use rayon::prelude::*;
 use serde::Serialize;
@@ -1123,6 +1124,93 @@ pub fn set_context_menu_enabled(enabled: bool, label: Option<String>) -> Result<
 #[tauri::command]
 pub fn get_app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
+}
+
+/// Runs one update step off the main thread.
+async fn run_update_step<T: Send + 'static>(
+    step: impl FnOnce() -> Result<T, UpdateError> + Send + 'static,
+) -> Result<T, UpdateError> {
+    tauri::async_runtime::spawn_blocking(step)
+        .await
+        .map_err(|e| UpdateError::new(UpdateErrorCode::Failed, e))?
+}
+
+#[tauri::command]
+pub async fn check_for_update(app: tauri::AppHandle) -> Result<UpdateCheck, UpdateError> {
+    run_update_step(move || app.state::<UpdateManager>().check()).await
+}
+
+#[tauri::command]
+pub async fn download_update(app: tauri::AppHandle) -> Result<(), UpdateError> {
+    run_update_step(move || {
+        app.state::<UpdateManager>().download(|progress| {
+            let _ = app.emit("update-progress", progress);
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_update(update_state: tauri::State<'_, UpdateManager>) {
+    update_state.cancel();
+}
+
+/// Swaps in the downloaded version, then closes and reopens the app.
+#[tauri::command]
+pub async fn install_update(app: tauri::AppHandle) -> Result<(), UpdateError> {
+    run_update_step(move || {
+        let cancel_state = app.state::<CancelManager>();
+        if cancel_state
+            .running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(UpdateError::new(
+                UpdateErrorCode::Busy,
+                "a batch is running",
+            ));
+        }
+        // Released on failure. On success it stays held until the app closes.
+        let run_guard = BatchRunGuard(Arc::clone(&cancel_state.running));
+        app.state::<UpdateManager>().install()?;
+        std::mem::forget(run_guard);
+
+        app.state::<WatchManager>().stop(None);
+        app.state::<ApiManager>().stop(None);
+        let handle = app.clone();
+        app.run_on_main_thread(move || {
+            handle.cleanup_before_exit();
+            // Images passed to the first start must not be queued again.
+            let mut env = handle.env();
+            env.args_os.truncate(1);
+            tauri::process::restart(&env);
+        })
+        .map_err(|e| UpdateError::new(UpdateErrorCode::Failed, e))
+    })
+    .await
+}
+
+/// Called when the window has loaded. Returns the version if it was installed just now.
+#[tauri::command]
+pub fn finish_update() -> Option<String> {
+    update::finish_update()
+}
+
+#[tauri::command]
+pub fn open_release_page(version: Option<String>) -> Result<(), String> {
+    let url = update::release_page_url(version.as_deref());
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

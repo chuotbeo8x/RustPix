@@ -17,6 +17,8 @@ A fast, multi-threaded desktop image compression and transformation tool built w
 
 **macOS 11 or later** (Apple silicon and Intel): releases after 0.2.0 include `RustPix-macOS-universal.dmg`. Open it and drag RustPix to Applications. On first launch macOS blocks the app: open **System Settings → Privacy & Security** and choose **Open Anyway**. Settings are kept in `~/Library/Application Support/com.rustpix.app`, and results go to `~/Pictures/RustPix_Output`.
 
+**Updating**: open **Settings**, press **Check for updates**, then **Update**. Your settings stay. Version 0.3.0 and older need one manual download first: on Windows, extract the new ZIP over the old folder, but keep your own `config.json` if the ZIP contains one.
+
 Releases are not code-signed, so Windows SmartScreen may show a warning on first launch. [SECURITY.md](SECURITY.md#verifying-a-download) shows how to check the download.
 
 ## Key Features
@@ -88,7 +90,7 @@ RustPix/
 │   ├── build-opencv-js.sh      # Rebuilds the small OpenCV file in ui/vendor
 │   ├── package-macos.sh        # macOS packager (universal app + licenses + DMG)
 │   ├── smoke-test-macos.sh     # Opens the app from the DMG and checks it works
-│   └── package-portable.ps1    # Portable packager (.exe + config.json + licenses + SHA256SUMS)
+│   └── package-portable.ps1    # Portable packager (.exe + licenses + SHA256SUMS)
 ├── ui/                         # 100% offline vanilla HTML/CSS/JS ES-module frontend (WCAG AA + strict CSP)
 │   ├── logo.png                # Application icon
 │   ├── theme-init.js           # Early light/dark theme bootstrap

@@ -4,6 +4,12 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ## Unreleased
 
+### Added
+- Update inside the app: Settings → Check for updates → Update. RustPix downloads the new version, checks its signature, replaces itself and reopens. Your settings stay. Version 0.3.0 and older still need one manual download.
+
+### Fixed
+- The Windows ZIP no longer contains `config.json`, so extracting a new version over an old one keeps your settings.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
