@@ -4,6 +4,12 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ## Unreleased
 
+### Changed
+- Tools now opens on a list of all 12 tools in 4 groups, with simpler names. Each tool has its own page.
+
+### Fixed
+- Dropping an image on an open tool now uses it in that tool instead of switching to Optimize.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
