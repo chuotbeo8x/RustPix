@@ -2,6 +2,11 @@
 
 # RustPix — 100% Portable Image Optimizer
 
+[![Bản phát hành mới nhất](https://img.shields.io/github/v/release/chuotbeo8x/RustPix)](https://github.com/chuotbeo8x/RustPix/releases/latest)
+[![Build](https://github.com/chuotbeo8x/RustPix/actions/workflows/build-portable.yml/badge.svg?branch=main)](https://github.com/chuotbeo8x/RustPix/actions/workflows/build-portable.yml?query=branch%3Amain)
+[![Giấy phép: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Nền tảng: Windows và macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey)](https://github.com/chuotbeo8x/RustPix/releases/latest)
+
 Ứng dụng Desktop nén và tối ưu ảnh đa luồng viết bằng **Rust + Tauri v2**, giao diện **HTML/CSS/JS thuần 100% Offline** (không phụ thuộc CDN, song ngữ **Tiếng Việt / English**, hỗ trợ Light/Dark/System theme & Responsive), tích hợp **System Tray**, **CLI**, **Local HTTP API** và đóng gói chuẩn **100% Portable**.
 
 ![Màn hình chính của RustPix](docs/images/screenshot-vi.png)
