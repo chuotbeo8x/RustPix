@@ -4,6 +4,8 @@ Notable changes to RustPix. Versions follow [Semantic Versioning](https://semver
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-31
+
 ### Added
 - macOS app for Apple silicon and Intel (macOS 11 or later).
 - Crop documents tool: finds an ID card, passport, license, bank card or page in a photo, straightens it and saves JPG, PNG or PDF. Works offline, many photos at once. When it is not certain, it asks you to check the four corners. PDFs can be arranged on A4 for printing, with cards in their real size.
