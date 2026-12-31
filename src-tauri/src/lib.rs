@@ -254,6 +254,7 @@ pub fn run_with_startup_paths(startup_paths: Vec<String>) {
             commands::reset_config,
             commands::take_startup_paths,
             commands::scan_input_paths,
+            commands::read_image_dimensions,
             commands::preview_live_comparison,
             commands::preview_live_optimize,
             commands::get_file_base64_data_uri,

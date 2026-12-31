@@ -67,6 +67,7 @@ import {
   handleCompareKeyDown,
 } from "./compare-modal.js";
 import {
+  itemsInScope,
   renderResultsTable,
   scheduleResultsTableRender,
   upsertResultItem,
@@ -462,7 +463,7 @@ function setBusyState(busy) {
   if (els.btnReoptimize) els.btnReoptimize.disabled = busy;
   if (els.btnStartBatch) els.btnStartBatch.disabled = busy;
   if (els.btnRetryFailed) {
-    const errCount = appState.resultItems.filter((x) => x.res.status === "error").length;
+    const errCount = itemsInScope().filter((x) => x.res.status === "error").length;
     els.btnRetryFailed.disabled = busy;
     els.btnRetryFailed.classList.toggle("hidden", busy || errCount === 0);
   }
@@ -561,6 +562,20 @@ async function startOptimization(paths, queueItems = null, confirmMeta = {}) {
   }
 }
 
+/** Fills in the image sizes that the ratio filter needs. The list stays usable meanwhile. */
+async function loadDimensions(items) {
+  let sizes = [];
+  try {
+    sizes = await invoke("read_image_dimensions", { paths: items.map((x) => x.res.input_path) });
+  } catch (err) {
+    console.error("read_image_dimensions failed:", err);
+  }
+  items.forEach((item, i) => {
+    item.dims = sizes[i] ?? null;
+  });
+  renderResultsTable(updateSamplePreviewBanner);
+}
+
 async function enqueueInputPaths(paths) {
   if (!invoke) {
     await window.RustPixUI?.alert({
@@ -582,7 +597,7 @@ async function enqueueInputPaths(paths) {
       return;
     }
 
-    let addedCount = 0;
+    const added = [];
     let firstNewPath = null;
     for (const item of scanned) {
       if (!item.input_path) continue;
@@ -592,9 +607,8 @@ async function enqueueInputPaths(paths) {
       if (alreadyInList) continue;
 
       if (!firstNewPath) firstNewPath = item.input_path;
-      addedCount += 1;
       appState.orderCounter += 1;
-      appState.resultItems.push({
+      added.push({
         res: {
           file_name: item.file_name,
           input_path: item.input_path,
@@ -633,12 +647,14 @@ async function enqueueInputPaths(paths) {
       });
     }
 
+    appState.resultItems.push(...added);
     renderResultsTable(updateSamplePreviewBanner);
 
-    if (addedCount > 0) {
+    if (added.length > 0) {
+      loadDimensions(added);
       if (!appState.samplePreviewPath) appState.samplePreviewPath = firstNewPath;
       refreshSamplePreview(appState.samplePreviewPath, readOptionsFromUi);
-      showToast(t("toast.enqueued", { count: addedCount }), "info");
+      showToast(t("toast.enqueued", { count: added.length }), "info");
     } else {
       showToast(t("toast.alreadyQueued"), "info");
     }
@@ -650,7 +666,7 @@ async function enqueueInputPaths(paths) {
 async function startQueuedBatch() {
   if (appState.isProcessing) return;
   const queuedItems = [];
-  for (const item of appState.resultItems) {
+  for (const item of itemsInScope()) {
     if (item.res.status === "queued" && item.res.input_path) {
       queuedItems.push({
         file_name: item.res.file_name,
@@ -677,7 +693,7 @@ async function reoptimizeCurrentList() {
   if (appState.isProcessing) return;
   const queueItems = [];
   const seen = new Set();
-  for (const item of appState.resultItems) {
+  for (const item of itemsInScope()) {
     if (item.res.input_path && item.sourceTag !== "clipboard" && !seen.has(item.res.input_path)) {
       seen.add(item.res.input_path);
       queueItems.push({
@@ -705,7 +721,7 @@ async function retryFailedItems() {
   if (appState.isProcessing) return;
   const queueItems = [];
   const seen = new Set();
-  for (const item of appState.resultItems) {
+  for (const item of itemsInScope()) {
     if (
       item.res.status === "error" &&
       item.res.input_path &&

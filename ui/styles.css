@@ -1832,6 +1832,15 @@ kbd {
   flex-wrap: wrap;
 }
 
+.ratio-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
 .filter-pills {
   display: flex;
   align-items: center;

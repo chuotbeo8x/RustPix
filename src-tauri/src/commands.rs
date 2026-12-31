@@ -14,9 +14,9 @@ use crate::favicon::{self, FaviconBundleResult};
 use crate::processor::{
     build_comparison_preview, build_live_comparison_preview, bytes_to_data_url,
     collect_scanned_images, file_to_data_url, inspect_image_metadata as inspect_meta_impl,
-    optimize_bytes_in_memory, process_single_image_with_allocator, ComparisonPreview,
-    FileProcessResult, ImageMetadataInfo, LiveComparisonPreview, OutputPathAllocator, PreviewCache,
-    ScannedImageItem,
+    optimize_bytes_in_memory, process_single_image_with_allocator, read_display_dimensions,
+    ComparisonPreview, FileProcessResult, ImageMetadataInfo, LiveComparisonPreview,
+    OutputPathAllocator, PreviewCache, ScannedImageItem,
 };
 use crate::shell_ext;
 use crate::svg_clean::{self, SvgCleanOptions, SvgCleanResult, SvgScanResult};
@@ -628,6 +628,19 @@ pub async fn scan_input_paths(
     })
     .await
     .map_err(|e| format!("Scan task failed: {e}"))?
+}
+
+/// Upright size of each image, in the order given; `None` where it cannot be read.
+#[tauri::command]
+pub async fn read_image_dimensions(paths: Vec<String>) -> Result<Vec<Option<(u32, u32)>>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .par_iter()
+            .map(|p| read_display_dimensions(Path::new(p)))
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("Reading image sizes failed: {e}"))
 }
 
 #[tauri::command]

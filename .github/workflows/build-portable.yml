@@ -35,6 +35,9 @@ jobs:
       - name: Check document detection
         run: node scripts/test-doc-detect.mjs
 
+      - name: Check aspect ratio groups
+        run: node scripts/test-ratio-groups.mjs
+
       - name: Verify Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
