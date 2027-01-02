@@ -63,6 +63,11 @@ fn accepts_only_a_manifest_signed_with_our_key() {
 }
 
 #[test]
+fn the_built_in_key_is_valid() {
+    assert!(parse_public_key(PUBLIC_KEY_PEM).is_some());
+}
+
+#[test]
 fn a_build_without_a_key_never_updates() {
     let (pair, _) = test_key();
     let json = manifest_json("RustPix.zip");

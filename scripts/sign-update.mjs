@@ -46,12 +46,40 @@ function newKey(file) {
   console.log("[OK] Public key: src-tauri/update-key.pub (safe to commit)");
 }
 
+/** Reads the private key made by `ssh-keygen -t ed25519`, a format that Node.js cannot open. */
+function readOpenSshKey(text) {
+  const data = Buffer.from(text.replace(/-----[^-]+-----|\s/g, ""), "base64");
+  const magic = "openssh-key-v1\0";
+  if (data.toString("latin1", 0, magic.length) !== magic) throw new Error("not an OpenSSH key");
+  const reader = (buffer, offset = 0) => () => {
+    const start = offset + 4;
+    offset = start + buffer.readUInt32BE(offset);
+    return buffer.subarray(start, offset);
+  };
+  const next = reader(data, magic.length);
+  if (next().toString() !== "none") {
+    fail("UPDATE_SIGNING_KEY is locked with a password. Use a key without one.");
+  }
+  next(); // Password settings, empty here.
+  next();
+  // The rest: number of keys, public key, private part. The count is always 1.
+  const body = data.subarray(magic.length + 4 + "none".length + 4 + "none".length + 4 + 4);
+  const nextPart = reader(body);
+  nextPart();
+  const nextField = reader(nextPart(), 8); // Skips two check numbers.
+  if (nextField().toString() !== "ssh-ed25519") fail("UPDATE_SIGNING_KEY must be an Ed25519 key.");
+  const x = nextField();
+  const d = nextField().subarray(0, 32);
+  const jwk = { kty: "OKP", crv: "Ed25519", x: x.toString("base64url"), d: d.toString("base64url") };
+  return crypto.createPrivateKey({ key: jwk, format: "jwk" });
+}
+
 function loadKey() {
   const pem = process.env.UPDATE_SIGNING_KEY;
   if (!pem?.trim()) fail("The GitHub secret UPDATE_SIGNING_KEY is missing, so this release cannot be signed.");
   let key;
   try {
-    key = crypto.createPrivateKey(pem.trim());
+    key = pem.includes("OPENSSH PRIVATE KEY") ? readOpenSshKey(pem) : crypto.createPrivateKey(pem.trim());
   } catch {
     fail("UPDATE_SIGNING_KEY is not a private key. Paste the whole file, including the BEGIN and END lines.");
   }

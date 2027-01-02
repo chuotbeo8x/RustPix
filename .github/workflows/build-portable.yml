@@ -116,21 +116,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Runs next to the builds, so a missing key shows up at once and not after they finish.
+  # Runs next to the builds and on main, so a missing key shows up long before a release needs it.
   check-release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && github.repository == 'chuotbeo8x/RustPix'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check release notes and update key
+      - name: Check update key
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          ./scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
-          node scripts/sign-update.mjs check
+        run: node scripts/sign-update.mjs check
+
+      - name: Check release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ./scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
 
   release:
     needs: [check-release, build-windows-portable, build-macos]
