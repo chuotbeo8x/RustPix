@@ -12,7 +12,6 @@ import {
   setCompressionMode,
   parseSrcsetWidths,
   normalizeHexInput,
-  compareSemver,
   invoke,
   listen,
   getCurrentWebview,
@@ -46,6 +45,7 @@ import { addDocPaths, bindDocCropEvents, isDocCropOpen, refreshDocCropUi, setDoc
 import { bindSvgCleanEvents, refreshSvgCleanUi } from "./svg-clean.js";
 import { openExifModal, closeExifModal, bindExifModalEvents } from "./exif-modal.js";
 import { bindPresetEvents } from "./presets.js";
+import { bindUpdateEvents, refreshUpdateUi } from "./updates.js";
 import {
   populateAutomationPresetSelects,
   renderWatchOutputDirLabel,
@@ -1199,44 +1199,6 @@ function bindWorkspaceAndSettingsEvents() {
     }
   });
 
-  els.btnCheckUpdate?.addEventListener("click", async () => {
-    els.btnCheckUpdate.disabled = true;
-    if (els.updateStatusText) els.updateStatusText.textContent = t("set.upd.checking");
-    try {
-      const resp = await fetch(
-        "https://api.github.com/repos/chuotbeo8x/RustPix/releases/latest",
-        { headers: { Accept: "application/vnd.github+json" } },
-      );
-      if (resp.status === 404) {
-        if (els.updateStatusText) els.updateStatusText.textContent = t("set.upd.none");
-        return;
-      }
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const rel = await resp.json();
-      const latestTag = String(rel.tag_name || "").replace(/^v/i, "");
-      const currVer = (els.appVersionLabel?.textContent || "0.1.0").replace(/^v/i, "");
-      if (latestTag && compareSemver(latestTag, currVer) > 0) {
-        appState.latestReleaseUrl = rel.html_url || null;
-        if (els.updateStatusText) {
-          els.updateStatusText.textContent = t("set.upd.available", {
-            ver: latestTag,
-            url: rel.html_url,
-          });
-        }
-        showToast(t("toast.updateAvail", { ver: latestTag }), "success");
-      } else {
-        if (els.updateStatusText) {
-          els.updateStatusText.textContent = t("set.upd.latest", { ver: currVer });
-        }
-        showToast(t("toast.updateLatest"), "success");
-      }
-    } catch (err) {
-      if (els.updateStatusText) els.updateStatusText.textContent = t("set.upd.err", { err });
-    } finally {
-      els.btnCheckUpdate.disabled = false;
-    }
-  });
-
   els.minimizeToTray?.addEventListener("change", () => scheduleSaveConfig(false));
 
   els.btnOpenPortableDir?.addEventListener("click", async () => {
@@ -1321,6 +1283,7 @@ async function initApp() {
     refreshSocialDirLabel();
     refreshToolsTabDesc();
     refreshSvgCleanUi();
+    refreshUpdateUi();
     refreshDocCropUi();
     refreshAiModelsStatus();
     renderApiTokenUi();
@@ -1371,6 +1334,7 @@ async function initApp() {
   bindExifModalEvents();
   bindToolsEvents({ openExifModal });
   bindSvgCleanEvents();
+  bindUpdateEvents();
   bindDocCropEvents();
   bindCompareModalEvents({
     readOptionsFromUi,

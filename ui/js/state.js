@@ -1,5 +1,31 @@
 const tauri = window.__TAURI__;
-export const invoke = tauri?.core?.invoke;
+
+/** Commands that write the user's files. An update waits for them before it restarts the app. */
+const FILE_COMMANDS =
+  /^(optimize_|doc_save|svg_save|generate_favicon|generate_social|strip_metadata|images_to_pdf|create_image_collage|ai_|download_ai|import_ai|save_text_file)/;
+let fileCommandsRunning = 0;
+let lastFileCommandAt = -Infinity;
+
+export const invoke = tauri?.core?.invoke
+  ? async (command, args) => {
+      if (!FILE_COMMANDS.test(command)) return tauri.core.invoke(command, args);
+      fileCommandsRunning += 1;
+      try {
+        return await tauri.core.invoke(command, args);
+      } finally {
+        fileCommandsRunning -= 1;
+        lastFileCommandAt = performance.now();
+      }
+    }
+  : undefined;
+
+/** Saving a list calls one command per file, so a short pause does not count as finished. */
+export function isWorkingOnFiles() {
+  return (
+    appState.isProcessing || fileCommandsRunning > 0 || performance.now() - lastFileCommandAt < 1000
+  );
+}
+
 export const listen = tauri?.event?.listen;
 export const getCurrentWebview = tauri?.webview?.getCurrentWebview;
 
@@ -420,8 +446,6 @@ export const els = {
   contextMenuEnabled: document.getElementById("context-menu-enabled"),
   contextMenuStatus: document.getElementById("context-menu-status"),
   appVersionLabel: document.getElementById("app-version-label"),
-  btnCheckUpdate: document.getElementById("btn-check-update"),
-  updateStatusText: document.getElementById("update-status-text"),
 
   // Comparison Modal
   compareModal: document.getElementById("compare-modal"),
@@ -493,7 +517,6 @@ export const appState = {
   aiModelsStatus: [],
   lastAiBgPath: null,
   lastAiUpPath: null,
-  latestReleaseUrl: null,
   currentConfig: {
     output_format: "original",
     quality: 80,
@@ -646,24 +669,6 @@ export function parseSrcsetWidths(raw) {
 export function normalizeHexInput(raw) {
   const s = String(raw || "").trim().replace(/^#/, "");
   return /^[0-9a-fA-F]{6}$/.test(s) ? `#${s.toUpperCase()}` : "#FFFFFF";
-}
-
-export function compareSemver(a, b) {
-  const parse = (v) => {
-    const clean = String(v || "").trim().replace(/^v/i, "");
-    const [core, pre = ""] = clean.split("-", 2);
-    const nums = core.split(".").map((n) => parseInt(n, 10) || 0);
-    return { nums: [nums[0] || 0, nums[1] || 0, nums[2] || 0], pre };
-  };
-  const pa = parse(a);
-  const pb = parse(b);
-  for (let i = 0; i < 3; i += 1) {
-    if (pa.nums[i] !== pb.nums[i]) return pa.nums[i] > pb.nums[i] ? 1 : -1;
-  }
-  if (pa.pre === pb.pre) return 0;
-  if (!pa.pre) return 1;
-  if (!pb.pre) return -1;
-  return pa.pre.localeCompare(pb.pre);
 }
 
 export function syncOverlayStateToBackend() {

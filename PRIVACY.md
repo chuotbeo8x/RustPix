@@ -8,7 +8,7 @@ RustPix connects to the internet only when you ask it to:
 
 | What you do | Where it connects |
 | ----------- | ----------------- |
-| Press **Check for updates** in Settings | `api.github.com` |
+| Press **Check for updates** or **Update** in Settings | `github.com`, which sends the files from `githubusercontent.com` |
 | Download the background removal model in AI Studio | `github.com` |
 | Download the upscaling model in AI Studio | `huggingface.co` |
 

@@ -58,8 +58,11 @@ The release ZIP also contains `THIRD_PARTY_NOTICES.txt` with every library in th
 | `heif-oxide` | `0.2` | `MIT OR Apache-2.0` | Pure-Rust HEIC/HEIF image decoder |
 
 | `tract-onnx` | `0.23` | `MIT OR Apache-2.0` | Runs the optional AI models on the CPU |
-| `ureq` | `3` | `MIT OR Apache-2.0` | Downloads AI models over HTTPS |
-| `sha2` | `0.11` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models |
+| `ureq` | `3` | `MIT OR Apache-2.0` | Downloads AI models and app updates over HTTPS |
+| `sha2` | `0.11` | `MIT OR Apache-2.0` | SHA-256 of downloaded AI models and app updates |
+| `ed25519-compact` | `2` | `MIT` | Checks the signature of app updates |
+| `semver` | `1` | `MIT OR Apache-2.0` | Compares version numbers |
+| `zip` | `9` | `MIT` | Unpacks app updates (not in the macOS app) |
 
 ## Bundled Interface Libraries
 

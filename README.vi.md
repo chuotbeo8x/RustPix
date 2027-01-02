@@ -17,6 +17,8 @@
 
 **macOS 11 trở lên** (chip Apple và Intel): các bản sau 0.2.0 có kèm `RustPix-macOS-universal.dmg`. Mở file rồi kéo RustPix vào Applications. Lần đầu mở, macOS sẽ chặn: vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật** rồi bấm **Vẫn mở**. Cài đặt nằm trong `~/Library/Application Support/com.rustpix.app`, ảnh xuất ra nằm trong `~/Pictures/RustPix_Output`.
 
+**Cập nhật**: mở **Cài đặt**, bấm **Kiểm tra phiên bản mới** rồi bấm **Cập nhật**. Cài đặt được giữ nguyên. Bản 0.3.0 trở về trước cần tải tay thêm một lần: trên Windows, giải nén ZIP mới đè lên thư mục cũ, nhưng giữ lại `config.json` của bạn nếu trong ZIP có file này.
+
 Bản phát hành không được ký số, nên Windows SmartScreen có thể cảnh báo ở lần mở đầu. Xem cách kiểm tra file tải về tại [SECURITY.md](SECURITY.md#verifying-a-download).
 
 ## Tính năng chính
@@ -83,7 +85,7 @@ RustPix/
 │   ├── build-opencv-js.sh      # Tạo lại file OpenCV gọn trong ui/vendor
 │   ├── package-macos.sh        # Script đóng gói macOS (app chung cho hai loại chip + giấy phép + DMG)
 │   ├── smoke-test-macos.sh     # Mở thử app từ file DMG
-│   └── package-portable.ps1    # Script đóng gói Portable (.exe + config.json + LICENSE + SHA256SUMS)
+│   └── package-portable.ps1    # Script đóng gói Portable (.exe + LICENSE + SHA256SUMS)
 ├── ui/                         # Frontend ES Modules thuần 100% Offline (WCAG AA + strict CSP)
 │   ├── logo.png                # Icon & favicon ứng dụng
 │   ├── theme-init.js           # Khởi tạo sớm Light/Dark tránh nháy giao diện

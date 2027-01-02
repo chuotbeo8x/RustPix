@@ -3575,6 +3575,12 @@ kbd {
   transition: width 120ms linear;
 }
 
+.update-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (max-width: 960px) {
   .tools-subnav {
     grid-template-columns: repeat(4, minmax(0, 1fr));

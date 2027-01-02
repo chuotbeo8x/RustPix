@@ -73,71 +73,7 @@ try {
     $TargetExe = Join-Path $PortableDir "RustPix.exe"
     Copy-Item -Path $ExeSource -Destination $TargetExe -Force
 
-    # Sinh config.json mac dinh sach bang `RustPix.exe default-config` (api_token rong de app tu sinh per-install)
-    $FallbackConfig = @'
-{
-  "output_format": "original",
-  "quality": 80,
-  "max_width": null,
-  "max_height": null,
-  "resize_mode": "fit",
-  "crop_aspect": null,
-  "auto_trim": false,
-  "target_size_kb": null,
-  "jpeg_bg_color": "#FFFFFF",
-  "rename_pattern": "{name}",
-  "preserve_folder_structure": true,
-  "output_mode": "dedicated",
-  "overwrite_original": false,
-  "output_dir": null,
-  "png_preset": 2,
-  "normalize_srgb": true,
-  "preserve_copyright": false,
-  "dssim_enabled": false,
-  "dssim_target": 0.006,
-  "srcset_enabled": false,
-  "srcset_widths": [480, 768, 1200],
-  "watermark": {
-    "enabled": false,
-    "mode": "text",
-    "text": "© RustPix",
-    "image_path": null,
-    "position": "bottom-right",
-    "opacity": 45,
-    "scale_percent": 18,
-    "margin_px": 24
-  },
-  "watch_folder": {
-    "enabled": false,
-    "folder_path": null,
-    "recursive": true
-  },
-  "http_api": {
-    "enabled": false,
-    "host": "127.0.0.1",
-    "port": 3845,
-    "api_token": "",
-    "allow_paths_endpoint": false
-  },
-  "minimize_to_tray": true,
-  "theme": "system",
-  "language": "auto"
-}
-'@
-
-    $ConfigJsonText = $null
-    try {
-        $CliOut = & $TargetExe default-config 2>$null
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($CliOut -join "`n"))) {
-            $ConfigJsonText = ($CliOut -join "`n").TrimEnd() + "`n"
-        }
-    } catch {
-        $ConfigJsonText = $null
-    }
-    if ([string]::IsNullOrWhiteSpace($ConfigJsonText)) {
-        $ConfigJsonText = $FallbackConfig.TrimEnd() + "`n"
-    }
-    Write-Utf8NoBom -Path (Join-Path $PortableDir "config.json") -Content $ConfigJsonText
+    # Khong kem config.json: app tu tao khi chua co, va giai nen de len ban cu se khong mat cai dat.
 
     $PortableNotes = @'
 RustPix - 100% Portable Edition (Offline Ready)
@@ -145,6 +81,7 @@ RustPix - 100% Portable Edition (Offline Ready)
 
 1. Chay giao dien Desktop:
    Nhan dup vao RustPix.exe. Moi cau hinh se tu dong luu tai file config.json ngay trong thu muc nay.
+   Cap nhat: Cai dat > Kiem tra phien ban moi. Cai dat cua ban duoc giu nguyen.
    Giao dien su dung HTML/CSS/JS cuc bo 100% offline, khong can Internet.
 
 2. Chay qua dong lenh (CLI):

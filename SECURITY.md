@@ -28,6 +28,10 @@ shasum -a 256 -c SHA256SUMS-macOS.txt
 
 This detects a damaged or altered download. It is not a replacement for a signature, because the checksums are published in the same place as the files.
 
+### Updates inside the app
+
+Each release has an `update.json` file with the version and the SHA-256 of each download, signed with an Ed25519 key that belongs to this project. The app contains the public key ([update-key.pub](src-tauri/update-key.pub)). It installs a download only if the signature and the hash are right and the version is newer. The private key is a GitHub Actions secret, so this does not protect against someone who takes over the GitHub account.
+
 ## Security Controls
 
 RustPix processes all images 100% locally and enforces defense-in-depth protections:
